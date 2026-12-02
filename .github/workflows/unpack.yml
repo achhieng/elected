@@ -17,8 +17,8 @@ jobs:
           cat bootstrap/repo.zip.part* > /tmp/repo.zip
           mkdir /tmp/src
           unzip -q /tmp/repo.zip -d /tmp/src
-          git rm -rq --ignore-unmatch bootstrap elected-repo.zip index.html
-          rm -rf bootstrap
+          # replace everything that was uploaded before (keeping .git and the workflows) with the source
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
           cp -a /tmp/src/. .
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
