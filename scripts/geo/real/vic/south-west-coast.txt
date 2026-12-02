@@ -1,0 +1,39 @@
+C|FF,ONP,ALP,GRN,LIB,SOC
+T|1205,12829,5490,5176,20278,1073
+Allansford|14,196,67,54,316,12
+Bolwarra|2,100,30,16,83,3
+Grassmere|0,27,9,13,39,4
+Hawkesdale|3,80,15,13,135,3
+Heywood|10,275,88,35,209,8
+Kings|22,143,40,51,194,7
+Koroit|22,353,122,130,412,30
+Macarthur|5,97,22,15,137,2
+Mailors Flat|9,168,21,26,182,3
+Naringal|4,38,5,8,64,0
+Narrawong|7,54,35,29,84,7
+Nelson|3,28,9,14,55,1
+Noorat|8,69,21,25,183,5
+Nullawarre|4,97,9,10,105,3
+Orford|1,25,2,4,33,2
+Panmure|8,119,10,14,139,4
+Peterborough|5,27,8,15,80,1
+Port Fairy|18,249,198,274,597,43
+Portland|35,302,150,120,247,31
+Portland South|14,92,60,28,59,10
+Portland South West|8,97,43,25,93,5
+Purnim|5,72,8,9,74,1
+Terang|29,262,84,66,470,14
+Wangoom|11,77,31,21,135,9
+Warrnambool|44,391,141,245,507,34
+Warrnambool - Tower Square|16,178,85,86,334,14
+Warrnambool Central|8,55,55,62,107,16
+Warrnambool East|11,156,85,166,257,53
+Warrnambool Education Centre|7,52,42,57,98,15
+Warrnambool North|50,388,222,273,734,62
+Warrnambool West|20,268,105,122,329,16
+Woodford|9,105,32,57,179,4
+Woolsthorpe|0,78,15,19,135,2
+Yambuk|2,53,15,21,68,5
+E|718,7501,3307,2878,11999,589
+P|72,555,295,175,1406,54
+A|1,2,4,0,0,1

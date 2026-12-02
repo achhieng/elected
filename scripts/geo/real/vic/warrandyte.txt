@@ -1,0 +1,28 @@
+C|SOC,LIB,ALP,LDP,GRN,ONP
+T|1264,23898,5887,374,5716,5435
+Anderson Park|14,312,76,8,46,67
+Beverley Hills|38,350,124,5,92,76
+Croydon North|20,254,80,5,54,140
+Donburn|21,241,67,5,78,41
+Doncaster East|30,269,80,2,69,55
+Doncaster Gardens|11,191,61,3,41,37
+Doncaster Heights|17,339,126,11,95,76
+Kalinda|25,292,97,11,92,59
+Loughnan|17,180,47,7,71,52
+Milgate|24,360,112,7,119,80
+North Warrandyte|9,132,67,3,139,44
+Norwood|5,40,16,1,19,22
+Nunawading East|5,71,18,1,19,25
+Park Orchards|16,498,98,14,108,118
+Ringwood|0,13,7,0,6,4
+Ringwood Heights|42,330,138,6,178,88
+Ringwood North|24,486,137,9,180,112
+Saxonwood|6,35,9,1,19,4
+The Pines|8,40,15,0,5,4
+Tunstall|26,363,131,5,102,110
+Warrandyte|37,353,95,6,221,84
+Warranwood|28,727,199,20,206,209
+Wonga Park|19,455,49,8,106,130
+E|692,13852,3231,197,3176,3169
+P|130,3711,806,39,475,629
+A|0,4,1,0,0,0

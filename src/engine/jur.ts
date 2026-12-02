@@ -1,0 +1,293 @@
+// Which parliament the game is set in. Kept free of imports so any module can read it;
+// engine/jurisdiction.ts swaps the data (seats, map, parties, policies) to match.
+export type JurId = 'federal' | 'nsw' | 'vic' | 'qld' | 'wa' | 'sa' | 'tas' | 'act' | 'nt' | 'nz';
+/** Every parliament of the Australia scenario, federal first. */
+export const JUR_IDS: JurId[] = ['federal', 'nsw', 'vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt'];
+/** The scenarios: a country, and the parliaments played in it. */
+export type Scenario = 'au' | 'nz';
+export const scenarioOf = (j: JurId | undefined): Scenario => (j === 'nz' ? 'nz' : 'au');
+/** The state and territory parliaments. */
+export type StateJur = Exclude<JurId, 'federal'>;
+
+export interface Jurisdiction {
+  id: JurId;
+  /** a state parliament (NSW or Victoria) */
+  state: boolean;
+  /** New South Wales specifically (optional preferential voting, a periodic Council) */
+  nsw: boolean;
+  vic: boolean;
+  qld: boolean;
+  /** one house only (Queensland abolished its Legislative Council in 1922) */
+  unicameral: boolean;
+  /** members per electorate under Hare-Clark (Tasmania 7, the ACT 5); 0 for single-member seats */
+  hareClark: number;
+  /** a self-governing territory (Chief Minister, Administrator, Legislative Assembly only) */
+  territory: boolean;
+  /** what the government leader's party office is called in the House ("Premier", "Chief Minister") */
+  partyLeaderNote?: string;
+  /** the state's code in the federal map ('NSW', 'VIC') */
+  code: string;
+  /** short display name ('NSW', 'Victoria', 'Federal') */
+  short: string;
+  /** where the parliament sits, as the press says it */
+  street: string;
+  commission: string;
+  commissionShort: string;
+  name: string;
+  /** the lower house, the upper house and their members */
+  house: string;
+  upper: string;
+  upperShort: string;
+  upperTotal: number;
+  upperVacancies: number;
+  leader: string;
+  governor: string;
+  election: string;
+  /** the election the game starts after */
+  baseYear: number;
+  baseElection: string;
+  baseLabel: string;
+  govSince: string;
+  /** dates the two classes of the upper house took their seats */
+  upperSince: [string, string];
+  termYears: number;
+  fixedTerm: boolean;
+  /** upper house elected in regions (Victoria), each filling all its seats every election */
+  upperRegions: boolean;
+  /** voters may stop numbering boxes (NSW) */
+  optionalPreferential: boolean;
+  /** Budget week (month index, first and last day the draft is prepared) */
+  budgetMonth: number;
+  budgetDays: [number, number];
+  /** size of the economy the budget is measured against, $bn, and the underlying balance (% of it) */
+  gdp: number;
+  budgetBase: number;
+  /** mixed-member proportional (New Zealand): first past the post in the electorates, list seats
+   *  topped up from the party vote */
+  mmp?: boolean;
+  /** first past the post in single-member seats (set when a parliament legislates for it) */
+  fptp?: boolean;
+  /** MMP: the House before any overhang (120 in New Zealand) */
+  mmpSeats?: number;
+  /** a national parliament outside Australia (its own scenario, with no Australian parliaments alongside) */
+  nation?: boolean;
+  /** the currency the Budget is counted in */
+  currency?: string;
+}
+
+const FEDERAL: Jurisdiction = {
+  id: 'federal', state: false, nsw: false, vic: false, qld: false, unicameral: false, hareClark: 0, territory: false, code: 'AUS', short: 'Federal', street: 'Canberra', commission: 'Australian Electoral Commission', commissionShort: 'AEC', upperRegions: false, optionalPreferential: false, name: 'Australia', house: 'House of Representatives', upper: 'Senate', upperShort: 'Senate', upperTotal: 76, upperVacancies: 40,
+  leader: 'Prime Minister', governor: 'Governor-General', election: 'federal election', baseYear: 2025, baseElection: '2025-05-03', baseLabel: '2025 federal election',
+  govSince: '2025-05-13', upperSince: ['2025-07-01', '2022-07-01'], termYears: 3, fixedTerm: false, budgetMonth: 4, budgetDays: [6, 12], gdp: 2650, budgetBase: -1,
+};
+const NSW: Jurisdiction = {
+  id: 'nsw', state: true, nsw: true, vic: false, qld: false, unicameral: false, hareClark: 0, territory: false, code: 'NSW', short: 'NSW', street: 'Macquarie Street', commission: 'NSW Electoral Commission', commissionShort: 'NSWEC', upperRegions: false, optionalPreferential: true, name: 'New South Wales', house: 'Legislative Assembly', upper: 'Legislative Council', upperShort: 'Council', upperTotal: 42, upperVacancies: 21,
+  leader: 'Premier', governor: 'Governor', election: 'state election', baseYear: 2023, baseElection: '2023-03-25', baseLabel: '2023 state election',
+  govSince: '2023-03-28', upperSince: ['2023-03-25', '2019-03-23'], termYears: 4, fixedTerm: true, budgetMonth: 5, budgetDays: [13, 19], gdp: 790, budgetBase: -0.45,
+};
+const VIC: Jurisdiction = {
+  id: 'vic', state: true, nsw: false, vic: true, qld: false, unicameral: false, hareClark: 0, territory: false, code: 'VIC', short: 'Victoria', street: 'Spring Street', commission: 'Victorian Electoral Commission', commissionShort: 'VEC', upperRegions: true, optionalPreferential: false,
+  name: 'Victoria', house: 'Legislative Assembly', upper: 'Legislative Council', upperShort: 'Council', upperTotal: 40, upperVacancies: 40,
+  leader: 'Premier', governor: 'Governor', election: 'state election', baseYear: 2022, baseElection: '2022-11-26', baseLabel: '2022 state election',
+  govSince: '2022-12-05', upperSince: ['2022-11-26', '2022-11-26'], termYears: 4, fixedTerm: true, budgetMonth: 4, budgetDays: [13, 19], gdp: 620, budgetBase: -0.3,
+};
+const QLD: Jurisdiction = {
+  id: 'qld', state: true, nsw: false, vic: false, qld: true, unicameral: true, hareClark: 0, territory: false, code: 'QLD', short: 'Queensland', street: 'George Street', commission: 'Electoral Commission of Queensland', commissionShort: 'ECQ', upperRegions: false, optionalPreferential: false,
+  name: 'Queensland', house: 'Legislative Assembly', upper: 'Legislative Council', upperShort: 'Council', upperTotal: 0, upperVacancies: 0,
+  leader: 'Premier', governor: 'Governor', election: 'state election', baseYear: 2024, baseElection: '2024-10-26', baseLabel: '2024 state election',
+  govSince: '2024-10-28', upperSince: ['2024-10-26', '2024-10-26'], termYears: 4, fixedTerm: true, budgetMonth: 5, budgetDays: [17, 23], gdp: 560, budgetBase: -1.5,
+};
+const NEW = { nsw: false, vic: false, qld: false, upperRegions: false, optionalPreferential: false, fixedTerm: true, termYears: 4, state: true, election: 'state election', house: 'Legislative Assembly', upperShort: 'Council', street: '' };
+/** Western Australia: 59 Assembly districts; a 37-member Council elected statewide since 2025. */
+const WA: Jurisdiction = {
+  ...NEW, id: 'wa', unicameral: false, hareClark: 0, territory: false, code: 'WA', short: 'WA', street: 'Harvest Terrace', commission: 'Western Australian Electoral Commission', commissionShort: 'WAEC',
+  name: 'Western Australia', upper: 'Legislative Council', upperTotal: 37, upperVacancies: 37, leader: 'Premier', governor: 'Governor', baseYear: 2025, baseElection: '2025-03-08', baseLabel: '2025 state election',
+  govSince: '2025-03-19', upperSince: ['2025-05-22', '2025-05-22'], budgetMonth: 4, budgetDays: [6, 12], gdp: 450, budgetBase: 0.6,
+};
+/** South Australia: the 47-member House of Assembly and a 22-member Council, half elected each time. */
+const SA: Jurisdiction = {
+  ...NEW, id: 'sa', unicameral: false, hareClark: 0, territory: false, code: 'SA', short: 'SA', street: 'North Terrace', commission: 'Electoral Commission of South Australia', commissionShort: 'ECSA',
+  name: 'South Australia', house: 'House of Assembly', upper: 'Legislative Council', upperTotal: 22, upperVacancies: 11, leader: 'Premier', governor: 'Governor', baseYear: 2026, baseElection: '2026-03-21',
+  baseLabel: '2026 state election', govSince: '2026-03-24', upperSince: ['2026-03-21', '2022-03-19'], budgetMonth: 5, budgetDays: [3, 9], gdp: 150, budgetBase: 0.1,
+};
+/** Tasmania: 35 members from five seven-member divisions (Hare-Clark). Terms are not fixed. */
+const TAS: Jurisdiction = {
+  ...NEW, id: 'tas', unicameral: true, hareClark: 7, territory: false, code: 'TAS', short: 'Tasmania', street: 'Salamanca Place', commission: 'Tasmanian Electoral Commission', commissionShort: 'TEC',
+  name: 'Tasmania', house: 'House of Assembly', upper: 'Legislative Council', upperTotal: 0, upperVacancies: 0, leader: 'Premier', governor: 'Governor', baseYear: 2025, baseElection: '2025-07-19',
+  baseLabel: '2025 state election', govSince: '2025-08-06', upperSince: ['2025-07-19', '2025-07-19'], budgetMonth: 8, budgetDays: [21, 27], gdp: 45, budgetBase: -2.5,
+};
+/** The ACT: 25 members from five five-member electorates (Hare-Clark), one house. */
+const ACT: Jurisdiction = {
+  ...NEW, id: 'act', unicameral: true, hareClark: 5, territory: true, code: 'ACT', short: 'ACT', street: 'London Circuit', commission: 'Elections ACT', commissionShort: 'Elections ACT',
+  name: 'the Australian Capital Territory', upper: 'Legislative Council', upperTotal: 0, upperVacancies: 0, leader: 'Chief Minister', governor: 'Governor-General', election: 'territory election',
+  baseYear: 2024, baseElection: '2024-10-19', baseLabel: '2024 territory election', govSince: '2024-11-06', upperSince: ['2024-10-19', '2024-10-19'], budgetMonth: 5, budgetDays: [17, 23], gdp: 55, budgetBase: -1.8,
+};
+/** The Northern Territory: 25 single-member divisions, one house. */
+const NT: Jurisdiction = {
+  ...NEW, id: 'nt', unicameral: true, hareClark: 0, territory: true, code: 'NT', short: 'NT', street: 'Mitchell Street', commission: 'Northern Territory Electoral Commission', commissionShort: 'NTEC',
+  name: 'the Northern Territory', upper: 'Legislative Council', upperTotal: 0, upperVacancies: 0, leader: 'Chief Minister', governor: 'Administrator', election: 'territory election',
+  baseYear: 2024, baseElection: '2024-08-24', baseLabel: '2024 territory election', govSince: '2024-08-28', upperSince: ['2024-08-24', '2024-08-24'], budgetMonth: 4, budgetDays: [13, 19], gdp: 32, budgetBase: -3,
+};
+/** New Zealand: the House of Representatives, 120 seats (plus any overhang) by MMP, three-year terms. */
+const NZ: Jurisdiction = {
+  id: 'nz', state: true, nsw: false, vic: false, qld: false, unicameral: true, hareClark: 0, territory: false, code: 'NZ', short: 'New Zealand', street: 'Wellington', commission: 'Electoral Commission', commissionShort: 'Electoral Commission',
+  upperRegions: false, optionalPreferential: false, name: 'New Zealand', house: 'House of Representatives', upper: 'Legislative Council', upperShort: 'Council', upperTotal: 0, upperVacancies: 0,
+  leader: 'Prime Minister', governor: 'Governor-General', election: 'general election', baseYear: 2023, baseElection: '2023-10-14', baseLabel: '2023 general election',
+  govSince: '2023-11-27', upperSince: ['2023-10-14', '2023-10-14'], termYears: 3, fixedTerm: true, budgetMonth: 4, budgetDays: [19, 25], gdp: 430, budgetBase: -2.4, mmp: true, nation: true, currency: 'NZ$',
+};
+export const JURISDICTIONS: Record<JurId, Jurisdiction> = { federal: FEDERAL, nsw: NSW, vic: VIC, qld: QLD, wa: WA, sa: SA, tas: TAS, act: ACT, nt: NT, nz: NZ };
+export const isJur = (x: unknown): x is JurId => typeof x === 'string' && x in JURISDICTIONS;
+/** A parliament's place name without "the" ("Northern Territory"), for headings. */
+export const placeName = (id: JurId) => JURISDICTIONS[id].name.replace(/^the /, '');
+
+/** The current jurisdiction (mutated in place by applyJurisdiction). */
+export const JUR: Jurisdiction = { ...FEDERAL };
+
+export function setJur(id: JurId) {
+  Object.assign(JUR, JURISDICTIONS[id] ?? FEDERAL);
+}
+
+/** NSW optional preferential voting: the share of a candidate's ballots that stop at them. */
+export function nswExhaust(party: string) {
+  if (party === 'GRN') return 0.32;
+  if (party === 'ALP' || party === 'LIB' || party === 'NAT') return 0.45;
+  if (party === 'IND') return 0.42;
+  if (party === 'ONP') return 0.5;
+  return 0.55;
+}
+
+/** The fourth Saturday in March of a year: polling day for a NSW general election. */
+export function nswPollingDay(year: number) {
+  const d = new Date(Date.UTC(year, 2, 1));
+  while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() + 1);
+  d.setUTCDate(d.getUTCDate() + 21);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The last Saturday in November of a year: polling day for a Victorian general election. */
+export function vicPollingDay(year: number) {
+  const d = new Date(Date.UTC(year, 10, 30));
+  while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The last Saturday in October of a year: polling day for a Queensland general election. */
+export function qldPollingDay(year: number) {
+  const d = new Date(Date.UTC(year, 9, 31));
+  while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The nth Saturday of a month (n from 1), or the last when n is 0. */
+function saturday(year: number, month: number, n: number) {
+  if (n === 0) {
+    const d = new Date(Date.UTC(year, month + 1, 0));
+    while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }
+  const d = new Date(Date.UTC(year, month, 1));
+  while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() + 1);
+  d.setUTCDate(d.getUTCDate() + 7 * (n - 1));
+  return d.toISOString().slice(0, 10);
+}
+
+/** Polling day for a state's general election in a given cycle year. WA votes on the second
+ *  Saturday in March, SA on the third Saturday in March, the ACT on the third Saturday in October
+ *  and the NT on the fourth Saturday in August. Tasmania has no fixed date: four years on from
+ *  the last election is when one falls due, and the game expects it in late July. */
+export function statePollingDay(id: JurId, year: number) {
+  switch (id) {
+    case 'vic': return vicPollingDay(year);
+    case 'qld': return qldPollingDay(year);
+    case 'wa': return saturday(year, 2, 2);
+    case 'sa': return saturday(year, 2, 3);
+    case 'act': return saturday(year, 9, 3);
+    case 'nt': return saturday(year, 7, 4);
+    case 'tas': return saturday(year, 6, 4);
+    case 'nz': return year === 2026 ? '2026-11-07' : saturday(year, 9, 0);
+    default: return nswPollingDay(year);
+  }
+}
+/** The first general election year after the game's base, per state. */
+export const FIRST_STATE_ELECTION: Partial<Record<JurId, number>> = { nz: 2026, nsw: 2027, vic: 2026, qld: 2028, wa: 2029, sa: 2030, tas: 2029, act: 2028, nt: 2028 };
+
+/** Each parliament's general election, by name. */
+export const ELECTION_NAME: Record<JurId, string> = {
+  federal: 'Federal Election', nsw: 'NSW State Election', vic: 'Victorian State Election', qld: 'Queensland State Election', wa: 'WA State Election', sa: 'SA State Election',
+  tas: 'Tasmanian State Election', act: 'ACT Election', nt: 'NT Election', nz: 'New Zealand General Election',
+};
+/** The banner shown when a general election is called, in that parliament's colours. */
+export function calledBanner(jur: JurId, snap = false, date?: string) {
+  return { called: { jur, snap, date, text: `The ${ELECTION_NAME[jur]} Has Been Called` } };
+}
+/** The title of the "election called" message (kept in its own words by the localiser). */
+export const calledTitle = (jur: JurId, snap = false) => `⁠${snap ? 'Snap Election: ' : ''}The ${ELECTION_NAME[jur]} Has Been Called`;
+
+/** How a parliament's stories are labelled in another parliament's news and calendar. */
+export const JUR_TAG: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'Victoria', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmania', act: 'ACT', nt: 'NT', nz: 'New Zealand' };
+/** The short code a breaking leadership story is filed under ("VIC: …"). */
+export const NEWS_TAG: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'VIC', qld: 'QLD', wa: 'WA', sa: 'SA', tas: 'TAS', act: 'ACT', nt: 'NT', nz: 'NZ' };
+/** A parliament as an adjective ("the Victorian campaign"). */
+export const JUR_ADJ: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'Victorian', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmanian', act: 'ACT', nt: 'Territory', nz: 'New Zealand' };
+/** The word for a party branch in that parliament ("Campaign For Victorian Labor"). */
+export const STATE_WORD: Record<JurId, string> = { federal: 'Australian', nsw: 'NSW', vic: 'Victorian', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmanian', act: 'ACT', nt: 'Territory', nz: 'New Zealand' };
+/** A parliament's general election in a phrase ("the Victoria state election", "the ACT election"). */
+export const electionPhrase = (j: JurId) => (j === 'federal' ? 'federal election' : j === 'nz' ? 'general election' : JURISDICTIONS[j].territory ? `${JUR_ADJ[j] === 'Territory' ? 'Northern Territory' : JUR_ADJ[j]} election` : `${placeName(j)} state election`);
+/** The head of government's title in a parliament. */
+export const leaderTitle = (j: JurId) => JURISDICTIONS[j].leader;
+/** What the general election elects, for calendars ("state election (House of Assembly and half the Legislative Council)"). */
+export function electionScope(j: JurId) {
+  if (j === 'federal') return 'election (House and half-Senate)';
+  if (j === 'nz') return 'general election (House of Representatives, by MMP)';
+  const J = JURISDICTIONS[j];
+  const upper = J.unicameral ? '' : J.upperVacancies >= J.upperTotal ? ' and the whole Legislative Council' : ' and half the Legislative Council';
+  return `${J.election} (${J.house}${upper})`;
+}
+/** The name for the Liberal–National side in a parliament ("the LNP" in Queensland, "the CLP" in the Territory). */
+export const COAL_NAME: Record<JurId, string> = { federal: 'Coalition', nsw: 'Coalition', vic: 'Coalition', qld: 'LNP', wa: 'Liberal–National', sa: 'Liberals', tas: 'Liberals', act: 'Liberals', nt: 'CLP', nz: 'National' };
+/** The number of the current parliament at the base election (the 58th Parliament of NSW ...). */
+export const PARLIAMENT_NO: Partial<Record<string, number>> = { nz: 54, nsw: 58, vic: 60, qld: 58, wa: 42, sa: 56, tas: 52, act: 11, nt: 15, 'wa-2021': 41, 'sa-2022': 55 };
+/** Labor's two-party swing at the base election, where one was published. */
+export const BASE_TPP_SWING: Partial<Record<string, number>> = { nsw: 6.3, vic: -2.3, qld: -7.0, wa: -12.5, sa: 1.1, nt: -10.5, 'wa-2021': 14.1, 'sa-2022': 6.6 };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** When a parliament's Budget is delivered, in words ("the second half of June"). */
+export function budgetWhen(j: JurId) {
+  const J = JURISDICTIONS[j];
+  const d = J.budgetDays[0];
+  return `${d <= 7 ? 'the first week of' : d <= 14 ? 'the second week of' : 'the second half of'} ${MONTHS[J.budgetMonth]}`;
+}
+/** The government's formal name, as the Budget papers carry it. */
+export const GOV_NAME: Record<JurId, string> = {
+  federal: 'Commonwealth of Australia', nsw: 'New South Wales Government', vic: 'Victorian Government', qld: 'Queensland Government', wa: 'Government of Western Australia',
+  sa: 'Government of South Australia', tas: 'Tasmanian Government', act: 'ACT Government', nt: 'Northern Territory Government', nz: 'New Zealand Government',
+};
+/** Days before polling day the campaign formally starts (NSW 60; the writs elsewhere). */
+export const CAMPAIGN_DAYS = (j: JurId) => (j === 'nsw' ? 60 : j === 'federal' ? 36 : j === 'nz' ? 42 : 40);
+/** The debt (% of the economy) voters in each state are used to before it starts to worry them. */
+const DEBT_COMFORT: Partial<Record<JurId, number>> = { nz: 45, nsw: 20, vic: 24, qld: 12, wa: 9, sa: 20, tas: 17, act: 22, nt: 36 };
+export const debtComfort = (j: JurId = JUR.id) => DEBT_COMFORT[j] ?? 20;
+/** The time zone a state counts its votes in, on a date (daylight saving from October to early April). */
+export function localZone(j: JurId, date: string) {
+  const m = date.slice(5, 7);
+  const summer = m <= '03' || m >= '10' || (m === '04' && date.slice(8, 10) <= '05');
+  switch (j) {
+    case 'nz': return summer ? 'NZDT' : 'NZST';
+    case 'qld': return 'AEST';
+    case 'wa': return 'AWST';
+    case 'nt': return 'ACST';
+    case 'sa': return summer ? 'ACDT' : 'ACST';
+    default: return summer ? 'AEDT' : 'AEST';
+  }
+}
+/** The short label for the Liberal–National side in a parliament's tallies. */
+export const COAL_SHORT: Record<JurId, string> = { federal: 'L/NP', nsw: 'L/NP', vic: 'L/NP', qld: 'LNP', wa: 'L/NP', sa: 'LIB', tas: 'LIB', act: 'LIB', nt: 'CLP', nz: 'NAT' };
+/** The party whose colours the Liberal–National side wears in a parliament (the LNP, the CLP, the Liberals). */
+export const coalParty = (j: JurId = JUR.id) => (j === 'qld' ? 'LNP' : j === 'nt' ? 'CLP' : 'LIB');
+
+/** What a parliament calls its seats, capitalised as a title: the Division of Bass, the Electoral
+ *  District of Albert Park, the Electorate of Ginninderra or of Wellington Central. */
+export function seatKind(id: JurId = JUR.id): { one: string; many: string } {
+  if (id === 'federal' || id === 'tas') return { one: 'Division', many: 'Divisions' };
+  if (id === 'act' || id === 'nz') return { one: 'Electorate', many: 'Electorates' };
+  return { one: 'Electoral District', many: 'Electoral Districts' };
+}

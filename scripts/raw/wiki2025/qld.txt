@@ -1,0 +1,299 @@
+# Wikipedia: Results of the 2025 Australian federal election in Queensland
+Blair|Labor|36.62|+1.61
+Blair|Liberal National|27.19|-1.70
+Blair|Greens|10.35|-2.23
+Blair|One Nation|9.70|-0.29
+Blair|Legalise Cannabis|4.58|+4.58
+Blair|People First|3.78|+3.78
+Blair|Trumpet of Patriots|3.22|+3.22
+Blair|Family First|2.00|+2.00
+Blair|Animal Justice|1.60|-0.85
+Blair|Libertarian|0.97|-1.98
+Blair|TPP-Labor|55.71|+0.48
+Blair|TPP-Liberal National|44.29|-0.48
+Bonner|Labor|39.51|+9.95
+Bonner|Liberal National|35.47|-9.35
+Bonner|Greens|12.43|-4.32
+Bonner|One Nation|3.82|-1.75
+Bonner|Family First|2.84|+2.84
+Bonner|Legalise Cannabis|2.52|+2.52
+Bonner|Trumpet of Patriots|2.21|+2.21
+Bonner|Libertarian|1.21|+1.21
+Bonner|TPP-Labor|55.00|+8.41
+Bonner|TPP-Liberal National|45.00|-8.41
+Bowman|Liberal National|39.61|-2.76
+Bowman|Labor|31.71|+2.51
+Bowman|Greens|11.75|-1.27
+Bowman|One Nation|7.08|-0.61
+Bowman|Trumpet of Patriots|3.63|+3.63
+Bowman|Independent|3.13|+3.13
+Bowman|Family First|3.08|+3.08
+Bowman|TPP-Liberal National|52.43|-3.08
+Bowman|TPP-Labor|47.57|+3.08
+Brisbane|Liberal National|34.27|-3.44
+Brisbane|Labor|32.15|+4.90
+Brisbane|Greens|25.88|-1.36
+Brisbane|One Nation|2.53|+0.30
+Brisbane|People First|2.13|+2.13
+Brisbane|Trumpet of Patriots|1.26|+1.26
+Brisbane|Fusion|0.99|+0.99
+Brisbane|Family First|0.79|+0.79
+Brisbane|TPP-Labor|58.96|+4.56
+Brisbane|TPP-Liberal National|41.04|-4.56
+Capricornia|Liberal National|36.56|-2.88
+Capricornia|Labor|31.91|+3.86
+Capricornia|One Nation|15.56|+0.96
+Capricornia|Greens|6.18|+0.31
+Capricornia|Trumpet of Patriots|6.08|+6.08
+Capricornia|Family First|3.70|+3.70
+Capricornia|TPP-Liberal National|55.83|-0.76
+Capricornia|TPP-Labor|44.17|+0.76
+Dawson|Liberal National|41.68|-1.65
+Dawson|Labor|26.21|+1.74
+Dawson|One Nation|10.42|-2.85
+Dawson|Greens|7.05|-0.16
+Dawson|Trumpet of Patriots|5.76|+5.76
+Dawson|People First|5.66|+5.66
+Dawson|Family First|3.22|+3.22
+Dawson|TPP-Liberal National|61.83|+1.41
+Dawson|TPP-Labor|38.17|-1.41
+Dickson|Liberal National|34.69|-7.38
+Dickson|Labor|33.63|+1.93
+Dickson|Independent|12.19|+12.19
+Dickson|Greens|7.64|-5.36
+Dickson|One Nation|4.19|-1.17
+Dickson|Legalise Cannabis|2.79|+2.79
+Dickson|Family First|2.18|+2.18
+Dickson|Trumpet of Patriots|1.80|+1.80
+Dickson|Animal Justice|0.89|+0.89
+Dickson|TPP-Labor|55.99|+7.69
+Dickson|TPP-Liberal National|44.01|-7.69
+Fadden|Liberal National|40.96|-3.66
+Fadden|Labor|27.40|+5.05
+Fadden|Greens|9.30|-1.43
+Fadden|One Nation|7.99|-0.69
+Fadden|People First|4.43|+4.43
+Fadden|Trumpet of Patriots|4.09|+4.09
+Fadden|Independent|2.80|-1.37
+Fadden|Family First|1.97|+1.97
+Fadden|Citizens|1.05|+1.05
+Fadden|TPP-Liberal National|56.88|-3.75
+Fadden|TPP-Labor|43.12|+3.75
+Fairfax|Liberal National|37.89|-7.02
+Fairfax|Labor|24.86|+3.00
+Fairfax|Independent|11.78|+11.78
+Fairfax|Greens|10.22|-3.15
+Fairfax|One Nation|7.41|+0.85
+Fairfax|Family First|3.44|+3.44
+Fairfax|Trumpet of Patriots|2.76|+2.76
+Fairfax|Independent|1.64|+1.64
+Fairfax|TPP-Liberal National|53.23|-5.72
+Fairfax|TPP-Labor|46.77|+5.72
+Fisher|Liberal National|37.22|-7.03
+Fisher|Labor|22.27|-1.06
+Fisher|Independent|16.29|+16.29
+Fisher|Greens|9.62|-4.19
+Fisher|One Nation|6.08|-3.23
+Fisher|People First|4.20|+4.20
+Fisher|Trumpet of Patriots|2.57|+2.57
+Fisher|Family First|1.75|+1.75
+Fisher|TPP-Liberal National|56.03|-2.64
+Fisher|TPP-Labor|43.97|+2.64
+Flynn|Liberal National|37.42|+0.54
+Flynn|Labor|25.06|-8.47
+Flynn|One Nation|14.22|+1.99
+Flynn|People First|6.34|+6.34
+Flynn|Greens|5.69|+1.35
+Flynn|Trumpet of Patriots|3.81|+3.81
+Flynn|Independent|3.21|+3.21
+Flynn|Family First|2.47|+2.47
+Flynn|Independent|1.78|-2.28
+Flynn|TPP-Liberal National|60.24|+6.42
+Flynn|TPP-Labor|39.76|-6.42
+Forde|Labor|34.24|+6.23
+Forde|Liberal National|30.71|-6.20
+Forde|Greens|11.42|+1.57
+Forde|One Nation|10.28|+2.27
+Forde|Family First|5.08|+5.08
+Forde|Trumpet of Patriots|4.69|+4.69
+Forde|Independent|2.96|-0.18
+Forde|Citizens|0.62|+0.62
+Forde|TPP-Labor|51.77|+6.00
+Forde|TPP-Liberal National|48.23|-6.00
+Griffith|Labor|34.51|+5.57
+Griffith|Greens|31.65|-2.94
+Griffith|Liberal National|26.58|-4.16
+Griffith|One Nation|2.46|-0.84
+Griffith|People First|2.31|+2.31
+Griffith|Trumpet of Patriots|1.52|+1.52
+Griffith|Family First|0.97|+0.97
+Griffith|TPP-Labor|60.57|+60.57
+Griffith|TPP-Greens|39.43|-21.03
+Groom|Liberal National|40.98|-2.74
+Groom|Independent|17.14|+8.88
+Groom|Labor|16.64|-2.09
+Groom|One Nation|9.55|-0.01
+Groom|Greens|5.58|-0.27
+Groom|Family First|3.77|+3.77
+Groom|Independent|3.59|-3.55
+Groom|Trumpet of Patriots|2.75|+1.15
+Groom|TPP-Liberal National|55.67|-1.22
+Groom|TPP-Independent|44.33|+1.22
+Herbert|Liberal National|48.74|+1.73
+Herbert|Labor|23.02|+1.42
+Herbert|Greens|9.38|+1.16
+Herbert|Katter's Australian|6.67|-0.33
+Herbert|One Nation|5.18|-0.09
+Herbert|People First|3.31|+3.31
+Herbert|Trumpet of Patriots|2.21|+2.21
+Herbert|Family First|1.48|+1.48
+Herbert|TPP-Liberal National|63.41|+1.64
+Herbert|TPP-Labor|36.59|-1.64
+Hinkler|Liberal National|38.01|-4.12
+Hinkler|Labor|31.18|+7.87
+Hinkler|One Nation|13.26|+4.55
+Hinkler|Greens|7.31|+1.83
+Hinkler|Trumpet of Patriots|3.86|+3.86
+Hinkler|Family First|3.45|+3.45
+Hinkler|Independent|2.93|+2.93
+Hinkler|TPP-Liberal National|56.26|-3.81
+Hinkler|TPP-Labor|43.74|+3.81
+Kennedy|Katter's Australian|40.36|-1.34
+Kennedy|Liberal National|23.81|-4.38
+Kennedy|Labor|16.38|+0.32
+Kennedy|One Nation|7.76|+7.76
+Kennedy|Greens|5.93|-0.49
+Kennedy|Trumpet of Patriots|2.35|+2.35
+Kennedy|Family First|1.73|+1.73
+Kennedy|Independent|1.67|+1.67
+Kennedy|TPP-Katter's Australian|65.75|+2.65
+Kennedy|TPP-Liberal National|34.25|-2.65
+Leichhardt|Labor|36.50|+8.90
+Leichhardt|Liberal National|27.25|-9.45
+Leichhardt|Greens|9.29|-0.68
+Leichhardt|One Nation|8.01|+0.57
+Leichhardt|Katter's Australian|6.35|+0.72
+Leichhardt|Legalise Cannabis|5.67|+5.67
+Leichhardt|Trumpet of Patriots|2.27|+1.76
+Leichhardt|Family First|1.90|+1.90
+Leichhardt|Independent|1.76|+1.76
+Leichhardt|Libertarian|1.00|+1.00
+Leichhardt|TPP-Labor|56.06|+9.50
+Leichhardt|TPP-Liberal National|43.94|-9.50
+Lilley|Labor|46.08|+4.24
+Lilley|Liberal National|27.70|-2.13
+Lilley|Greens|16.40|-0.69
+Lilley|One Nation|4.25|+0.18
+Lilley|Trumpet of Patriots|2.97|+2.97
+Lilley|Family First|2.60|+2.60
+Lilley|TPP-Labor|64.52|+3.98
+Lilley|TPP-Liberal National|35.48|-3.98
+Longman|Liberal National|36.05|-2.12
+Longman|Labor|35.46|+3.96
+Longman|One Nation|9.89|+1.64
+Longman|Greens|9.85|+2.62
+Longman|Trumpet of Patriots|4.91|+4.91
+Longman|Family First|3.83|+3.83
+Longman|TPP-Liberal National|50.11|-2.97
+Longman|TPP-Labor|49.89|+2.97
+Maranoa|Liberal National|53.18|-3.08
+Maranoa|Labor|16.05|+0.76
+Maranoa|One Nation|12.30|+0.41
+Maranoa|People First|5.68|+5.68
+Maranoa|Greens|5.15|+0.28
+Maranoa|Family First|2.87|+2.87
+Maranoa|Trumpet of Patriots|2.83|+1.76
+Maranoa|Libertarian|1.94|+1.94
+Maranoa|TPP-Liberal National|70.10|-2.02
+Maranoa|TPP-One Nation|29.90|+29.90
+McPherson|Liberal National|35.92|-7.64
+McPherson|Labor|23.43|+1.43
+McPherson|Independent|13.75|+13.75
+McPherson|Greens|8.41|-7.01
+McPherson|One Nation|4.35|-2.87
+McPherson|People First|3.25|+3.25
+McPherson|Legalise Cannabis|2.83|+2.83
+McPherson|Trumpet of Patriots|2.76|+2.15
+McPherson|Libertarian|1.47|-0.65
+McPherson|Family First|1.41|+1.41
+McPherson|Independent|1.26|+1.26
+McPherson|Animal Justice|1.17|+1.17
+McPherson|TPP-Liberal National|54.44|-4.90
+McPherson|TPP-Labor|45.56|+4.90
+Moncrieff|Liberal National|41.91|-4.03
+Moncrieff|Labor|24.46|+3.65
+Moncrieff|Greens|9.53|-2.54
+Moncrieff|Independent|7.62|+7.62
+Moncrieff|One Nation|5.87|-1.24
+Moncrieff|Trumpet of Patriots|4.05|+3.39
+Moncrieff|People First|3.54|+3.54
+Moncrieff|Family First|1.64|+1.64
+Moncrieff|Independent|1.39|+1.39
+Moncrieff|TPP-Liberal National|58.80|-2.39
+Moncrieff|TPP-Labor|41.20|+2.39
+Moreton|Labor|42.31|+4.89
+Moreton|Liberal National|25.72|-7.53
+Moreton|Greens|21.67|+0.87
+Moreton|One Nation|2.86|-0.77
+Moreton|Trumpet of Patriots|2.48|+0.89
+Moreton|People First|2.39|+2.39
+Moreton|Family First|1.79|+1.79
+Moreton|Citizens|0.78|+0.78
+Moreton|TPP-Labor|66.09|+7.00
+Moreton|TPP-Liberal National|33.91|-7.00
+Oxley|Labor|52.75|+6.86
+Oxley|Liberal National|21.12|-7.58
+Oxley|Greens|13.43|-0.82
+Oxley|One Nation|5.51|-0.33
+Oxley|Family First|2.94|+2.94
+Oxley|Trumpet of Patriots|2.87|+2.87
+Oxley|Independent|1.38|+1.38
+Oxley|TPP-Labor|69.19|+7.60
+Oxley|TPP-Liberal National|30.81|-7.60
+Petrie|Liberal National|37.84|-5.65
+Petrie|Labor|36.42|+6.40
+Petrie|Greens|11.82|+0.40
+Petrie|One Nation|6.72|+1.45
+Petrie|Trumpet of Patriots|4.01|+4.01
+Petrie|Family First|3.19|+3.19
+Petrie|TPP-Labor|51.17|+5.61
+Petrie|TPP-Liberal National|48.83|-5.61
+Rankin|Labor|49.42|+5.47
+Rankin|Liberal National|19.75|-9.26
+Rankin|Greens|10.94|+0.24
+Rankin|One Nation|6.57|-1.41
+Rankin|Family First|4.21|+4.21
+Rankin|People First|3.73|+3.73
+Rankin|Trumpet of Patriots|3.60|+3.60
+Rankin|Socialist Alliance|1.78|+1.78
+Rankin|TPP-Labor|65.55|+6.46
+Rankin|TPP-Liberal National|34.45|-6.46
+Ryan|Liberal National|34.61|-3.89
+Ryan|Greens|28.98|-1.23
+Ryan|Labor|28.24|+5.94
+Ryan|People First|2.33|+2.33
+Ryan|One Nation|2.25|+0.00
+Ryan|Trumpet of Patriots|1.33|+0.97
+Ryan|Family First|1.30|+1.30
+Ryan|Fusion|0.97|+0.97
+Ryan|TPP-Greens|53.27|+0.62
+Ryan|TPP-Liberal National|46.73|-0.62
+Wide Bay|Liberal National|39.08|-4.39
+Wide Bay|Labor|25.96|+4.70
+Wide Bay|One Nation|12.04|+1.84
+Wide Bay|Greens|8.64|-0.86
+Wide Bay|Family First|5.13|+5.13
+Wide Bay|Independent|4.84|+4.84
+Wide Bay|Trumpet of Patriots|4.30|+3.78
+Wide Bay|TPP-Liberal National|57.63|-3.71
+Wide Bay|TPP-Labor|42.37|+3.71
+Wright|Liberal National|34.06|-9.13
+Wright|Labor|25.42|+4.05
+Wright|One Nation|16.25|+2.00
+Wright|Greens|9.52|-1.91
+Wright|People First|5.07|+5.07
+Wright|Trumpet of Patriots|5.02|+3.48
+Wright|Family First|2.72|+2.72
+Wright|Animal Justice|1.94|+1.94
+Wright|TPP-Liberal National|57.98|-2.91
+Wright|TPP-Labor|42.02|+2.91

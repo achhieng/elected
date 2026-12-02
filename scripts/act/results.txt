@@ -1,0 +1,6 @@
+# 2024 ACT election (19 October 2024), Hare-Clark, 5 members per electorate
+Brindabella|FP: Liberal 43.2; Labor 33.8; Greens 9.0; Independents for Canberra 7.6; Others 6.4|ELECTED: LIB 2; ALP 2; GRN 1|formal=58246
+Ginninderra|FP: Labor 37.2; Liberal 26.4; Greens 14.1; Independents for Canberra 7.5; Independent 4.7; Family First 4.6; Others 5.5|ELECTED: ALP 2; LIB 2; GRN 1|formal=56052
+Kurrajong|FP: Labor 36.1; Liberal 24.3; Greens 17.6; Independents for Canberra 13.5; Others 8.5|ELECTED: ALP 2; LIB 1; GRN 1; IND 1|formal=48922
+Murrumbidgee|FP: Liberal 35.1; Labor 33.2; Independent 13.1; Greens 9.3; Independents for Canberra 4.9; Others 4.4|ELECTED: LIB 2; ALP 2; IND 1|formal=55849
+Yerrabi|FP: Liberal 36.9; Labor 30.6; Greens 11.6; Independents for Canberra 9.7; Others 11.2|ELECTED: LIB 2; ALP 2; GRN 1|formal=54954

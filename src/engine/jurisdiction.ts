@@ -1,0 +1,90 @@
+import { applySystemFlags } from './electoral';
+// Switch the game between the federal Parliament and the Parliament of New South Wales. The
+// engine's data (seats, map, parties, the upper house, policies, the Budget, ministries and laws)
+// lives in module-level tables; this swaps their contents in place so every module sees the change.
+import { JUR, setJur, type JurId } from './jur';
+import { setSeatsFor } from './model';
+import { setGeo } from '../data/geo';
+import { DEFAULT_PARTIES, MINOR_PARTIES, PRIMARY_2025, SENATE_2025, setBaseTpp } from '../data/parties';
+import { setPolicyJurisdiction } from '../data/policies';
+import { DEPARTMENTS, STARTING_LAWS } from '../data/australia';
+import { PORTFOLIOS as MINISTRY } from '../data/creator';
+import { setBudgetJurisdiction } from './budget';
+import { setStartDates } from './setup';
+import { BASE_SALIENCE } from './dynamics';
+import { pack, ALL_EXTRA_PARTIES, PACKS } from '../data/statePack';
+import { isJur } from './jur';
+import { NZ_PARTIES } from '../data/nz';
+
+// the federal tables, captured the first time we switch (before anything has changed)
+let FED: { primary: Record<string, number>; senate: Record<string, Record<string, number>>; departments: typeof DEPARTMENTS; laws: typeof STARTING_LAWS; ministry: string[]; salience: Record<string, number> } | undefined;
+const swap = <T,>(arr: T[], items: T[]) => arr.splice(0, arr.length, ...items);
+const replace = (obj: Record<string, unknown>, next: Record<string, unknown>) => {
+  for (const k of Object.keys(obj)) delete obj[k];
+  Object.assign(obj, next);
+};
+let FED_NAMES: Record<string, { name: string; blurb: string; short: string }> | undefined;
+// Australia's party roster and minor parties, kept while a New Zealand game swaps in its own
+let AU_PARTIES: typeof DEFAULT_PARTIES | undefined;
+let AU_MINORS: string[] | undefined;
+/** The parties of the country being played: Australia's, or New Zealand's. */
+function setRoster(nz: boolean) {
+  AU_PARTIES ??= structuredClone(DEFAULT_PARTIES);
+  AU_MINORS ??= [...MINOR_PARTIES];
+  const isNz = DEFAULT_PARTIES.some((p) => p.id === 'TPM');
+  if (nz && !isNz) {
+    const keep = AU_PARTIES.filter((p) => p.id === 'IND' || p.id === 'OTH').map((p) => structuredClone(p));
+    swap(DEFAULT_PARTIES, [...structuredClone(NZ_PARTIES), ...keep]);
+    swap(MINOR_PARTIES, ['TOPNZ', 'NZL']);
+  } else if (!nz && isNz) {
+    swap(DEFAULT_PARTIES, structuredClone(AU_PARTIES));
+    swap(MINOR_PARTIES, [...AU_MINORS]);
+  }
+}
+
+export function applyJurisdiction(id: JurId = 'federal') {
+  if (!isJur(id)) id = 'federal';
+  FED ??= { primary: { ...PRIMARY_2025 }, senate: structuredClone(SENATE_2025), departments: [...DEPARTMENTS], laws: [...STARTING_LAWS], ministry: [...MINISTRY], salience: { ...BASE_SALIENCE } };
+  setJur(id);
+  setRoster(id === 'nz');
+  const st = JUR.state;
+  const P = pack(id);
+  // the state's colours (see src/nsw-theme.css; every state parliament shares them)
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('jur-nsw', st);
+    for (const j of ['vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt']) document.documentElement.classList.toggle(`jur-${j}`, id === j);
+  }
+  setSeatsFor(id);
+  setGeo(id);
+  setPolicyJurisdiction(id);
+  setBudgetJurisdiction(id);
+  setStartDates(id);
+  replace(PRIMARY_2025, st ? P.primary : FED.primary);
+  setBaseTpp(st ? P.tpp : 55.22);
+  replace(SENATE_2025, structuredClone(st ? P.lc : FED.senate));
+  swap(DEPARTMENTS, st ? P.departments : FED.departments);
+  swap(STARTING_LAWS, st ? P.startingLaws : FED.laws);
+  swap(MINISTRY, st ? P.ministry : FED.ministry);
+  replace(BASE_SALIENCE, st ? P.salience : FED.salience);
+  // the parties' state branches
+  FED_NAMES ??= Object.fromEntries((AU_PARTIES ?? DEFAULT_PARTIES).map((p) => [p.id, { name: p.name, blurb: p.blurb, short: p.short }]));
+  if (id !== 'nz') for (const p of DEFAULT_PARTIES) Object.assign(p, FED_NAMES[p.id] ?? {}, st && P.branch[p.id] ? P.branch[p.id] : {});
+  // parties that stand only in one state (Sustainable Australia in NSW, Democratic Labour in Victoria)
+  for (const x of id === 'nz' ? [] : ALL_EXTRA_PARTIES) {
+    const want = st && P.extraParties.some((e) => e.id === x);
+    const i = DEFAULT_PARTIES.findIndex((p) => p.id === x);
+    if (want && i < 0) DEFAULT_PARTIES.push(structuredClone(P.extraParties.find((e) => e.id === x)!));
+    if (!want && i >= 0) DEFAULT_PARTIES.splice(i, 1);
+    const m = MINOR_PARTIES.indexOf(x);
+    if (want && m < 0) MINOR_PARTIES.push(x);
+    if (!want && m >= 0) MINOR_PARTIES.splice(m, 1);
+  }
+  // the electoral system the parliament now uses (a reform may have changed it)
+  applySystemFlags(id);
+  return JUR;
+}
+
+/** Parties that play a part in each parliament (for the character creator). */
+export function partiesInPlay(id: JurId) {
+  return id !== 'federal' ? PACKS[id]?.inPlay : undefined;
+}

@@ -1,0 +1,37 @@
+C|FF,LIB,GRN,SOC,ONP,ALP
+T|1423,16459,4530,1100,17683,4415
+Bona Vista|5,128,41,6,80,33
+Buln Buln|9,120,45,13,120,26
+Cora Lynn|2,38,8,8,37,15
+Darnum|6,146,23,10,220,30
+Drouin|66,296,175,30,557,120
+Drouin College|64,211,121,26,425,77
+Drouin South|13,115,27,5,168,21
+Drouin West|12,117,31,16,190,32
+Ellinbank|16,151,55,18,149,35
+Erica|4,54,20,10,99,21
+Garfield|26,299,84,21,477,64
+Jindivick|5,110,38,8,108,24
+Lillico|8,63,23,4,84,15
+Longwarry|36,326,95,36,633,121
+Nar Nar Goon|22,222,39,9,286,62
+Narracan|0,44,25,4,69,6
+Neerim Junction|2,48,13,1,68,12
+Neerim South|13,199,58,14,281,70
+Nilma|10,197,60,7,175,31
+Noojee|1,44,14,7,61,13
+Pakenham|0,5,3,0,5,1
+Pakenham Central|7,14,4,3,31,9
+Pakenham Hills|3,5,3,3,10,6
+Tanjil South|6,21,6,0,30,4
+Thorpdale|7,99,18,6,123,17
+Trafalgar|41,320,139,36,417,132
+Tynong|32,177,54,9,247,63
+Warragul|22,157,130,32,142,76
+Warragul East|47,264,135,34,262,122
+Warragul North|46,332,160,47,480,128
+Willow Grove|7,136,38,4,179,23
+Yarragon|29,175,80,27,284,78
+E|687,9421,2355,545,9403,2359
+P|169,2404,408,99,1777,568
+A|0,1,2,2,6,1

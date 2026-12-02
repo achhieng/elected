@@ -1,0 +1,24 @@
+C|IND,GRN,FF,LIB,IND,SOC,ALP,ONP
+T|801,4647,570,21697,342,909,5844,5005
+Anderson Park|10,68,8,266,6,7,74,72
+Bulleen|29,107,19,486,11,28,163,143
+Doncaster|14,114,18,296,2,20,119,79
+Doncaster Central|21,160,9,489,9,29,180,104
+Doncaster East|10,47,5,181,5,7,55,50
+Doncaster Gardens|6,35,4,83,0,4,33,9
+Doncaster South|28,104,9,325,8,12,103,66
+Lower Templestowe|21,120,12,384,9,24,138,99
+Manningham|18,111,11,356,9,24,102,100
+Saxonwood|2,21,2,43,2,3,13,9
+Serpell|18,115,12,414,11,27,107,88
+St Gregory's|13,110,16,375,3,18,147,144
+Templestowe|6,50,6,160,2,10,41,48
+Templestowe Heights|40,224,18,720,17,53,255,164
+Templestowe Lower|4,29,4,88,5,7,20,47
+Templestowe Park|7,94,10,419,6,14,86,97
+Templestowe Valley|17,70,5,226,6,24,96,91
+Templestowe West|7,42,2,146,3,7,37,44
+The Pines|4,20,2,102,0,3,13,27
+E|424,2538,293,12199,165,507,3105,2864
+P|102,465,104,3933,63,81,953,659
+A|0,3,1,6,0,0,4,1

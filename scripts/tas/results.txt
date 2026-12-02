@@ -1,0 +1,6 @@
+# 2025 Tasmanian state election (19 July 2025), Hare-Clark, 7 members per division
+Bass|FP: Liberal 41.8; Labor 27.5; Greens 16.5; Shooters, Fishers, Farmers 4.0; Independent 3.5; Others 6.7|ELECTED: LIB 3; ALP 2; GRN 1; IND 1|formal=72000
+Braddon|FP: Liberal 49.8; Labor 23.7; Independent 10.2; Greens 7.4; Others 8.9|ELECTED: LIB 4; ALP 2; IND 1|formal=72000
+Clark|FP: Liberal 30.6; Labor 27.0; Greens 22.0; Independent 15.0; Others 5.4|ELECTED: LIB 2; ALP 2; GRN 2; IND 1|formal=72000
+Franklin|FP: Liberal 34.4; Labor 22.8; Independent 28.4; Greens 13.5; Others 0.9|ELECTED: LIB 2; ALP 2; GRN 1; IND 2|formal=74000
+Lyons|FP: Liberal 42.0; Labor 28.4; Greens 13.6; Shooters, Fishers, Farmers 6.7; Others 9.3|ELECTED: LIB 3; ALP 2; GRN 1; SFF 1|formal=73000

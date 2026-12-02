@@ -1,0 +1,125 @@
+{
+ "file": "wa.svg",
+ "out": "waGeo.json",
+ "width": 1800,
+ "keep": {
+  "main": 16,
+  "perth": 45
+ },
+ "names": [
+  "Kimberley",
+  "Pilbara",
+  "Mid-West",
+  "Geraldton",
+  "Central Wheatbelt",
+  "Kalgoorlie",
+  "Roe",
+  "Albany",
+  "Warren-Blackwood",
+  "Vasse",
+  "Bunbury",
+  "Collie-Preston",
+  "Murray-Wellington",
+  "Butler",
+  "Wanneroo",
+  "Mindarie",
+  "Joondalup",
+  "Hillarys",
+  "Carine",
+  "Kingsley",
+  "Landsdale",
+  "Girrawheen",
+  "West Swan",
+  "Swan Hills",
+  "Kalamunda",
+  "Forrestfield",
+  "Midland",
+  "Bassendean",
+  "Morley",
+  "Maylands",
+  "Mount Lawley",
+  "Balcatta",
+  "Scarborough",
+  "Churchlands",
+  "Cottesloe",
+  "Nedlands",
+  "Perth",
+  "South Perth",
+  "Victoria Park",
+  "Belmont",
+  "Cannington",
+  "Riverton",
+  "Bateman",
+  "Bicton",
+  "Fremantle",
+  "Bibra Lake",
+  "Cockburn",
+  "Jandakot",
+  "Southern River",
+  "Thornlie",
+  "Armadale",
+  "Oakford",
+  "Darling Range",
+  "Kwinana",
+  "Rockingham",
+  "Baldivis",
+  "Secret Harbour",
+  "Mandurah",
+  "Dawesville"
+ ],
+ "panels": [
+  {
+   "id": "perth",
+   "name": "Perth and Peel",
+   "rect": [
+    112.5,
+    1980.9,
+    1299.8,
+    2624.5
+   ],
+   "poly": [
+    [
+     112.5,
+     1980.9
+    ],
+    [
+     990.4,
+     1980.9
+    ],
+    [
+     1174.8,
+     2343.3
+    ],
+    [
+     1312.2,
+     2687.0
+    ],
+    [
+     1412.2,
+     3280.6
+    ],
+    [
+     1374.7,
+     3749.3
+    ],
+    [
+     1218.5,
+     4155.5
+    ],
+    [
+     990.4,
+     4605.4
+    ],
+    [
+     112.5,
+     4605.4
+    ]
+   ]
+  }
+ ],
+ "source": "Wikimedia Commons, 2025 Western Australian state election map (two-candidate-preferred margin), WA Electoral Commission boundaries",
+ "nearest": 60,
+ "fix": {
+  "path2162": 11
+ }
+}

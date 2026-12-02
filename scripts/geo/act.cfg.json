@@ -1,0 +1,28 @@
+{
+ "file": "act.svg",
+ "out": "actGeo.json",
+ "width": 1100,
+ "keep": {
+  "main": 40
+ },
+ "names": [
+  "Brindabella",
+  "Ginninderra",
+  "Kurrajong",
+  "Murrumbidgee",
+  "Yerrabi"
+ ],
+ "byid": true,
+ "minseg": 3,
+ "members": {
+  "1": 5,
+  "2": 5,
+  "3": 5,
+  "4": 5,
+  "5": 5
+ },
+ "panels": [],
+ "source": "Wikimedia Commons, 2024 Australian Capital Territory election map, Elections ACT boundaries; each electorate drawn as five member slices",
+ "dots": true,
+ "max_r": 30
+}

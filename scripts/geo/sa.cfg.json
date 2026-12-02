@@ -1,0 +1,78 @@
+{
+ "file": "sa.svg",
+ "out": "saGeo.json",
+ "width": 1800,
+ "keep": {
+  "main": 18,
+  "adelaide": 45
+ },
+ "names": [
+  "Flinders",
+  "Giles",
+  "Stuart",
+  "Narungga",
+  "Ngadjuri",
+  "Chaffey",
+  "Schubert",
+  "Kavel",
+  "Heysen",
+  "Mawson",
+  "Finniss",
+  "Hammond",
+  "MacKillop",
+  "Mount Gambier",
+  "Taylor",
+  "Light",
+  "Elizabeth",
+  "King",
+  "Ramsay",
+  "Playford",
+  "Florey",
+  "Wright",
+  "Newland",
+  "Morialta",
+  "Bragg",
+  "Dunstan",
+  "Hartley",
+  "Torrens",
+  "Enfield",
+  "Port Adelaide",
+  "Lee",
+  "Cheltenham",
+  "Croydon",
+  "Adelaide",
+  "West Torrens",
+  "Colton",
+  "Morphett",
+  "Badcoe",
+  "Unley",
+  "Waite",
+  "Elder",
+  "Gibson",
+  "Davenport",
+  "Black",
+  "Reynell",
+  "Hurtle Vale",
+  "Kaurna"
+ ],
+ "panels": [
+  {
+   "id": "adelaide",
+   "name": "Adelaide",
+   "rect": [
+    73.4,
+    2004.3,
+    753.0,
+    1755.9
+   ],
+   "match": [
+    2359,
+    2640,
+    187,
+    312
+   ]
+  }
+ ],
+ "source": "Wikimedia Commons, 2026 South Australian state election map, Electoral Commission of South Australia boundaries",
+ "nearest": 60
+}

@@ -1,0 +1,25 @@
+C|LIB,OTH,ONP,GRN,ALP,SOC
+T|21213,375,6011,5881,10687,1241
+Bailey Reserve|200,6,69,77,129,10
+Bentleigh|579,9,149,201,320,51
+Bentleigh Central|469,8,134,102,263,22
+Bentleigh East|172,4,56,73,143,14
+Bentleigh West|577,3,122,229,287,42
+Brine|11,0,4,15,12,0
+Centenary Park|118,2,56,44,75,10
+Cheltenham|27,1,10,15,21,6
+Cheltenham East|180,6,62,78,80,11
+Cheltenham North|231,8,73,81,104,10
+Coatesville|517,13,198,158,302,40
+Hughesdale South|258,9,86,80,151,22
+Le Page|170,4,81,92,87,13
+McKinnon|390,13,112,176,311,34
+McKinnon East|550,17,145,188,422,55
+Moorabbin Heights|222,3,61,72,199,16
+Moorabbin South|555,4,150,176,243,42
+Moorabbin South East|363,13,124,142,243,37
+Ormond West|455,4,65,149,259,39
+Southmoor|179,2,68,92,141,29
+E|11696,201,3344,3154,5554,622
+P|3288,45,842,485,1339,116
+A|6,0,0,2,2,0

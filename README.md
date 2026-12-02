@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/35767507/README.md)
 # Elected
 
 A political career simulator for Australia (federal, every state and territory) and New Zealand. Build a politician, win preselection, campaign, and sit through election nights counted booth by booth, with a live street map of every polling place.
@@ -27,9 +26,7 @@ elected/
 
 **Unzip first.** GitHub can't run a .zip: the files themselves have to be in the repository, with `index.html`, `package.json`, `src/` and so on at the top level, not inside a folder.
 
-**Quickest way (no build step):** `docs/index.html` is the finished game. After the files are in the repository, go to **Settings → Pages**, set **Source** to **Deploy from a branch**, pick **main** and **/docs**, and save. A minute later the game is at `https://YOUR-NAME.github.io/REPO/`. After changing the game, run `npm run site` to refresh `docs/index.html`, then commit and push.
-
-**Automatic builds (GitHub Actions):** instead of /docs, set **Source** to **GitHub Actions**, and the workflow below builds and publishes on every push. It needs the hidden `.github/` folder in the repository. On a Mac, Finder hides folders starting with a dot, so drag-and-drop uploads leave it out; push with git or GitHub Desktop instead.
+**Automatic builds (GitHub Actions):** set **Source** to **GitHub Actions**, and the workflow below builds and publishes on every push. It needs the hidden `.github/` folder in the repository. On a Mac, Finder hides folders starting with a dot, so drag-and-drop uploads leave it out; push with git or GitHub Desktop instead.
 
 1. Create an empty repository on GitHub (for example `elected`).
 2. Upload this folder's contents to it. GitHub Desktop or git is easiest, because the browser uploader takes at most 100 files at a time:

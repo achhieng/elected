@@ -1,0 +1,69 @@
+{
+ "file": "nt.svg",
+ "out": "ntGeo.json",
+ "width": 1500,
+ "byid": true,
+ "minseg": 3,
+ "alias": {
+  "Spillet": "Spillett"
+ },
+ "keep": {
+  "main": 30,
+  "darwin": 60,
+  "alice": 60
+ },
+ "names": [
+  "Namatjira",
+  "Araluen",
+  "Braitling",
+  "Gwoja",
+  "Barkly",
+  "Arnhem",
+  "Mulka",
+  "Arafura",
+  "Katherine",
+  "Daly",
+  "Goyder",
+  "Nelson",
+  "Brennan",
+  "Blain",
+  "Drysdale",
+  "Spillett",
+  "Fong Lim",
+  "Karama",
+  "Sanderson",
+  "Johnston",
+  "Wanguri",
+  "Casuarina",
+  "Nightcliff",
+  "Fannie Bay",
+  "Port Darwin"
+ ],
+ "panels": [
+  {
+   "id": "darwin",
+   "name": "Darwin and Palmerston",
+   "rect": [
+    512.02,
+    175.38,
+    175.07,
+    175.07
+   ]
+  },
+  {
+   "id": "alice",
+   "name": "Alice Springs",
+   "rect": [
+    510.49,
+    382.55,
+    115.56,
+    115.56
+   ]
+  }
+ ],
+ "source": "Wikimedia Commons, 2024 Northern Territory general election map, Northern Territory Electoral Commission boundaries",
+ "minarea": 0.01,
+ "snap": 0.002,
+ "gapfill": 0.01,
+ "overlay": true
+}

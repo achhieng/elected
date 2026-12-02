@@ -1,0 +1,22 @@
+C|SOC,GRN,LIB,ALP,ONP
+T|1431,6889,23055,5928,4211
+Beaumaris|23,145,458,100,59
+Beaumaris Central|27,187,606,128,101
+Beaumaris North|29,142,404,105,54
+Black Rock|41,226,494,132,81
+Black Rock Beach|8,84,223,54,47
+Cheltenham|81,244,465,239,113
+Cheltenham West|22,84,149,54,40
+Hampton Central|19,126,334,79,56
+Hampton East|2,36,89,14,24
+Highett|56,255,575,223,123
+Highett South|63,237,487,235,126
+Holloway|18,109,254,55,45
+Mentone|50,188,318,171,106
+Mentone West|65,279,657,265,158
+Moorabbin South East|5,36,83,41,16
+Sandringham|21,76,282,89,36
+Sandringham North|52,200,496,143,61
+E|736,3776,13696,3121,2452
+P|112,458,2984,677,513
+A|1,1,1,3,0

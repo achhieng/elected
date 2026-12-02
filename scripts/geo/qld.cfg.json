@@ -1,0 +1,198 @@
+{
+ "file": "qld.svg",
+ "out": "qldGeo.json",
+ "width": 1800,
+ "keep": {
+  "main": 14,
+  "toowoomba": 55,
+  "brisbane": 40,
+  "cairns": 55,
+  "townsville": 55,
+  "mackay": 55,
+  "rockhampton": 55,
+  "bundaberg": 55,
+  "sunshine": 50
+ },
+ "names": [
+  "Cook",
+  "Hill",
+  "Hinchinbrook",
+  "Traeger",
+  "Burdekin",
+  "Whitsunday",
+  "Mirani",
+  "Keppel",
+  "Gregory",
+  "Callide",
+  "Gladstone",
+  "Burnett",
+  "Maryborough",
+  "Hervey Bay",
+  "Gympie",
+  "Glass House",
+  "Nanango",
+  "Lockyer",
+  "Scenic Rim",
+  "Southern Downs",
+  "Condamine",
+  "Warrego",
+  "Barron River",
+  "Cairns",
+  "Mulgrave",
+  "Townsville",
+  "Thuringowa",
+  "Mundingburra",
+  "Mackay",
+  "Rockhampton",
+  "Bundaberg",
+  "Noosa",
+  "Nicklin",
+  "Ninderry",
+  "Maroochydore",
+  "Buderim",
+  "Kawana",
+  "Caloundra",
+  "Pumicestone",
+  "Morayfield",
+  "Bancroft",
+  "Kurwongbah",
+  "Murrumba",
+  "Redcliffe",
+  "Sandgate",
+  "Nudgee",
+  "Clayfield",
+  "Stafford",
+  "Aspley",
+  "Everton",
+  "Ferny Grove",
+  "Pine Rivers",
+  "Cooper",
+  "Moggill",
+  "Ipswich West",
+  "Ipswich",
+  "Bundamba",
+  "Jordan",
+  "Inala",
+  "Mount Ommaney",
+  "Maiwar",
+  "McConnel",
+  "South Brisbane",
+  "Miller",
+  "Greenslopes",
+  "Bulimba",
+  "Lytton",
+  "Chatsworth",
+  "Mansfield",
+  "Toohey",
+  "Algester",
+  "Stretton",
+  "Woodridge",
+  "Logan",
+  "Waterford",
+  "Macalister",
+  "Springwood",
+  "Capalaba",
+  "Oodgeroo",
+  "Redlands",
+  "Coomera",
+  "Broadwater",
+  "Theodore",
+  "Gaven",
+  "Bonney",
+  "Southport",
+  "Mudgeeraba",
+  "Surfers Paradise",
+  "Mermaid Beach",
+  "Burleigh",
+  "Currumbin",
+  "Toowoomba North",
+  "Toowoomba South"
+ ],
+ "panels": [
+  {
+   "id": "toowoomba",
+   "name": "Toowoomba",
+   "rect": [
+    1462.0,
+    1717.5,
+    95.5,
+    134.6
+   ]
+  },
+  {
+   "id": "brisbane",
+   "name": "Greater Brisbane & Gold Coast",
+   "rect": [
+    1462.0,
+    772.8,
+    663.1,
+    1079.2
+   ]
+  },
+  {
+   "id": "cairns",
+   "name": "Cairns",
+   "rect": [
+    676.4,
+    211.8,
+    156.9,
+    185.2
+   ]
+  },
+  {
+   "id": "townsville",
+   "name": "Townsville",
+   "rect": [
+    829.2,
+    719.8,
+    153.7,
+    136.0
+   ]
+  },
+  {
+   "id": "mackay",
+   "name": "Mackay",
+   "rect": [
+    1020.3,
+    865.6,
+    75.8,
+    72.9
+   ]
+  },
+  {
+   "id": "rockhampton",
+   "name": "Rockhampton",
+   "rect": [
+    1122.7,
+    865.6,
+    64.8,
+    82.9
+   ]
+  },
+  {
+   "id": "bundaberg",
+   "name": "Bundaberg",
+   "rect": [
+    1148.5,
+    1091.2,
+    98.2,
+    65.1
+   ]
+  },
+  {
+   "id": "sunshine",
+   "name": "Sunshine Coast",
+   "rect": [
+    1273.2,
+    991.2,
+    165.0,
+    287.8
+   ]
+  }
+ ],
+ "source": "Wikimedia Commons, 2024 Queensland state election map (electoral districts), Electoral Commission of Queensland boundaries",
+ "fix": {
+  "path38610": 14,
+  "path142949": 35
+ }
+}
