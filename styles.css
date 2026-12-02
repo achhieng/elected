@@ -1,0 +1,495 @@
+:root {
+  --chamber: #1f5a46; /* House of Representatives green */
+  --chamber-2: #2e7a61;
+  --chamber-tint: #e3eee9;
+  --senate: #9b2335;
+  --wattle: #e2b23a;
+  --wattle-tint: #fbf2d8;
+  --paper: #f7f7f5;
+  --panel: #ffffff;
+  --panel-2: #f7f7f7;
+  --ink: #121212;
+  --ink-2: #363636;
+  --muted: #727272;
+  --line: #dfdfdf;
+  --line-2: #ececec;
+  --good: #1b7f4b;
+  --bad: #b3261e;
+  --link: #1d5bb8;
+  --party: #1f5a46;
+  --party-tint: #e3eee9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 18px 50px rgba(23, 32, 28, 0.22);
+  --r-sm: 3px;
+  --r: 4px;
+  --r-lg: 6px;
+  --ui: 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif;
+  --serif: 'Libre Caslon Text', Georgia, 'Times New Roman', serif;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  font-family: var(--ui);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+/* keep form fields light even when the browser or host page asks for a dark scheme */
+html,
+input,
+select,
+textarea {
+  color-scheme: light;
+}
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea) {
+  background-color: var(--panel);
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2.5px solid var(--wattle);
+  outline-offset: 2px;
+}
+a,
+.link {
+  color: var(--link);
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+a:hover,
+.link:hover {
+  text-decoration: underline;
+}
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: 1.2;
+}
+p {
+  margin: 0 0 0.6em;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 12px;
+}
+.tiny {
+  font-size: 11px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.between {
+  justify-content: space-between;
+}
+.center {
+  justify-content: center;
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: var(--r-sm);
+  padding: 7px 12px;
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow: 0 1px 0 rgba(23, 32, 28, 0.04);
+  transition: background 0.12s, border-color 0.12s;
+}
+.btn:hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: #c5d0cb;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn.primary {
+  background: var(--party);
+  border-color: var(--party);
+  color: #fff;
+}
+.btn.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--party);
+}
+.btn.chamber {
+  background: var(--chamber);
+  border-color: var(--chamber);
+  color: #fff;
+}
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.btn.ghost:hover:not(:disabled) {
+  background: rgba(23, 32, 28, 0.06);
+}
+.btn.sm {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.btn.lg {
+  padding: 11px 18px;
+  font-size: 15px;
+}
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 9px;
+  position: relative;
+}
+.badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--senate);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--panel);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.chip.neg {
+  background: #fbeceb;
+  border-color: #f2cdca;
+  color: #8f2219;
+}
+.chip.pos {
+  background: #e7f3ec;
+  border-color: #c7e3d2;
+  color: #1b5e3a;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* ---------- panels ---------- */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+.section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 12px;
+}
+.divider {
+  height: 1px;
+  background: var(--line-2);
+  margin: 10px 0;
+}
+.input,
+select.input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  padding: 8px 10px;
+}
+.input:focus {
+  border-color: var(--party);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--party-tint);
+}
+label.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* ---------- bars ---------- */
+.seg {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+}
+.seg span {
+  flex: 1;
+  height: 12px;
+  border-radius: 3px;
+  background: #e3e9e6;
+}
+.seg span.on {
+  background: var(--party);
+}
+.bar {
+  height: 7px;
+  border-radius: 4px;
+  background: #e3e9e6;
+  overflow: hidden;
+  flex: 1;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  background: var(--party);
+  border-radius: 4px;
+}
+
+/* ---------- modal ---------- */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 30, 26, 0.42);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: 16px;
+  animation: fade 0.15s ease-out;
+}
+.modal {
+  background: var(--panel);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+  width: min(920px, 100%);
+  max-height: min(860px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: rise 0.18s ease-out;
+}
+.modal.wide {
+  width: min(1100px, 100%);
+}
+.modal.narrow {
+  width: min(560px, 100%);
+}
+.modal-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-2);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.modal-head h2 {
+  font-size: 18px;
+}
+.modal-body {
+  padding: 16px 20px;
+  overflow: auto;
+  flex: 1;
+}
+.modal-foot {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line-2);
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- tabs ---------- */
+.tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  background: none;
+  border: 0;
+  padding: 9px 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab.on {
+  color: var(--party);
+  border-bottom-color: var(--party);
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.data th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+table.data td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-2);
+  vertical-align: top;
+}
+table.data td.r,
+table.data th.r {
+  text-align: right;
+}
+table.data tr.clickable:hover td {
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 80;
+  width: min(560px, calc(100% - 24px));
+}
+.toast {
+  background: var(--ink);
+  color: #fff;
+  padding: 11px 14px;
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+  font-size: 13.5px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  animation: rise 0.2s ease-out;
+}
+.toast button {
+  background: none;
+  border: 0;
+  color: #fff;
+  opacity: 0.7;
+  margin-left: auto;
+}
+
+.scroll {
+  overflow: auto;
+}
+.empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.kbd {
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+  background: var(--panel-2);
+}
+
+/* v111: the Elected Times look across the whole game: Franklin text, Caslon headlines, black and
+   white with hairline rules, figures that line up */
+body { font-variant-numeric: tabular-nums; }
+h1, h2, .screen-title, .modal-title, .modal h2, .card-title { font-family: var(--serif); letter-spacing: -0.005em; }

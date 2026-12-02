@@ -1,0 +1,33 @@
+import { createRoot } from 'react-dom/client';
+import './styles.css';
+import './layout.css';
+import './nsw-theme.css';
+import '@fontsource/unifrakturcook/latin-700.css';
+import '@fontsource/libre-caslon-text/latin-400.css';
+import '@fontsource/libre-caslon-text/latin-700.css';
+import '@fontsource/libre-caslon-text/latin-ext-400.css';
+import '@fontsource/libre-caslon-text/latin-ext-700.css';
+import '@fontsource/libre-franklin/latin-400.css';
+import '@fontsource/libre-franklin/latin-500.css';
+import '@fontsource/libre-franklin/latin-700.css';
+import '@fontsource/libre-franklin/latin-800.css';
+import '@fontsource/libre-franklin/latin-ext-400.css';
+import '@fontsource/libre-franklin/latin-ext-700.css';
+import './times.css';
+import { App } from './App';
+import { LOGO_SVG } from './ui/Logo';
+import { startLocaliser } from './ui/localise';
+import { installSfx } from './ui/sfx';
+import { installEnterKey } from './ui/AutoRing';
+
+const icon = document.createElement('link');
+icon.rel = 'icon';
+icon.type = 'image/svg+xml';
+icon.href = 'data:image/svg+xml,' + encodeURIComponent(LOGO_SVG);
+document.head.appendChild(icon);
+
+const root = document.getElementById('root')!;
+startLocaliser(root);
+installSfx();
+installEnterKey();
+createRoot(root).render(<App />);
