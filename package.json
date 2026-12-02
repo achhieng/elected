@@ -1,0 +1,101 @@
+{
+  "name": "elected",
+  "version": "1.0.0",
+  "description": "Elected: an Australian (and New Zealand) political career simulator with live election nights, booth-by-booth results and street maps.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "data": "node scripts/build-seats.mjs",
+    "theme": "python3 scripts/nsw_theme.py src/styles.css src/layout.css > src/nsw-theme.css",
+    "tiles": "node scripts/fetch-tiles.mjs",
+    "app": "vite build && electron .",
+    "dist:win": "vite build && electron-builder --win",
+    "dist:mac": "vite build && electron-builder --mac",
+    "dist:linux": "vite build && electron-builder --linux",
+    "site": "vite build && node -e \"require('fs').mkdirSync('docs',{recursive:true});require('fs').copyFileSync('dist/index.html','docs/index.html')\""
+  },
+  "keywords": [],
+  "author": "Elected",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource/libre-caslon-text": "^5.3.0",
+    "@fontsource/libre-franklin": "^5.3.0",
+    "@fontsource/unifrakturcook": "^5.3.0",
+    "fflate": "^0.8.2",
+    "immer": "^11.2.9",
+    "lz-string": "^1.5.0",
+    "maplibre-gl": "^4.7.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.16"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^7.0.2",
+    "vite": "^5.4.21",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^2.1.9",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "type": "module",
+  "homepage": "./",
+  "build": {
+    "appId": "au.elected.game",
+    "productName": "Elected",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Elected"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.simulation-games",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game",
+      "icon": "build/icon.png"
+    },
+    "publish": null
+  }
+}
