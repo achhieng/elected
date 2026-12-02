@@ -1,0 +1,49 @@
+# Builds the desktop apps: a Windows installer (.exe), macOS disk images (.dmg, Intel and Apple
+# Silicon) and a Linux AppImage. Run it from the Actions tab ("Run workflow"), or push a tag like v1.0.0
+# to also attach the installers to a GitHub Release.
+name: Desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Package
+        run: npx electron-builder --publish never
+        env:
+          # no paid certificate: Windows unsigned, macOS ad-hoc signed ("identity": "-" in package.json),
+          # which Apple Silicon needs to run at all (see README for opening them)
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elected-${{ matrix.os }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.AppImage
+          if-no-files-found: error
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/*.exe
+            release/*.dmg
+            release/*.AppImage

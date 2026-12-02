@@ -1,0 +1,27 @@
+# One-time: unpacks the game's source, uploaded in parts to bootstrap/, into the repository.
+# Run it from the Actions tab ("Unpack uploaded source" -> Run workflow). Safe to delete afterwards.
+name: Unpack uploaded source
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and commit
+        run: |
+          cat bootstrap/repo.zip.part* > /tmp/repo.zip
+          mkdir /tmp/src
+          unzip -q /tmp/repo.zip -d /tmp/src
+          git rm -rq --ignore-unmatch bootstrap elected-repo.zip index.html
+          rm -rf bootstrap
+          cp -a /tmp/src/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Elected 1.0: full source"
+          git push
