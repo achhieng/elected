@@ -29,6 +29,7 @@ import { isCoalition } from '../data/parties';
 import { nationalTwoParty, contestHolder } from '../engine/model';
 import { milestoneNotes } from '../ui/timesNotes';
 import { liveData } from '../ui/timesData';
+import { LiveButtons, LiveMap, type BoothColour, type Layer } from '../ui/LiveMap';
 
 /** The seats counted on the night (an MMP list place is filled from the party vote, not counted). */
 const NSEATS = () => SEATS.filter((d) => !d.list);
@@ -192,6 +193,19 @@ export function ElectionNightScreen() {
   const [chamber, setChamber] = useState<'house' | 'senate'>('house');
   const [openState, setOpenState] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  // the street-level live map, with a seat's results graphic hovering over it
+  const [liveOn, setLiveOn] = useSticky<boolean>('nightLiveMap', false);
+  const [liveLayer, setLiveLayer] = useSticky<Layer>('nightLiveLayer', 'booths');
+  const [liveColour, setLiveColour] = useSticky<BoothColour>('nightLiveColour', 'primary');
+  const canLive = !JUR.hareClark;
+  const live = liveOn && canLive && chamber === 'house' && !intro;
+  const liveD = useMemo(() => (live ? liveData(g) : null), [live, night.clock, night.calls.length]);
+  const mapSwitch = canLive ? (
+    <div className="en-mapswitch" role="group" aria-label="Map">
+      <button className={!liveOn ? 'on' : ''} onClick={() => setLiveOn(false)}>Seat Map</button>
+      <button className={liveOn ? 'on' : ''} onClick={() => setLiveOn(true)}>Live Map</button>
+    </div>
+  ) : null;
   const senate = useNightSenate(g);
   const me = g.people[g.player.personId];
   const last = lastFederal(g)!;
@@ -333,8 +347,28 @@ export function ElectionNightScreen() {
         </div>
       </header>
 
-      <div className="en-stage">
-        {chamber === 'house' ? (
+      <div className={`en-stage ${live ? 'en-stage-live' : ''}`}>
+        {live && liveD ? (
+          <div className="en-live">
+            <LiveMap
+              g={g}
+              d={liveD}
+              seats={liveD.seats}
+              sel={open}
+              setSel={() => {}}
+              mode="result"
+              shiftKind="two"
+              layer={liveLayer}
+              colour={liveColour}
+              rail={<div className="tt-map-tabs"><LiveButtons layer={liveLayer} setLayer={setLiveLayer} colour={liveColour} setColour={setLiveColour} /></div>}
+              renderSeat={(id, close) => <SeatGraphic g={g} id={id} theme={theme} inline onClose={close} />}
+            />
+            <div className="en-live-rail tt-map-tabs">
+              {mapSwitch}
+              <LiveButtons layer={liveLayer} setLayer={setLiveLayer} colour={liveColour} setColour={setLiveColour} />
+            </div>
+          </div>
+        ) : chamber === 'house' ? (
           <GeoMap
             key={intro ? 'pre' : 'live'}
             fill={modeFill}
@@ -353,8 +387,8 @@ export function ElectionNightScreen() {
         ) : (
           <SenateStatesMap g={g} view={senate} theme={theme} onOpen={setOpenState} />
         )}
-        {chamber === 'house' && <MapModes g={g} mode={mapMode} setMode={setMapMode} party={primParty} setParty={setPrimParty} arrows={arrows} setArrows={setArrows} blank={blank} />}
-        {winner && chamber === 'house' && (
+        {chamber === 'house' && !live && <MapModes extra={intro ? null : mapSwitch} g={g} mode={mapMode} setMode={setMapMode} party={primParty} setParty={setPrimParty} arrows={arrows} setArrows={setArrows} blank={blank} />}
+        {winner && chamber === 'house' && !live && (
           <div className="en-banner" style={{ background: winner.b === 'ALP' ? partyColor(g, 'ALP') : winner.b === 'LNP' ? partyColor(g, coalParty()) : '#20908a' }}>
             {JUR.mmp
               ? winner.b === 'LNP'
@@ -373,7 +407,7 @@ export function ElectionNightScreen() {
           </div>
         )}
         {panels && chamber === 'senate' && <SenatePanels g={g} view={senate} onOpen={setOpenState} />}
-        {panels && chamber === 'house' && (
+        {panels && chamber === 'house' && !live && (
           <>
             <aside className="en-panel en-left">
               <div className="en-ph">Seat Calls</div>
@@ -491,10 +525,6 @@ export function ElectionNightScreen() {
           ) : (
           <div className="en-tally" aria-label="Seat tally">
             <div className="en-tally-row">
-              <div className="en-tally-cell en-target">
-                <span>Target</span>
-                <b className="num">{JUR.mmp ? nzMaj : MAJORITY}</b>
-              </div>
               {tallyBox.map((x) => (
                 <div key={x.b} className={`en-tally-cell ${tallyBox.length > 6 ? 'tight' : ''}`} title={x.b === 'OTH' ? 'Independents and others' : x.b === 'LNP' ? COAL_NAME[JUR.id] : g.parties[x.b]?.name ?? x.b} style={{ background: JUR.mmp ? partyColor(g, x.b) : x.b === 'LNP' ? partyColor(g, coalParty()) : x.b === 'OTH' ? '#7b8580' : partyColor(g, x.b), ...(JUR.mmp && x.b === 'ACTNZ' ? { color: '#1b1405' } : {}) }}>
                   <span>{JUR.mmp ? NZ_ABBR[x.b] ?? x.b : x.b === 'LNP' ? COAL_SHORT[JUR.id] : x.b === 'OTH' ? 'OTH' : tallyAbbr(g, x.b)}</span>
@@ -502,15 +532,22 @@ export function ElectionNightScreen() {
                 </div>
               ))}
             </div>
-            <div className="en-doubt">{JUR.mmp ? (nzProj ? `${nzProj.house} seats · ${nzMaj} to govern` : 'Awaiting the party vote') : `${inDoubt} In Doubt`}</div>
+            <div className="en-doubt">
+              <span className="en-tgt">Target <b className="num">{JUR.mmp ? nzMaj : MAJORITY}</b></span>
+              <span>{JUR.mmp ? (nzProj ? `${nzProj.house} seats` : 'Awaiting the party vote') : `${inDoubt} in doubt`}</span>
+            </div>
           </div>
           )}
           {chamber === 'senate' ? <SenateFeature g={g} view={senate} onOpen={setOpenState} /> : <Feature g={g} keySeats={keySeats} counted={counted} onOpen={setOpen} />}
           <div className="en-clock">
-            <LogoMark size={30} />
-            <div>
+            <div className="en-clock-box">
+              <span className="en-clock-k">ELECTED</span>
               <b className="num">{clock24(night.clock)}</b>
               <span>{JUR.state ? localZone(JUR.id, g.night?.date ?? g.electionDate) : 'AEST'}</span>
+            </div>
+            <div className="en-votes-box">
+              <LogoMark size={22} />
+              <span><b>{JUR.mmp ? 'NZ' : (JUR.name.length > 10 ? JUR.code : JUR.name).toUpperCase()}</b> VOTES</span>
             </div>
           </div>
         </div>
@@ -717,6 +754,65 @@ function Feature({ g, keySeats, counted, onOpen }: { g: GameState; keySeats: str
     .map(([party, votes]) => ({ party, votes: Math.round(votes) }))
     .sort((a, b) => b.votes - a.votes)
     .slice(0, 5);
+  if (!hc && !JUR.mmp) {
+    // the broadcast seat strip: the seat on white, then the final two candidates side by side; once the
+    // seat is called the whole strip turns to the winner's colour
+    const memberId = g.seats[id].memberId;
+    const region = (STATE_NAMES[d.state] ?? d.state).toUpperCase();
+    const who = (party: string) => g.people[cands[party]];
+    const win = partyColor(g, p.winner);
+    const winP = who(p.winner);
+    const winPct = p.tcp.find((t) => t.party === p.winner)?.pct ?? 0;
+    const partyWord = (g.parties[p.winner]?.short ?? p.winner).toUpperCase();
+    return (
+      <button className={`en-feature seat en-abc ${called ? 'called' : ''}`} onClick={() => onOpen(id)} key={id + (called ? 'c' : '')}>
+        <div className="en-abc-seat">
+          <span>{region}</span>
+          <b>{d.name.toUpperCase()}</b>
+          <em className="num">{pctCounted.toFixed(1)}% COUNTED</em>
+          <i className="en-abc-prog"><i style={{ width: `${Math.min(100, pctCounted)}%` }} /></i>
+        </div>
+        {called ? (
+          <div className="en-abc-call" style={{ background: win }}>
+            <span className="en-abc-tick" style={{ color: win }}>✓</span>
+            {winP && <Avatar spec={winP.avatar} party={win} size={64} rounded={0} />}
+            <span className="en-abc-cn">
+              <small>{partyWord} {verb === 'GAIN' ? 'GAIN' : 'RETAIN'}</small>
+              <span>
+                {winP ? winP.first.toUpperCase() : ''} <b>{winP ? winP.last.toUpperCase() : partyWord}</b>
+                {winP?.id === memberId && <em className="mp">MP</em>}
+              </span>
+            </span>
+            <b className="en-abc-pct num">{winPct.toFixed(1)}<small>%</small></b>
+          </div>
+        ) : (
+          <div className="en-abc-cands">
+            {pair.map((t) => {
+              const person = who(t.party);
+              const c = partyColor(g, t.party);
+              return (
+                <div key={t.party} className={`en-abc-c ${t.party === p.winner ? 'lead' : ''}`} style={{ background: c }}>
+                  {person && <Avatar spec={person.avatar} party={c} size={64} rounded={0} />}
+                  <span className="en-abc-cn">
+                    <small>{abbr(g, t.party)}</small>
+                    <span>
+                      {person ? person.first.toUpperCase() : ''} <b>{person ? person.last.toUpperCase() : (g.parties[t.party]?.short ?? t.party).toUpperCase()}</b>
+                      {person?.id === memberId && <em className="mp">MP</em>}
+                    </span>
+                  </span>
+                  <b className="en-abc-pct num">{t.pct.toFixed(1)}<small>%</small></b>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="en-abc-line">
+          {ns.status === 'tooClose' && <span className="en-abc-flag">TOO CLOSE TO CALL</span>}
+          <span>{seatCommentary(g, id).replace(/^Too close to call: /, '')}</span>
+        </div>
+      </button>
+    );
+  }
   return (
     <button className="en-feature seat en-sb" onClick={() => onOpen(id)}>
       <div className="en-sb-count">
@@ -1163,7 +1259,7 @@ function SingleSeatGraphic({ g, id, theme, onClose, inline }: { g: GameState; id
             <LogoMark size={44} />
             <div>
               <b>ELECTED</b>
-              <span>Election Night {new Date(g.night!.date).getFullYear()}</span>
+              <span>{(JUR.name ?? 'Australia').toUpperCase()} VOTES {new Date(g.night!.date).getFullYear()}</span>
             </div>
           </div>
         </div>
@@ -1176,11 +1272,11 @@ function SingleSeatGraphic({ g, id, theme, onClose, inline }: { g: GameState; id
                 const person = g.people[r.personId ?? ''];
                 const c = partyColor(g, r.party);
                 return (
-                  <div key={r.party} className="sg-prim">
+                  <div key={r.party} className="sg-prim" style={{ backgroundColor: shade(c, -48) }}>
                     <span className="sg-fill" style={{ width: `calc((100% - 74px) * ${Math.min(1, r.pct / maxPct).toFixed(4)})`, background: c }} />
                     <span className="sg-ab" style={{ background: shade(c, -25) }}>{abbr(g, r.party)}</span>
                     <span className="sg-cand">
-                      {person ? fullName(person) : g.parties[r.party]?.short}
+                      {person ? <>{person.first} <b className="sg-last">{person.last}</b></> : g.parties[r.party]?.short}
                       {person?.id === memberId && <em className="mp">MP</em>}
                     </span>
                     <span className="sg-votes num">{r.votes.toLocaleString()}</span>
@@ -1281,7 +1377,7 @@ function SingleSeatGraphic({ g, id, theme, onClose, inline }: { g: GameState; id
                         {person?.id === memberId && <em className="mp">MP</em>}
                         <span className="first">{person?.first ?? ''}</span>
                         <span className="last">{person?.last ?? g.parties[party]?.short}</span>
-                        <span className="ab">{abbr(g, party)}</span>
+                        <span className="ab">{g.parties[party]?.name ?? abbr(g, party)}</span>
                       </div>
                       {(isWinner || isLoser) && <span className={`sg-mark ${isWinner ? 'yes' : 'no'}`} style={{ color: isWinner ? c : shade(c, -10) }}>{isWinner ? '✓' : '✕'}</span>}
                       {person && <Avatar spec={person.avatar} party={c} size={130} rounded={0} />}
@@ -1299,7 +1395,9 @@ function SingleSeatGraphic({ g, id, theme, onClose, inline }: { g: GameState; id
               className={`sg-banner ${called ? 'solid' : 'soft'}`}
               style={{ background: ns.status === 'tooClose' ? undefined : called ? partyColor(g, p.winner) : `color-mix(in srgb, ${partyColor(g, p.winner)} 45%, #5d6863)` }}
             >
-              {ns.status === 'tooClose' ? 'TOO CLOSE TO CALL' : called ? `${abbr(g, p.winner)} ${verb.toUpperCase()}` : `${abbr(g, p.winner)} ${ns.status === 'likely' ? 'LIKELY' : 'AHEAD'}`}
+              {called && <span className="sg-tick" style={{ color: partyColor(g, p.winner) }}>✓</span>}
+              {ns.status === 'tooClose' ? 'TOO CLOSE TO CALL' : called ? `${(g.parties[p.winner]?.short ?? abbr(g, p.winner)).toUpperCase()} ${verb.toUpperCase()}` : `${abbr(g, p.winner)} ${ns.status === 'likely' ? 'LIKELY' : 'AHEAD'}`}
+              {called && <span className="sg-proj-k">ELECTED PROJECTION</span>}
             </div>
           )}
           {caption && <div className="sg-caption">{caption}</div>}
@@ -1809,7 +1907,7 @@ function ArrowTip({ g, id, x, y, dark }: { g: GameState; id: string; x: number; 
 const MODE_LABEL: Record<MapMode, string> = { result: 'Result', partyvote: 'Party Vote', tpp: '2PP Swing', tcp: '2CP Swing', primary: 'Primary Swing' };
 /** The map modes a parliament has: no party vote outside MMP, no two-party or two-candidate count under it. */
 const modesFor = (): MapMode[] => (JUR.mmp ? ['result', 'partyvote', 'primary'] : JUR.hareClark || JUR.fptp ? ['result', 'primary'] : ['result', 'tpp', 'tcp', 'primary']);
-function MapModes({ g, mode, setMode, party, setParty, arrows, setArrows, blank }: { g: GameState; mode: MapMode; setMode: (m: MapMode) => void; party: string; setParty: (p: string) => void; arrows: boolean; setArrows: (b: boolean) => void; blank: string }) {
+function MapModes({ g, mode, setMode, party, setParty, arrows, setArrows, blank, extra }: { extra?: ReactNode; g: GameState; mode: MapMode; setMode: (m: MapMode) => void; party: string; setParty: (p: string) => void; arrows: boolean; setArrows: (b: boolean) => void; blank: string }) {
   const [open, setOpen] = useState(false);
   const alp = partyColor(g, 'ALP');
   const coal = partyColor(g, coalParty());
@@ -1827,6 +1925,7 @@ function MapModes({ g, mode, setMode, party, setParty, arrows, setArrows, blank 
           : null;
   return (
     <div className={`en-modes ${open ? 'open' : ''}`} data-noloc>
+      {extra}
       <div className="en-modes-bar">
         {JUR.mmp && (
           // New Zealand: the electorate map (who won each electorate) or the party vote in each
