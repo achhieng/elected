@@ -1,6 +1,6 @@
 {
   "name": "elected",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Elected: an Australian (and New Zealand) political career simulator with live election nights, booth-by-booth results and street maps.",
   "main": "electron/main.cjs",
   "scripts": {
