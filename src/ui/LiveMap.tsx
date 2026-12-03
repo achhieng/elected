@@ -87,20 +87,31 @@ function boothFigure(g: GameState, s: TSeat, b: NightBooth, how: BoothColour): B
 /** A booth's swing since last time: the final two after preferences where both were there before, else
  *  the leading party's first preferences. */
 function boothSwing(s: TSeat, b: NightBooth): { to: string; by: number; tcp: boolean } | null {
-  if (!b.reported || !sumOf(b.prev)) return null;
-  const pair = s.tcp.length >= 2 && !JUR.mmp && !JUR.hareClark && !JUR.fptp ? ([s.tcp[0].party, s.tcp[1].party] as [string, string]) : undefined;
-  if (pair && s.prevTcp?.some((x) => x.party === pair[0]) && s.prevTcp?.some((x) => x.party === pair[1])) {
-    const now = tcpAt(pair, b.cur, flowShare(pair, s.cands, s.tcp) ?? 0.5)!;
-    const was = tcpAt(pair, b.prev, flowShare(pair, s.prevCands, s.prevTcp) ?? 0.5)!;
-    const sw = now - was;
-    return { to: sw >= 0 ? pair[0] : pair[1], by: Math.abs(sw), tcp: true };
-  }
-  const t = sumOf(b.cur);
-  const pt = sumOf(b.prev);
-  const top = Object.entries(b.cur).sort((x, y) => y[1] - x[1])[0];
-  if (!top || !t) return null;
-  const sw = (top[1] / t) * 100 - ((b.prev[top[0]] ?? 0) / pt) * 100;
-  return { to: top[0], by: Math.abs(sw), tcp: false };
+  if (!b.reported || !sumOf(b.prev) || !sumOf(b.cur)) return null;
+  // the same two parties, and the same direction, as the seat's own swing: the booth's swing is the
+  // seat's swing plus how far this booth moved differently from the seat as a whole (measured the same
+  // way at both, with this year's preference flows), so a booth never shows a swing to a party that the
+  // seat as a whole swung against unless the booth itself really went the other way
+  const A = s.tcp[0]?.party ?? s.cands[0]?.party;
+  const B = s.tcp[1]?.party ?? s.cands[1]?.party;
+  if (!A || !B) return null;
+  const pct = (o: Record<string, number>, k: string) => ((o[k] ?? 0) / (sumOf(o) || 1)) * 100;
+  const asMap = (l?: { party: string; pct: number }[]) => {
+    const o: Record<string, number> = {};
+    for (const c of l ?? []) o[c.party] = (o[c.party] ?? 0) + c.pct;
+    return o;
+  };
+  const seatNow = asMap(s.cands);
+  const seatWas = asMap(s.prevCands);
+  const twoParty = s.tcp.length >= 2 && !JUR.mmp && !JUR.hareClark && !JUR.fptp && !!s.prevTcp?.some((x) => x.party === A) && !!s.prevTcp?.some((x) => x.party === B);
+  const f = twoParty ? (flowShare([A, B], s.cands, s.tcp) ?? 0.5) : 0;
+  // one measure, applied alike to the booth and the seat: A's two-candidate share, or A's lead over B
+  const measure = (o: Record<string, number>) => (twoParty ? tcpAt([A, B], o, f)! : (pct(o, A) - pct(o, B)) / 2);
+  const boothMove = measure(b.cur) - measure(b.prev);
+  const seatMove = Object.keys(seatWas).length ? measure(seatNow) - measure(seatWas) : boothMove;
+  const seatSwing = s.shiftTo === A ? (s.shiftBy ?? 0) : s.shiftTo === B ? -(s.shiftBy ?? 0) : seatMove;
+  const sw = seatSwing + (boothMove - seatMove);
+  return { to: sw >= 0 ? A : B, by: Math.abs(sw), tcp: twoParty };
 }
 
 /** A booth as a seat, for the results card: its own count, its final two, its swing. */
@@ -338,6 +349,8 @@ function LiveMapInner({
             id: 'booth',
             type: 'circle',
             source: 'booths',
+            // bigger circles first, smaller on top
+            layout: { 'circle-sort-key': ['-', 0, ['get', 'r']] },
             paint: {
               'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, ['*', 0.35, ['get', 'r']], 7, ['*', 0.8, ['get', 'r']], 11, ['*', 1.6, ['get', 'r']], 15, ['*', 3, ['get', 'r']]],
               'circle-color': ['get', 'fill'],
@@ -399,7 +412,8 @@ function LiveMapInner({
       let hov: { src: string; id: number } | null = null;
       const pick = (e: maplibregl.MapMouseEvent, click: boolean) => {
         const hits = map!.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['booth', 'seat-fill'] });
-        const bh = hits.find((h) => h.layer.id === 'booth');
+        // of booths stacked at one spot, the one drawn on top (the smallest): the election-day booth
+        const bh = hits.filter((h) => h.layer.id === 'booth').sort((a, z) => Number(a.properties.r) - Number(z.properties.r))[0];
         const sh = hits.find((h) => h.layer.id === 'seat-fill');
         const f = bh ?? sh;
         if (hov) map!.setFeatureState({ source: hov.src, id: hov.id }, { hover: false });
@@ -461,6 +475,17 @@ function LiveMapInner({
     const t = THEMES[theme];
     const max = Math.max(1, ...booths.map((x) => x.b.votes));
     const how: BoothColour = colour === 'tcp' && !canTcp ? 'primary' : colour === 'tpp' && !canTpp ? 'primary' : colour;
+    // an early voting centre and an election-day booth in the same building: the early centre (usually the
+    // bigger count) is drawn larger and underneath, the election-day booth smaller and on top, so both
+    // can be seen and picked
+    const rOf = booths.map((x) => 2 + 7 * Math.sqrt(x.b.votes / max));
+    const spot = (x: (typeof booths)[number]) => `${x.lon.toFixed(4)},${x.lat.toFixed(4)}`;
+    const dayAt = new Map<string, number>();
+    booths.forEach((x, i) => x.b.kind === 'ordinary' && dayAt.set(spot(x), Math.max(dayAt.get(spot(x)) ?? 0, rOf[i])));
+    booths.forEach((x, i) => {
+      const d = dayAt.get(spot(x));
+      if (x.b.kind === 'prepoll' && d !== undefined) rOf[i] = Math.max(rOf[i], d * 1.55 + 2.5);
+    });
     const fc = {
       type: 'FeatureCollection',
       features: booths.map((x, i) => {
@@ -472,7 +497,7 @@ function LiveMapInner({
           geometry: { type: 'Point', coordinates: [x.lon, x.lat] },
           properties: {
             sid: x.s.id,
-            r: 2 + 7 * Math.sqrt(x.b.votes / max),
+            r: rOf[i],
             reported: !!f,
             fill: f ? mixHex(f.colour, bg, 0.75 - 0.7 * f.strength) : bg,
             stroke: f ? f.colour : t.off,

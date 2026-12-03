@@ -284,11 +284,17 @@ export function mix(hex: string, to: string, k: number) {
 function boothFC(booths: StreetBooth[], theme: MapTheme): FC {
   const t = THEMES[theme];
   const max = Math.max(1, ...booths.map((b) => b.votes));
+  // an election-day booth in the same building as an early centre: the early centre's ring is drawn
+  // larger than the booth inside it, so the ring shows around the booth and can still be picked
+  const spot = (b: StreetBooth) => `${b.lon.toFixed(4)},${b.lat.toFixed(4)}`;
+  const dayR = new Map<string, number>();
+  for (const b of booths) if (!b.early) dayR.set(spot(b), Math.max(dayR.get(spot(b)) ?? 0, 4 + 15 * Math.sqrt(b.votes / max)));
   return {
     type: 'FeatureCollection',
     features: booths.map((b, i) => {
       const c = b.reported && b.colour ? b.colour : t.off;
-      const r = 4 + 15 * Math.sqrt(b.votes / max);
+      const own = 4 + 15 * Math.sqrt(b.votes / max);
+      const r = b.early && dayR.has(spot(b)) ? Math.max(own, dayR.get(spot(b))! * 1.45 + 4) : own;
       return {
         type: 'Feature',
         id: i,
@@ -391,7 +397,8 @@ export function StreetMap({
           ],
           { layers: ['booth', 'evc'] },
         );
-        // the election-day booth wins over the ring of an early centre in the same building
+        // the election-day booth wins over the ring of an early centre in the same building; within the
+        // ring but outside the booth, the early centre
         const f = hits.find((h) => h.layer.id === 'booth') ?? hits[0];
         const i = f ? Number(f.properties.i) : null;
         const prev = state.current.hover;
