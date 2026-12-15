@@ -1,0 +1,91 @@
+/* ================= the United States ================= */
+/* ---- the optical-scan ballot */
+.usb-wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 120px; position: relative; }
+.usb-intro h1 { font-family: var(--serif); font-size: 36px; margin: 2px 0 6px; }
+.usb-intro p { max-width: 760px; margin: 0 0 18px; color: var(--ink-2); }
+.usb-paper { position: relative; background: #fbfbf7; color: #111; border: 1px solid #c9c9c0; box-shadow: 0 8px 30px rgba(0,0,0,.12); padding: 22px 26px 16px 44px; font-family: "Libre Franklin", Arial, sans-serif; transition: transform .9s ease, opacity .9s ease; }
+.usb-paper.cast { transform: translateY(-40px) scale(.96); opacity: .55; }
+.usb-timing { position: absolute; left: 12px; top: 18px; bottom: 18px; display: flex; flex-direction: column; justify-content: space-between; }
+.usb-timing i { display: block; width: 14px; height: 6px; background: #111; }
+.usb-head { border: 2px solid #111; padding: 10px 14px 12px; margin-bottom: 14px; }
+.usb-official { font-weight: 900; letter-spacing: .2em; font-size: 13px; }
+.usb-head h2 { margin: 2px 0; font-size: 26px; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
+.usb-place { font-weight: 700; font-size: 12.5px; letter-spacing: .06em; margin-bottom: 8px; }
+.usb-instr { font-size: 12px; line-height: 1.45; border-top: 1px solid #111; padding-top: 7px; }
+.usb-cols { column-count: 2; column-gap: 18px; column-rule: 1px solid #111; }
+@media (max-width: 760px) { .usb-cols { column-count: 1; } .usb-paper { padding-left: 34px; } }
+.usb-colhead { background: #111; color: #fff; font-weight: 900; letter-spacing: .12em; font-size: 12px; padding: 4px 8px; margin-bottom: 8px; break-after: avoid; }
+.usb-contest { break-inside: avoid; border: 1.5px solid #111; margin-bottom: 12px; }
+.usb-title { background: #e4e4dc; border-bottom: 1.5px solid #111; padding: 5px 8px; display: flex; flex-direction: column; }
+.usb-title b { font-size: 14px; letter-spacing: .04em; }
+.usb-title span { font-size: 11.5px; font-style: italic; }
+.usb-row { display: grid; grid-template-columns: 30px 1fr auto auto 34px; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #bbb; padding: 6px 8px; font: inherit; color: inherit; cursor: pointer; min-height: 44px; }
+.usb-row:last-child { border-bottom: 0; }
+.usb-row:hover:not(:disabled) { background: #f0f0e6; }
+.usb-row.you { background: #fff8d6; }
+.usb-row.write { cursor: default; }
+.usb-oval { display: inline-block; width: 26px; height: 14px; border: 2px solid #111; border-radius: 50%; background: #fff; }
+.usb-oval.filled { background: #111; box-shadow: inset 0 0 0 1px #111; }
+.usb-oval.demo { width: 20px; height: 11px; vertical-align: -1px; }
+.usb-name { display: flex; flex-direction: column; line-height: 1.15; }
+.usb-name b { font-size: 14px; letter-spacing: .02em; }
+.usb-name small { font-size: 11.5px; }
+.usb-name i { font-size: 12px; }
+.usb-line { display: block; border-bottom: 1px solid #111; height: 14px; width: 80%; }
+.usb-party { font-size: 12px; font-weight: 600; border-left: 4px solid; padding-left: 6px; white-space: nowrap; }
+.usb-you { background: #f2b632; color: #1b1405; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 3px; letter-spacing: .06em; text-transform: uppercase; }
+.usb-face { display: flex; justify-content: flex-end; }
+.usb-foot { display: flex; justify-content: space-between; font-size: 10.5px; margin-top: 4px; letter-spacing: .04em; }
+.usb-bar { position: sticky; bottom: 12px; margin-top: 18px; display: flex; gap: 10px; align-items: center; justify-content: flex-end; background: var(--panel); border: 1px solid var(--line); padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.1); }
+.usb-bar .small { margin-right: auto; }
+.usb-sticker { position: fixed; right: 9vw; top: 26vh; width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff 0 34%, #b22234 35% 100%); color: #1c2f5e; font-weight: 900; font-size: 18px; letter-spacing: .04em; transform: rotate(-12deg); box-shadow: 0 8px 22px rgba(0,0,0,.25); animation: usb-pop .5s cubic-bezier(.2,1.6,.4,1) both; border: 5px solid #fff; }
+@keyframes usb-pop { from { transform: rotate(-12deg) scale(.2); opacity: 0; } to { transform: rotate(-12deg) scale(1); opacity: 1; } }
+
+/* ---- election night: the states map, race cards and the race to 270 */
+.us-map { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px 250px 10px 250px; }
+@media (max-width: 1100px) { .us-map { padding: 8px; } }
+.us-map-svg { width: 100%; height: 100%; }
+.us-st { transition: fill .5s ease; }
+.us-st.live { cursor: pointer; }
+.us-st.live:hover { filter: brightness(1.08); }
+.us-st-lab { font: 800 15px/1 var(--ui, sans-serif); pointer-events: none; paint-order: stroke; stroke: rgba(0,0,0,.25); stroke-width: 2px; }
+.us-st-lab.small { font-size: 11px; }
+.us-hover { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; pointer-events: none; }
+.us-mini { background: #fff; color: #111; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); padding: 8px 10px; min-width: 240px; }
+.us-mini-h { font-size: 12px; margin-bottom: 4px; }
+.us-mini-row { display: flex; align-items: center; gap: 7px; font-size: 13px; padding: 2px 0; }
+.us-mini-row .sq, .en-call .sq { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.us-tick { color: #1b7f4b; font-weight: 900; }
+.us-card-scrim { position: absolute; inset: 0; z-index: 30; background: rgba(8, 14, 24, .45); display: grid; place-items: center; animation: fadein .2s ease both; }
+.us-card { position: relative; width: min(640px, 94%); background: #fff; color: #0d1b2a; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.us-card-x { position: absolute; right: 10px; top: 10px; z-index: 2; width: 30px; height: 30px; border-radius: 50%; border: 0; background: #0d1b2a; color: #fff; cursor: pointer; font-weight: 800; }
+.us-card-h { display: flex; justify-content: space-between; align-items: flex-end; padding: 14px 52px 10px 18px; background: #0f2a4a; color: #fff; }
+.us-card-h span { display: block; font-size: 11px; font-weight: 800; letter-spacing: .1em; opacity: .85; }
+.us-card-h b { display: block; font-size: 30px; font-weight: 900; letter-spacing: .01em; line-height: 1.05; }
+.us-card-cnt { text-align: right; }
+.us-card-cnt b { font-size: 26px; }
+.us-card-prog { display: block; height: 6px; background: #e4e7ea; }
+.us-card-prog i { display: block; height: 100%; background: #f5c400; transition: width .6s ease; }
+.us-card-row { display: flex; align-items: stretch; gap: 0; border-bottom: 2px solid #fff; background: var(--pc); color: #fff; position: relative; min-height: 64px; }
+.us-card-row:not(.won) { background: color-mix(in srgb, var(--pc) 72%, #1d2730); }
+.us-card-row > svg, .us-card-row > .avatar { align-self: flex-end; flex: none; }
+.us-card-name { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 12px; }
+.us-card-name span { font-size: 18px; }
+.us-card-name b { font-weight: 900; text-transform: uppercase; }
+.us-card-name em { font-style: normal; font-size: 10px; font-weight: 800; background: #fff; color: #111; border-radius: 3px; padding: 1px 5px; margin-left: 8px; vertical-align: 2px; }
+.us-card-name small { font-size: 12px; opacity: .85; }
+.us-card-pct { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; padding: 0 16px; }
+.us-card-pct b { font-size: 30px; font-weight: 900; line-height: 1; }
+.us-card-pct small { font-size: 12px; opacity: .85; }
+.us-card-tick { position: absolute; left: 66px; top: 8px; background: #fff; color: #1b7f4b; width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; font-weight: 900; }
+.us-card-foot { padding: 10px 18px; font-size: 13px; font-weight: 700; background: #f3f5f7; }
+.us-ev { display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 6px; padding: 6px 8px; min-width: 300px; color: #0d1b2a; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.us-ev-nums { display: flex; align-items: stretch; gap: 6px; }
+.us-ev-nums > span { flex: 1; display: flex; flex-direction: column; align-items: center; color: #fff; border-radius: 4px; padding: 2px 6px; }
+.us-ev-nums small { font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.us-ev-nums b { font-size: 30px; font-weight: 900; line-height: 1; }
+.us-ev-270 { color: #0d1b2a !important; flex: 0 0 auto !important; justify-content: center; }
+.us-ev-270 b { font-size: 22px; }
+.us-ev-bar { position: relative; display: flex; height: 10px; background: #e7eaed; border-radius: 3px; overflow: hidden; }
+.us-ev-bar .grow { flex: 1; }
+.us-ev-bar em { position: absolute; left: 50.2%; top: -2px; bottom: -2px; width: 2px; background: #0d1b2a; }

@@ -101,8 +101,8 @@ export interface Toast {
 interface Store {
   screen: Screen;
   /** the country chosen on the title screen (Australia, New Zealand) */
-  scenario: 'au' | 'nz';
-  setScenario: (s: 'au' | 'nz') => void;
+  scenario: 'au' | 'nz' | 'us';
+  setScenario: (s: 'au' | 'nz' | 'us') => void;
   game: GameState | null;
   modal: Modal;
   /** another parliament's election result open in the archive: the whole screen switches to that parliament's tables while it is open */
@@ -265,7 +265,8 @@ export const useStore = create<Store>((set, get) => ({
     if (screen === 'menu') applyJurisdiction('federal');
     if (screen === 'creator') {
       registerSystems(null);
-      applyJurisdiction(get().scenario === 'nz' ? 'nz' : 'federal');
+      const sc = get().scenario;
+      applyJurisdiction(sc === 'nz' ? 'nz' : sc === 'us' ? 'us' : 'federal');
     }
     set({ screen });
   },
