@@ -105,6 +105,7 @@ export function titleFor(jur: JurId, by: boolean, names: string[]) {
   if (by) return `${names.length > 2 ? `${names.length} By-Elections` : `${names.join(' and ')} By-Election${names.length > 1 ? 's' : ''}`} Results`;
   if (jur === 'federal') return 'Australian Federal Election Results';
   if (jur === 'nz') return 'New Zealand General Election Results';
+  if (jur === 'us') return 'United States House Election Results';
   if (jur === 'act') return 'ACT Election Results';
   if (jur === 'nt') return 'Northern Territory Election Results';
   return `${JUR.name} State Election Results`;

@@ -210,6 +210,14 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
           </g>
         )}
         <g>{shapes}</g>
+        {G.states && (
+          // the United States: the state lines over the districts
+          <g style={{ pointerEvents: 'none' }}>
+            {Object.entries(G.states).map(([st, v]) => (
+              <path key={st} d={v.d} fill="none" stroke={dark ? '#c8d2ce' : '#2b2f33'} strokeWidth={0.9} strokeOpacity={0.75} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            ))}
+          </g>
+        )}
         <g>{top}</g>
         {typeof svgOverlay === 'function' ? svgOverlay(G.width / view.w) : svgOverlay}
         {showInsets &&
@@ -241,7 +249,7 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
             }}
           >
             <option value="">Jump to…</option>
-            <option value="all">All of Australia</option>
+            <option value="all">{G.states ? 'All of the United States' : 'All of Australia'}</option>
             {G.panels
               .slice()
               .sort((a, b) => b.seats.length - a.seats.length)

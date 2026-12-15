@@ -398,6 +398,17 @@ export function AusFlag({ width = 54 }: { width?: number }) {
       {body}
     </svg>
   );
+  // the United States: thirteen stripes and fifty stars
+  if (JUR.id === 'us')
+    return (
+      <svg viewBox="0 0 190 100" width={width} height={(width * 100) / 190} role="img" aria-label="Flag of the United States" style={{ display: 'block', margin: '4px auto', border: '1px solid #ccc' }}>
+        {Array.from({ length: 13 }, (_, i) => (
+          <rect key={i} y={(i * 100) / 13} width="190" height={100 / 13 + 0.2} fill={i % 2 ? '#fff' : '#B22234'} />
+        ))}
+        <rect width="76" height={(7 * 100) / 13} fill="#3C3B6E" />
+        {Array.from({ length: 9 }, (_, r) => Array.from({ length: r % 2 ? 5 : 6 }, (_, c) => <circle key={`${r}-${c}`} cx={6.3 + c * 12.6 + (r % 2 ? 6.3 : 0)} cy={5.4 + r * 5.38} r={1.9} fill="#fff" />))}
+      </svg>
+    );
   // New Zealand: the Blue Ensign with the Southern Cross in four red stars edged in white
   if (JUR.id === 'nz') {
     const red = (cx: number, cy: number, r: number) => {

@@ -505,7 +505,7 @@ export function Parliament() {
       <span className="pt-lab">Chamber</span>
     <div className="segctl" role="group" aria-label="Chamber">
       <button className={chamber === 'house' ? 'on' : ''} onClick={() => setChamber('house')} data-noloc>{JUR.state && !JUR.nation ? 'Assembly' : 'House'}</button>
-      {!JUR.unicameral && <button className={chamber === 'senate' ? 'on' : ''} onClick={() => setChamber('senate')} data-noloc>{JUR.state ? 'Council' : 'Senate'}</button>}
+      {!JUR.unicameral && <button className={chamber === 'senate' ? 'on' : ''} onClick={() => setChamber('senate')} data-noloc>{JUR.upperShort}</button>}
     </div>
     </div>
   );

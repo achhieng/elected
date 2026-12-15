@@ -264,6 +264,7 @@ function deck(g: GameState, d: TimesData, S: ReturnType<typeof sides>, winner: R
   const cap = (t: string) => t.replace(/^./, (m) => m.toUpperCase());
   if (winner) return `${cap(the(winner.name))} ${d.live && !d.done ? 'has secured' : 'won'} a majority, with ${winner.won} seats${d.live ? ' called so far' : ''}. ${cap(the(other.name))} ${d.live ? 'trails on' : 'finished with'} ${other.ahead}.`;
   if (lead.ahead >= d.majority) return `${lead.name} is ahead in ${lead.ahead} seats with ${Math.round(d.counted)}% of the vote counted: enough for a majority if its leads hold.`;
+  if (JUR.presidential) return `Neither party is yet on track for the ${d.majority} seats needed to control the House. ${lead.name} lead in ${lead.ahead}, ${other.name} in ${other.ahead}.`;
   return `Neither side is on track for the ${d.majority} seats needed for a majority. ${lead.name} leads in ${lead.ahead}, ${other.name} in ${other.ahead}, and the crossbench could decide who governs.`;
 }
 

@@ -129,7 +129,7 @@ export function boundaryFile(jur: string) {
 let PLACES: Promise<[string, number, number, number][]> | null = null;
 export const places = () =>
   (PLACES ??= embedded<[string, number, number, number][]>('places').then((p) => p ?? fetch('data/places.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])));
-export const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z]/g, '');
+export const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
 
 // ---------------------------------------------------------------- the look
 export const THEMES = {

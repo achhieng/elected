@@ -350,7 +350,7 @@ function SeatsTab() {
       <div>
         <div className="row pad">
           <button className="btn sm" onClick={() => setChamber('house')} data-noloc>{JUR.state && !JUR.nation ? 'Assembly' : 'House'}</button>
-          <button className="btn sm primary" data-noloc>{JUR.state ? 'Council' : 'Senate'}</button>
+          <button className="btn sm primary" data-noloc>{JUR.upperShort}</button>
         </div>
         {STATES.map((st) => {
           const sens = Object.values(g.people).filter((p) => p.senate?.state === st && p.alive && !p.retired).sort((x, y) => (x.senate!.cls === y.senate!.cls ? x.party.localeCompare(y.party) : x.senate!.cls === 'next' ? -1 : 1));
@@ -407,7 +407,7 @@ function SeatsTab() {
     <div>
       <div className="row pad">
         <button className="btn sm primary" data-noloc>{JUR.state && !JUR.nation ? 'Assembly' : 'House'}</button>
-        {!JUR.unicameral && <button className="btn sm" onClick={() => setChamber('senate')} data-noloc>{JUR.state ? 'Council' : 'Senate'}</button>}
+        {!JUR.unicameral && <button className="btn sm" onClick={() => setChamber('senate')} data-noloc>{JUR.upperShort}</button>}
         <input className="input" style={{ padding: '4px 8px' }} placeholder="Find a seat" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {t ? (
