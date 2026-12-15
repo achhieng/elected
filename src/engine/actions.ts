@@ -1,3 +1,5 @@
+import { leadBid, runForLeadership } from './usLeadership';
+import { enterUsRun } from './usPrimary';
 import { senateRunOpen, presRunOpen, declareRun, campaignTrail, usRun } from './usa';
 import { foundFaction, runFactionSlate, pressForPlaces, myFaction } from './subfaction';
 import { checkpoints } from './flows';
@@ -1449,7 +1451,7 @@ export const ACTIONS: ActionDef[] = [
     cost: () => ({ hours: 8, energy: 15 }), target: 'confirm',
     hidden: () => !JUR.presidential,
     unavailable: (s) => (senateRunOpen(s).ok ? null : senateRunOpen(s).why ?? 'Not this cycle'),
-    run: (s) => declareRun(s, 'senate'),
+    run: (s, rng) => (s.usPrim ? enterUsRun(s, rng, 'senate') : declareRun(s, 'senate')),
   },
   {
     id: 'usPresRun', name: 'Run For President', icon: '🇺🇸', category: 'Campaign',
@@ -1457,7 +1459,7 @@ export const ACTIONS: ActionDef[] = [
     cost: () => ({ hours: 12, energy: 25, money: 50000 }), target: 'confirm',
     hidden: () => !JUR.presidential,
     unavailable: (s) => (presRunOpen(s).ok ? null : presRunOpen(s).why ?? 'Not this cycle'),
-    run: (s) => declareRun(s, 'president'),
+    run: (s, rng) => (s.usPrim ? enterUsRun(s, rng, 'president') : declareRun(s, 'president')),
   },
   {
     id: 'usTrail', name: 'Hit The Campaign Trail', icon: '🚌', category: 'Campaign',
@@ -1466,6 +1468,23 @@ export const ACTIONS: ActionDef[] = [
     hidden: () => !JUR.presidential,
     unavailable: (s) => (usRun(s) && !usRun(s)!.decided ? null : 'You are not running statewide'),
     run: (s, rng) => campaignTrail(s, rng),
+  },
+  {
+    id: 'usLeadRun', name: 'Run For A Leadership Post', icon: '🗳️', category: 'Leadership',
+    desc: 'Stand in your party conference’s election for the next rung: caucus chair, whip, then floor leader.',
+    label: (s) => (leadBid(s).title ? `Run For ${leadBid(s).title}` : 'Run For A Leadership Post'),
+    cost: () => ({ hours: 10, energy: 12, pc: 15 }), target: 'confirm',
+    hidden: () => !JUR.presidential,
+    unavailable: (s) => (leadBid(s).post ? null : leadBid(s).why ?? 'Not now'),
+    run: (s, rng) => runForLeadership(s, rng),
+  },
+  {
+    id: 'usGovRun', name: 'Run For Governor', icon: '🏛️', category: 'Campaign',
+    desc: 'File for your party’s primary for governor of your state, when the governorship is up.',
+    cost: () => ({ hours: 8, energy: 15 }), target: 'confirm',
+    hidden: () => !JUR.presidential,
+    unavailable: (s) => (!s.usPrim ? 'The primary season opens on 1 December' : s.usPrim.races.some((r) => r.office === 'governor' && !r.winner && r.party === s.people[s.player.personId].party && r.st === (s.player.homeState ?? s.people[s.player.personId].senate?.state ?? (s.people[s.player.personId].seatId ?? '').slice(0, 2).toUpperCase())) ? null : 'Your state’s governorship is not up this cycle'),
+    run: (s, rng) => enterUsRun(s, rng, 'governor'),
   },
 ];
 

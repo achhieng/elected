@@ -162,11 +162,17 @@ export function beliefsLean(s: GameState, b: Bill): 'Aye' | 'No' {
 }
 
 // ---------------------------------------------------------------- creating bills
+/** An American bill is an Act "of" its year; elsewhere the year follows the bill's name. */
+function usTitle(base: string, year: number) {
+  if (!JUR.presidential) return `${base} ${year}`;
+  const stem = base.replace(/\s+(Legislation )?(Amendment )?Bill$/, '').replace(/\s+Act$/, '');
+  return `${stem} Act of ${year}`;
+}
 export function makeBill(s: GameState, area: PolicyArea, provisions: Record<string, number>, sponsor: Person, opts: { title?: string; government: boolean; playerBill?: boolean }): Bill {
   const c = costBill(area, provisions);
   const b: Bill = {
     id: newId(s, 'bill'),
-    title: `${opts.title?.trim() || area.title(provisions)} ${new Date(s.date).getFullYear()}`,
+    title: usTitle(opts.title?.trim() || area.title(provisions), new Date(s.date).getFullYear()),
     sponsorId: sponsor.id,
     party: sponsor.party,
     issue: area.issue,

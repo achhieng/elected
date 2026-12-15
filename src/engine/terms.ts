@@ -487,9 +487,11 @@ export const US_TERMS: [RegExp, string][] = idempotent([
   // elections
   [/[Ff]ederal [Ee]lection/g, (m: string) => (m[0] === 'F' ? 'General Election' : 'general election')] as unknown as [RegExp, string],
   [/FEDERAL ELECTION/g, 'GENERAL ELECTION'],
-  [/[Bb]y-elections/g, (m: string) => (m[0] === 'B' ? 'Special Elections' : 'special elections')] as unknown as [RegExp, string],
-  [/[Bb]y-election/g, (m: string) => (m[0] === 'B' ? 'Special Election' : 'special election')] as unknown as [RegExp, string],
+  [/BY-ELECTIONS/g, 'SPECIAL ELECTIONS'],
   [/BY-ELECTION/g, 'SPECIAL ELECTION'],
+  [/\b[Bb]y-?[Ee]lections\b/g, (m: string) => (m[0] === 'B' ? (/E/.test(m) ? 'Special Elections' : 'Special elections') : 'special elections')] as unknown as [RegExp, string],
+  [/\b[Bb]y-?[Ee]lection\b/g, (m: string) => (m[0] === 'B' ? (/E/.test(m) ? 'Special Election' : 'Special election') : 'special election')] as unknown as [RegExp, string],
+  [/\b[Bb]yelection/g, (m: string) => (m[0] === 'B' ? 'Special election' : 'special election')] as unknown as [RegExp, string],
   [/[Pp]re-selection night/g, (m: string) => (m[0] === 'P' ? 'Primary day' : 'primary day')] as unknown as [RegExp, string],
   [/Pre-selection Night/g, 'Primary Day'],
   [/[Pp]re-?selections\b/g, (m: string) => (m[0] === 'P' ? 'Primaries' : 'primaries')] as unknown as [RegExp, string],
@@ -519,9 +521,25 @@ export const US_TERMS: [RegExp, string][] = idempotent([
   [/\bBooths\b/g, 'Precincts'],
   [/\bbooth\b/g, 'precinct'],
   [/\bBooth\b/g, 'Precinct'],
+  [/(?:Electoral [Dd]ivision|Congressional District) of (?=[A-Z][\w .'’-]*(?:'s|’s) \d|[A-Z][\w .-]* At-Large)/g, ''],
   [/Electoral [Dd]ivisions/g, 'Congressional Districts'],
   [/[Ee]lectoral divisions?\b/g, (m: string) => (m[0] === 'E' ? 'Congressional District' : 'congressional district')] as unknown as [RegExp, string],
+  [/\bDivision of (?=[A-Z][\w .'’-]*(?:'s|’s) \d|[A-Z][\w .-]* At-Large)/g, ''],
   [/\bDivision of\b/g, 'District of'],
+  [/Today's Divisions/g, 'Today’s Roll Call Votes'],
+  [/\bDivisions\b/g, 'Roll Call Votes'],
+  [/\bdivisions\b/g, 'roll call votes'],
+  [/\bthe division\b/g, 'the roll call vote'],
+  [/\bWhip Aye\b/g, 'Whip: Yea'],
+  [/\bWhip No\b/g, 'Whip: Nay'],
+  [/\bAyes\b/g, 'Yeas'],
+  [/\bayes\b/g, 'yeas'],
+  [/\bNoes\b/g, 'Nays'],
+  [/\bnoes\b/g, 'nays'],
+  [/^Aye$/g, 'Yea'],
+  [/^Abstain$/g, 'Present'],
+  [/Second reading debate/g, 'Floor debate'],
+  [/Referred to committee/g, 'Referred to committee for markup'],
   [/\b[Ee]lectorates\b/g, (m: string) => (m[0] === 'E' ? 'Districts' : 'districts')] as unknown as [RegExp, string],
   [/\b[Ee]lectorate\b/g, (m: string) => (m[0] === 'E' ? 'District' : 'district')] as unknown as [RegExp, string],
   [/\bMembers for\b/g, 'Representatives for'],
@@ -581,7 +599,15 @@ export const US_TERMS: [RegExp, string][] = idempotent([
   [/\bbushfire\b/g, 'wildfire'],
   [/\bBushfire\b/g, 'Wildfire'],
   [/Commonwealth Broadcasting Service/g, 'National Broadcasting Service'],
-  [/Legislation Amendment Bill/g, 'Reform Act'],
+  [/\bAppropriation Act\b/g, 'Consolidated Appropriations Act'],
+  [/\bAppropriation Bill\b/g, 'Consolidated Appropriations Act'],
+  [/Budget Night/g, 'Budget Day'],
+  [/[Bb]udget night/g, (m: string) => (m[0] === 'B' ? 'Budget day' : 'budget day')] as unknown as [RegExp, string],
+  [/has brought down the Budget/g, 'has sent Congress the President’s budget'],
+  [/brought down the Budget/g, 'sent Congress the budget'],
+  [/\bGSP\b/g, 'GDP'],
+  [/\bgross state product\b/g, 'GDP'],
+    [/Legislation Amendment Bill/g, 'Reform Act'],
   [/Amendment Bill/g, 'Reform Act'],
   [/\bthe the United States\b/g, 'the United States'],
   [/\b(Democrats|Republicans) (retain|win|gain|hold|lead|take|keep|need|trail)s\b/g, '$1 $2'],
@@ -591,9 +617,44 @@ export const US_TERMS: [RegExp, string][] = idempotent([
   [/\bThe the United States\b/g, 'The United States'],
 ]);
 
+/** A state legislature: the Governor heads the executive; the Legislature passes the laws. The
+ *  state rules come first, then the American ones. */
+export const USST_TERMS: [RegExp, string][] = [
+  ...idempotent([
+    [/Prime Minister of Australia/g, 'Governor'],
+    [/Deputy Prime Minister/g, 'Lieutenant Governor'],
+    [/Prime Ministership/g, 'Governorship'],
+    [/Prime Minister/g, 'Governor'],
+    [/prime minister/g, 'governor'],
+    [/\bPM's\b/g, "Governor's"],
+    [/\bPM\b/g, 'Governor'],
+    [/Parliament of Australia/g, 'the Legislature'],
+    [/Commonwealth Parliament/g, 'the Legislature'],
+    [/Parliament House/g, 'the State Capitol'],
+    [/\bThe Lodge\b/g, 'The Governor’s Residence'],
+    [/\bthe Lodge\b/g, 'the Governor’s Residence'],
+    [/\bthe Parliament\b/g, 'the Legislature'],
+    [/\bParliament\b/g, 'Legislature'],
+    [/\bparliament\b/g, 'legislature'],
+    [/\bparliamentary\b/g, 'legislative'],
+    [/Federal Backbencher/g, 'State Legislator'],
+    [/[Ff]ederal [Ee]lection/g, (m: string) => (m[0] === 'F' ? 'State Election' : 'state election')] as unknown as [RegExp, string],
+    [/FEDERAL ELECTION/g, 'STATE ELECTION'],
+    [/General Election/g, 'State Election'],
+    [/general election/g, 'state election'],
+    [/\bTreasurer\b/g, 'State Treasurer'],
+    [/Minister for /g, 'Secretary of '],
+    [/the Australian Government/g, 'the Governor’s administration'],
+    [/Australian Government/g, 'State Government'],
+    [/\bthe Government\b/g, 'the administration'],
+    [/\bThe Government\b/g, 'The administration'],
+  ]),
+  ...US_TERMS,
+];
+
 /** The rules for a parliament (empty for the federal Parliament). */
 export function termsFor(jur: string): [RegExp, string][] {
-  return jur === 'nsw' ? NSW_TERMS : jur === 'vic' ? VIC_TERMS : jur === 'qld' ? QLD_TERMS : jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : PLACE_TERMS[jur] ?? [];
+  return jur === 'nsw' ? NSW_TERMS : jur === 'vic' ? VIC_TERMS : jur === 'qld' ? QLD_TERMS : jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : jur === 'usst' ? USST_TERMS : PLACE_TERMS[jur] ?? [];
 }
 
 /**
@@ -621,7 +682,7 @@ function rawTerms(jur: string, t: string) {
   if (jur === 'vic') return vicText(t);
   if (jur === 'qld') return qldText(t);
   let out = t;
-  for (const [re, to] of jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : PLACE_TERMS[jur] ?? []) out = out.replace(re, to);
+  for (const [re, to] of jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : jur === 'usst' ? USST_TERMS : PLACE_TERMS[jur] ?? []) out = out.replace(re, to);
   return out;
 }
 

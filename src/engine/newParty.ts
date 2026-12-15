@@ -42,7 +42,9 @@ const BLOC_POS: Record<string, { econ: number; social: number }> = Object.fromEn
 
 /** Every series the pollsters ask about: the fixed blocs, then any new party polled in its own right. */
 export function pollKeys(s: Pick<GameState, 'parties'>): string[] {
-  return [...BLOCS, ...ownPollParties(s)];
+  // the United States has no One Nation: its bloc is never polled
+  const noOnp = !!s.parties && !s.parties.ONP && !!s.parties.LBT && !s.parties.NAT && !s.parties.LNP;
+  return [...BLOCS.filter((b) => !(noOnp && b === 'ONP')), ...ownPollParties(s)];
 }
 export function ownPollParties(s: Pick<GameState, 'parties'>): string[] {
   return Object.values(s.parties ?? {})

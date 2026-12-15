@@ -727,6 +727,9 @@ export function resultLine(s: GameState, r: PrimaryRace, people: Record<string, 
   return `${name(w)} has defeated ${list} to be the ${roleName(s, r)}.`;
 }
 
+export function applyPrimaryRace(s: GameState, rng: Rng, r: PrimaryRace) {
+  applyRace(s, rng, r);
+}
 function applyRace(s: GameState, rng: Rng, r: PrimaryRace) {
   const w = r.order?.[0];
   if (!w) return;

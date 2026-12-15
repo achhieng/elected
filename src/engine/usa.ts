@@ -14,6 +14,8 @@ import { US_STATES, US_STATE, US_STATE_NAMES, DC, senateClassIn, govNextAfter, u
 import { PORTFOLIOS } from '../data/creator';
 import { Rng } from './rng';
 import { callByElection } from './byelection';
+import { primaryNominee, presidentialNominee } from './usPrimary';
+import { assignLeadership } from './usLeadership';
 import type { ElectionNight, GameState, Person } from './types';
 
 export type UsParty = string;
@@ -60,11 +62,13 @@ export interface UsData {
   /** the parties' nominees for the next presidential election, and their running mates */
   nominees?: Record<string, { personId: string; vpId?: string }>;
   history: UsYear[];
+  /** the leaders of Congress, by post and party (engine/usLeadership.ts) */
+  leaders?: Record<string, string>;
 }
 
 const D = 'ALP';
 const R = 'LIB';
-export const isUS = () => JUR.id === 'us';
+export const isUS = () => JUR.id === 'us' || JUR.id === 'usst';
 export const stateName = (st: string) => US_STATE_NAMES[st] ?? st;
 const yearOf = (d: string) => +d.slice(0, 4);
 
@@ -87,6 +91,37 @@ export function usCabinet(s: GameState, rng: Rng, party: string, since: string) 
     addHistory(p, since, `Confirmed by the Senate as ${p.office}`);
     m.personId = p.id;
   }
+}
+
+/** The US State scenario: the Governor and Lieutenant Governor, the state's agencies and its
+ *  senate (January 2025). */
+export function usstSetup(s: GameState, rng: Rng) {
+  const code = SEATS[0]?.state ?? 'PA';
+  const st = US_STATE[code];
+  const year = yearOf(s.date);
+  const party = st?.gov ?? R;
+  const gov = s.government;
+  const houseLeader = s.people[gov.pmId];
+  if (houseLeader && houseLeader.seatId) houseLeader.office = 'House Majority Leader';
+  const g = generatePerson(s, rng, { party, state: code, year, minAge: 46, maxAge: 72, quality: rng.range(6, 8.5), occupation: rng.pick(['Lawyer', 'Former attorney general', 'Businessman', 'Former mayor', 'Former state senator']) });
+  g.office = 'Prime Minister';
+  g.kind = 'politician';
+  const since = `${(st?.govNext ?? 2026) - (st?.govTerm ?? 4)}-01-${code === 'VA' || code === 'NJ' ? '15' : '06'}`;
+  addHistory(g, since, `Inaugurated as Governor of ${stateName(code)}`);
+  const lt = generatePerson(s, rng, { party, state: code, year, minAge: 38, maxAge: 66, quality: rng.range(5, 7.5) });
+  lt.office = 'Deputy Prime Minister';
+  lt.kind = 'politician';
+  addHistory(lt, since, `Sworn in as Lieutenant Governor of ${stateName(code)}`);
+  s.leaders[party] = g.id;
+  s.deputies[party] = lt.id;
+  gov.pmId = g.id;
+  gov.deputyId = lt.id;
+  gov.party = party;
+  gov.bloc = party === D ? 'labor' : 'coalition';
+  gov.since = since;
+  usCabinet(s, rng, party, since);
+  s.us = { presidentId: g.id, vpId: lt.id, presParty: party, presSince: since, presTerm: st?.govLimited ? 2 : 1, governors: { [code]: { party, personId: g.id, since } }, history: [] };
+  usNewCongress(s);
 }
 
 /** The President, the Vice President, the Cabinet, the Senate and the governors (January 2025). */
@@ -147,6 +182,11 @@ export function usSetup(s: GameState, rng: Rng) {
     addHistory(p, since, `Inaugurated as Governor of ${st.name}`);
     governors[st.code] = { party: st.gov, personId: p.id, since };
   }
+  // the Democratic Socialists in the House (the Squad's seats)
+  for (const id of ['ny-14', 'mi-12', 'pa-12', 'tx-35']) {
+    const m = s.people[s.seats[id]?.memberId ?? ''];
+    if (m && m.party === D && !m.isPlayer) m.faction = 'dsa';
+  }
   s.us = { presidentId: pres.id, vpId: vp.id, presParty: R, presSince: '2025-01-20', presTerm: 2, governors, history: [] };
   usNewCongress(s);
 }
@@ -196,7 +236,10 @@ export function racesFor(s: GameState, rng: Rng, year: number): UsRace[] {
   const cls = senateClassIn(year);
   const q = (id?: string) => (id ? s.people[id]?.quality ?? 5 : 5);
   const run = usRun(s);
-  const cand = (party: string, st: string, office: string, incumbent?: Person) => {
+  const cand = (party: string, st: string, office: string, incumbent?: Person, special?: boolean) => {
+    // the primary decided it
+    const nom = s.usPrim?.year === year && (office === 'senate' || office === 'governor') ? primaryNominee(s, office, st, party, special) : undefined;
+    if (nom) return nom;
     if (run?.won && run.office === office && run.st === st && run.party === party && run.year === year) return s.player.personId;
     if (incumbent && incumbent.party === party && !incumbent.retiringAtElection && !(run?.won && run.office === office && run.st === st && run.party === party && run.year === year)) return incumbent.id;
     // a member of the House from the state often runs statewide
@@ -213,15 +256,16 @@ export function racesFor(s: GameState, rng: Rng, year: number): UsRace[] {
   const midterm = year % 4 === 2;
   for (const st of US_STATES) {
     // the Senate: the class up this year, and any special election
-    const senators = Object.values(s.people).filter((p) => p.senate?.state === st.code && p.alive !== false && !p.retired);
+    // a state game's senators are the state senate's, not the US Senate's
+    const senators = JUR.id === 'usst' ? [] : Object.values(s.people).filter((p) => p.senate?.state === st.code && p.alive !== false && !p.retired);
     const seats = senators.filter((p) => p.senate!.usClass === cls || p.senate!.special === year);
     for (const inc of seats) {
       const special = inc.senate!.special === year && inc.senate!.usClass !== cls;
       const cands: Record<string, string> = {};
       // an independent senator who caucuses with the Democrats runs without a Democrat against them
       if (inc.party === 'IND') cands.IND = inc.id;
-      else cands[D] = cand(D, st.code, 'senate', inc);
-      cands[R] = cand(R, st.code, 'senate', inc);
+      else cands[D] = cand(D, st.code, 'senate', inc, special);
+      cands[R] = cand(R, st.code, 'senate', inc, special);
       if (inc.party === 'IND') delete cands[D];
       const incEdge = inc.retiringAtElection ? 0 : (inc.party === D || inc.party === 'IND' ? 1 : -1) * 3;
       out.push({ id: `sen-${st.code}${special ? '-s' : ''}`, st: st.code, office: 'senate', cls: inc.senate!.usClass, special, cands, incParty: inc.party, offset: incEdge + (q(cands[D] ?? cands.IND) - q(cands[R])) * 0.9 + rng.normal(0, 3.2), minor: rng.range(1, 3.5) });
@@ -239,7 +283,7 @@ export function racesFor(s: GameState, rng: Rng, year: number): UsRace[] {
     }
   }
   // the presidency
-  if (year % 4 === 0) {
+  if (year % 4 === 0 && JUR.id === 'us') {
     const nom = s.us?.nominees ?? {};
     const pd = nom[D]?.personId ?? s.leaders[D];
     const pr = nom[R]?.personId ?? s.leaders[R];
@@ -393,7 +437,44 @@ export function usApplyResults(s: GameState, rng: Rng, night: ElectionNight & { 
       addHistory(old, s.electionDate, `Left office as Governor of ${stateName(r.st)}`);
       old.office = undefined;
     }
+    if (win && JUR.id === 'usst') {
+      // the state's own governor: the executive
+      const same = old?.id === winId;
+      if (!same) {
+        const oldLt = s.people[s.us.vpId];
+        if (oldLt && oldLt.id !== winId) oldLt.office = undefined;
+        if (old && !old.isPlayer) old.retired = true;
+        const lt = generatePerson(s, rng, { party: r.winner!, state: r.st, year, minAge: 40, maxAge: 66, quality: rng.range(5, 7.5) });
+        lt.kind = 'politician';
+        lt.office = 'Deputy Prime Minister';
+        addHistory(lt, `${year + 1}-01-06`, `Sworn in as Lieutenant Governor of ${stateName(r.st)}`);
+        if (win.seatId) {
+          const seat = s.seats[win.seatId];
+          if (seat?.memberId === win.id) seat.memberId = '';
+          win.seatId = undefined;
+        }
+        win.office = 'Prime Minister';
+        s.us.presidentId = win.id;
+        s.us.vpId = lt.id;
+        s.us.presParty = r.winner!;
+        s.us.presSince = `${year + 1}-01-06`;
+        s.us.presTerm = 1;
+        s.leaders[r.winner!] = win.id;
+        s.deputies[r.winner!] = lt.id;
+        if (win.isPlayer) {
+          s.player.role = 'leader';
+          s.flags.usPersonal = `You won the race for governor with ${r.pct![r.winner!].toFixed(1)}%. You will be sworn in in January.`;
+        }
+      } else s.us.presTerm = 2;
+      addHistory(win, s.electionDate, `${same ? 'Re-elected' : 'Elected'} Governor of ${stateName(r.st)} with ${r.pct![r.winner!].toFixed(1)}%`);
+      s.us.governors[r.st] = { party: r.winner!, personId: winId, since: same ? g.since : `${year + 1}-01-06` };
+      continue;
+    }
     if (win) {
+      if (win.isPlayer) {
+        s.flags.usPersonal = `You won the race for Governor of ${stateName(r.st)} with ${r.pct![r.winner!].toFixed(1)}%. You leave Congress in January for the governor’s mansion.`;
+        s.player.role = 'member';
+      }
       win.office = `Governor of ${stateName(r.st)}`;
       if (win.seatId && !win.isPlayer) {
         const seat = s.seats[win.seatId];
@@ -482,11 +563,39 @@ export function usApplyResults(s: GameState, rng: Rng, night: ElectionNight & { 
     setRun(s, undefined);
   } else if (run && run.year <= year) setRun(s, undefined);
   s.us.history = [...s.us.history, yr].slice(-12);
+  if (JUR.id === 'usst') {
+    usstSenate(s);
+    return;
+  }
   const sc = senateCount(s);
   log(s, { kind: 'election', text: `${year}: Senate Democrats ${(sc[D] ?? 0) + (sc.IND ?? 0)} (incl. independents), Republicans ${sc[R] ?? 0}` });
   if (me.senate && yr.races.some((r) => Object.values(r.cands).includes(me.id))) {
     /* the player's own statewide race is reported with the House result */
   }
+}
+
+/** A state's senate after an election: the seats up go much as the House districts went; the
+ *  senators in mid-term stay. */
+function usstSenate(s: GameState) {
+  const code = SEATS[0]?.state;
+  if (!code || !JUR.upperTotal) return;
+  const cur = s.senate[code] ?? {};
+  const total = Object.values(cur).reduce((a, b) => a + b, 0) || JUR.upperTotal;
+  const n: Record<string, number> = {};
+  for (const d of SEATS) {
+    const h = s.seats[d.id]?.holder;
+    if (h) n[h] = (n[h] ?? 0) + 1;
+  }
+  const dShare = (n[D] ?? 0) / Math.max(1, (n[D] ?? 0) + (n[R] ?? 0));
+  const up = JUR.upperVacancies;
+  const cont = total - up;
+  const contD = Math.round((cont * (cur[D] ?? 0)) / total);
+  const contI = Math.round((cont * (cur.IND ?? 0)) / total);
+  const upD = Math.round(up * Math.max(0, Math.min(1, 0.5 + (dShare - 0.5) * 1.15)));
+  const next: Record<string, number> = { [D]: contD + upD, [R]: total - contD - upD - contI };
+  if (contI) next.IND = contI;
+  s.senate[code] = next;
+  log(s, { kind: 'election', text: `${JUR.upper}: Democrats ${next[D]}, Republicans ${next[R]}${contI ? `, independents ${contI}` : ''}` });
 }
 
 /** After the count: who runs the executive. The President's party governs until the next
@@ -508,9 +617,32 @@ const SPECIALS_2025: { date: string; seat: string; cause: string; poll: string }
   { date: '2025-07-20', seat: 'tn-7', cause: 'The member resigned to take a job outside Congress.', poll: '2025-12-02' },
 ];
 
+/** There is no One Nation in America: any share under its key belongs with the other minor parties. */
+export function usNoOneNation(s: GameState) {
+  const prim = s.national.primary as Record<string, number>;
+  if (prim.ONP) {
+    // shared among the parties in proportion (piling it on Others made Others snowball)
+    const v = prim.ONP;
+    prim.ONP = 0;
+    const rest = Object.entries(prim).filter(([k]) => k !== 'ONP').reduce((x, [, y]) => x + (y || 0), 0) || 1;
+    for (const k of Object.keys(prim)) if (k !== 'ONP') prim[k] += (prim[k] / rest) * v;
+  }
+  // Others drifts back toward its usual size in American polling (about 2%)
+  if ((prim.OTH ?? 0) > 3) {
+    const extra = (prim.OTH - 2.2) * 0.25;
+    prim.OTH -= extra;
+    const two = (prim.ALP ?? 0) + (prim.COAL ?? 0) || 1;
+    prim.ALP += (prim.ALP / two) * extra;
+    prim.COAL += (prim.COAL / two) * extra;
+  }
+  const pr = s.national.pressure as Record<string, number> | undefined;
+  if (pr?.ONP) pr.ONP = 0;
+}
+
 /** November 2025: Virginia and New Jersey choose governors (both went to the Democrats). */
 export function usWeekly(s: GameState, rng: Rng) {
   if (!s.us) return;
+  usNoOneNation(s);
   const year = yearOf(s.date);
   for (const sp of SPECIALS_2025) {
     if (s.date < sp.date || s.flags[`usSpecial-${sp.seat}`] || s.date > sp.poll) continue;
@@ -524,7 +656,7 @@ export function usWeekly(s: GameState, rng: Rng) {
   while (day.getUTCDay() !== 1) day.setUTCDate(day.getUTCDate() + 1);
   day.setUTCDate(day.getUTCDate() + 1);
   const eday = day.toISOString().slice(0, 10);
-  if (year % 2 === 1 && s.date >= eday && !s.flags[`usGov${year}`]) {
+  if (year % 2 === 1 && JUR.id === 'us' && s.date >= eday && !s.flags[`usGov${year}`]) {
     s.flags[`usGov${year}`] = true;
     const lines: string[] = [];
     for (const st of US_STATES) {
@@ -583,7 +715,7 @@ export function usWeekly(s: GameState, rng: Rng) {
   usRunWeekly(s, rng);
   shutdownWeekly(s, rng);
   // the presidential nominees are settled by the conventions in the summer
-  if (year % 4 === 0 && s.date >= `${year}-07-15` && !s.us.nominees) chooseNominees(s, rng, year);
+  if (year % 4 === 0 && JUR.id === 'us' && s.date >= `${year}-07-15` && !s.us.nominees) chooseNominees(s, rng, year);
 }
 
 /** The conventions: each party's nominee for President (the player can win it in the primaries). */
@@ -594,6 +726,12 @@ export function chooseNominees(s: GameState, rng: Rng, year: number) {
     const flagged = s.flags[`presRun-${year}`] === party && s.flags[`presWon-${year}`];
     if (flagged) {
       nominees[party] = { personId: s.player.personId };
+      continue;
+    }
+    // the primaries chose
+    const won = s.usPrim?.year === year ? presidentialNominee(s, party) : undefined;
+    if (won) {
+      nominees[party] = { personId: won, vpId: party === s.us.presParty && won === s.us.presidentId ? s.us.vpId : undefined };
       continue;
     }
     const pres = s.people[s.us.presidentId];
@@ -656,6 +794,7 @@ export function usNewCongress(s: GameState) {
       s.leaders[party] = lead.id;
     }
   }
+  assignLeadership(s);
 }
 
 // ---------------------------------------------------------------- the player's own ambitions
@@ -757,6 +896,8 @@ export function runOdds(s: GameState) {
 export function usRunWeekly(s: GameState, rng: Rng) {
   const r = usRun(s);
   if (!r || r.decided) return;
+  // the primaries engine runs the race once the season is open
+  if (s.usPrim && s.usPrim.year === r.year) return;
   const me = player(s);
   const day = r.office === 'senate' ? usPrimaryDay(r.st, r.year) : `${r.year}-06-07`;
   if (s.date < day) {

@@ -1,3 +1,4 @@
+import { resolveOpening, resolveCampEvent } from './usPrimary';
 import { resolveCoalitionOffer } from './coalition';
 import { keepInBounds } from './helpers';
 import { resolveCrisis } from './crisis';
@@ -194,6 +195,8 @@ const RESOLVERS: Record<string, (s: GameState, rng: Rng, choice: string, data: R
   primaryBallot: (_s, _r, choice) => (choice === 'vote' ? 'Your ballot paper is open: number every box.' : 'You let your pre-selection vote lapse.'),
 
   byRun: (s, rng, choice, data) => resolveByRun(s, rng, choice, String(data.seat)),
+  usOpening: (s, rng, choice, data) => resolveOpening(s, rng, choice, data),
+  usPrimEvent: (s, rng, choice, data) => resolveCampEvent(s, rng, choice, data),
   byPick: (s, rng, choice, data) => resolveByPick(s, rng, choice, String(data.seat)),
   coalitionOffer: (s, rng, choice, data) => resolveCoalitionOffer(s, rng, choice, String(data.party)),
   govCrisis: (s, rng, choice, data) => resolveCrisis(s, rng, choice, String(data.cause ?? 'the confidence of the House')),

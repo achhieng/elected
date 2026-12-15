@@ -21,7 +21,7 @@ import { pack } from '../data/statePack';
 import { PRE_2025_HOLDERS, SENATE_JAN_2025, SENATE_CONTINUING_2022, BASE_2022, ECONOMY_JAN_2025, PRIMARY_2022, TPP_2022, ELECTED_2022_AS, track2025 } from '../data/federal2025';
 import FED_2022 from '../data/fed2022.json';
 import { callByElection } from './byelection';
-import { usSetup } from './usa';
+import { usSetup, usstSetup } from './usa';
 
 export interface CreatorConfig {
   first: string;
@@ -826,7 +826,8 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   cos.warmth = 60;
   state.chiefOfStaffId = cos.id;
   ensurePartyOrg(state, rng);
-  if (JUR.presidential) usSetup(state, rng);
+  if (JUR.id === 'usst') usstSetup(state, rng);
+  else if (JUR.presidential) usSetup(state, rng);
   ensureSenators(state, rng);
   if (cfg.role === 'senator') {
     // the player takes the place of one of their party's senators for their home state

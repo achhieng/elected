@@ -80,6 +80,8 @@ export interface Conference {
 
 /** Weekly: the player's party holds its conference in the first week of its month. */
 export function conferenceWeekly(s: GameState, rng: Rng) {
+  // America has no state party conferences of this kind: the parties meet at their conventions
+  if (JUR.presidential) return;
   if (s.phase !== 'term' || s.conference) return;
   const party = playerParty(s);
   if (!party || party === 'IND' || !s.parties[party] || s.parties[party].defunct) return;

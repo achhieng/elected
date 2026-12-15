@@ -79,9 +79,9 @@ export function setSeatsFor(id: JurId) {
   for (const k of Object.keys(SEAT_BY_ID)) delete SEAT_BY_ID[k];
   for (const d of list) SEAT_BY_ID[d.id] = d;
   if (id === 'nz') for (let i = 1; i <= 70; i++) SEAT_BY_ID[`list-${i}`] ??= listPlace(i);
-  STATES.splice(0, STATES.length, ...(id === 'nz' ? ['NI', 'SI', 'MAO'] : id === 'us' ? Object.keys(US_STATE_NAMES).filter((c) => c !== 'DC') : id === 'vic' ? VIC_REGION_IDS : id === 'federal' ? FED_STATES : [STATE_CODE[id]]));
+  STATES.splice(0, STATES.length, ...(id === 'nz' ? ['NI', 'SI', 'MAO'] : id === 'us' ? Object.keys(US_STATE_NAMES).filter((c) => c !== 'DC') : id === 'usst' ? [...new Set(list.map((d) => d.state))] : id === 'vic' ? VIC_REGION_IDS : id === 'federal' ? FED_STATES : [STATE_CODE[id]]));
   // the United States shares some two-letter codes with Australia (WA, SA? no: WA is Washington)
-  Object.assign(STATE_NAMES, id === 'us' ? US_STATE_NAMES : AU_STATE_NAMES);
+  Object.assign(STATE_NAMES, id === 'us' || id === 'usst' ? US_STATE_NAMES : AU_STATE_NAMES);
   MAJORITY = Math.floor(list.length / 2) + 1;
 }
 

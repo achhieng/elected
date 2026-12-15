@@ -178,6 +178,8 @@ export interface PlayerState {
   role: string; // starting role id / current career role
   scandalRisk: number;
   volunteers: number;
+  /** the United States: the state the player lives in (moving to run elsewhere changes it) */
+  homeState?: string;
   /** money in and out by action: this week so far, and last week */
   ledger?: { now: Record<string, number>; last?: Record<string, number> };
   /** what moved each resource this week and last, by source */
@@ -646,6 +648,8 @@ export interface Settings {
   start: 'jan2025' | 'term' | 'year' | 'campaign';
   /** which parliament the game is set in */
   jurisdiction: JurId;
+  /** the United States: the state whose legislature is played (or runs beside Congress) */
+  usState?: string;
   seed: string;
   /** MP deaths, resignations, retirements and lost whips during the term */
   lifeEvents?: 'off' | 'low' | 'normal' | 'high';
@@ -724,6 +728,10 @@ export interface Negotiation {
 export interface GameState {
   /** the United States: the President, the governors and the statewide races */
   us?: import('./usa').UsData;
+  /** the United States: the statewide and presidential primaries, and the player's primary campaign */
+  usPrim?: import('./usPrimary').UsPrimState;
+  /** earlier primary seasons (results only) */
+  usPrimArchive?: import('./usPrimary').UsPrimState[];
   /** Pollygram: posts, followers, who the player follows and what they have liked */
   gram?: import('./pollygram').Gram;
   /** Chirper: pundits, pollsters, journalists and politicians */
