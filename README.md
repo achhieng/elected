@@ -1,6 +1,6 @@
 # Elected
 
-A political career simulator for Australia (federal, every state and territory), New Zealand and the United States. Build a politician, win preselection or your primary, campaign, and sit through election nights counted booth by booth (or precinct by precinct), with a live street map of every polling place and district.
+A political career simulator for Australia (federal, every state and territory), New Zealand and the United States (Congress or any of the 50 state legislatures). Build a politician, win preselection or your primary, campaign, and sit through election nights counted booth by booth (or precinct by precinct), with a live street map of every polling place and district.
 
 It is a static web app (React + TypeScript, built with Vite). The same build runs as a website (GitHub Pages or any static host) and as a desktop app for Windows, macOS and Linux (Electron).
 
