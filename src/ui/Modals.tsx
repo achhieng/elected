@@ -1,3 +1,4 @@
+import { CampaignHQ } from './CampaignHQ';
 import { ApprovalWhy } from './ApprovalHelp';
 import { Glyph } from './Glyph';
 import { FocusTree } from './FocusTree';
@@ -95,6 +96,8 @@ export function ModalRouter() {
       return <Concepts onClose={onClose} />;
     case 'jobs':
       return <Jobs onClose={onClose} />;
+    case 'usCampaign':
+      return <CampaignHQ onClose={onClose} />;
     case 'laws':
       return <Legislation onClose={onClose} area={modal.area} />;
     case 'billWizard':
@@ -1357,7 +1360,7 @@ function PollOverview({ g, jur, w, mine, proj }: { g: GameState; jur: Jur; w: Ga
           })}
         </div>
         <div className="card">
-          <b className="small">{jur === 'federal' || JURISDICTIONS[jur]?.nation ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
+          <b className="small">{(jur === 'us' || jur === 'usst') ? 'Who Voters Trust More' : jur === 'federal' || JURISDICTIONS[jur]?.nation ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
           <div className="pc-h2h">
             <div>
               <b className="big-num" style={{ color: pm ? partyColor(w, pm.party) : undefined }}>{Math.round(pref.pm)}%</b>
@@ -1444,21 +1447,21 @@ function PollGraphs({ jur, w }: { jur: Jur; w: GameState }) {
       <h3 className="pc-h"><JurTag jur={jur} /> {jur === 'federal' ? 'Federal Polls' : JURISDICTIONS[jur]?.nation ? `${JUR_NAME[jur]} Polls` : `${JUR_NAME[jur]} State Polls`}</h3>
       <div className="grid2">
         <div className="card">
-          <b className="small">{JURISDICTIONS[jur]?.mmp ? 'Party Vote' : 'Primary Vote'}</b>
+          <b className="small">{(jur === 'us' || jur === 'usst') ? (jur === 'usst' ? 'Generic Ballot' : 'Generic Congressional Ballot') : JURISDICTIONS[jur]?.mmp ? 'Party Vote' : 'Primary Vote'}</b>
           <PollChart g={w} mode="primary" />
         </div>
         <div className="card">
           <div className="pc-head">
-            <b className="small">{JURISDICTIONS[jur]?.mmp ? 'Bloc Vote: Left v Right' : twoMode === 'tcp' ? 'Two-Candidate Preferred (the leading two)' : 'Two-Party Preferred'}</b>
-            {!JURISDICTIONS[jur]?.mmp && (
+            <b className="small">{(jur === 'us' || jur === 'usst') ? 'Generic Ballot: Democrats v Republicans' : JURISDICTIONS[jur]?.mmp ? 'Bloc Vote: Left v Right' : twoMode === 'tcp' ? 'Two-Candidate Preferred (the leading two)' : 'Two-Party Preferred'}</b>
+            {!JURISDICTIONS[jur]?.mmp && jur !== 'us' && jur !== 'usst' && (
               <div className="segctl small">
                 <button className={twoMode === 'tpp' ? 'on' : ''} onClick={() => setTwoMode('tpp')}>2PP</button>
                 <button className={twoMode === 'tcp' ? 'on' : ''} onClick={() => setTwoMode('tcp')}>2CP</button>
               </div>
             )}
           </div>
-          <PollChart g={w} mode={JURISDICTIONS[jur]?.mmp ? 'tpp' : twoMode} />
-          {!JURISDICTIONS[jur]?.mmp && (() => {
+          <PollChart g={w} mode={JURISDICTIONS[jur]?.mmp || (jur === 'us' || jur === 'usst') ? 'tpp' : twoMode} />
+          {!JURISDICTIONS[jur]?.mmp && jur !== 'us' && jur !== 'usst' && (() => {
             const two = nationalTwoParty(w.national.primary as Record<string, number>);
             if (two.classic) return null;
             const nm = (k: string) => (k === 'COAL' ? COAL_NAME[jur] : seriesName(w, k));
@@ -1480,7 +1483,7 @@ function PollGraphs({ jur, w }: { jur: Jur; w: GameState }) {
           )}
         </div>
         <div className="card">
-          <b className="small">{jur === 'federal' || JURISDICTIONS[jur]?.nation ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
+          <b className="small">{(jur === 'us' || jur === 'usst') ? 'Who Voters Trust More' : jur === 'federal' || JURISDICTIONS[jur]?.nation ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
           {ta.length > 1 ? (
             <TrackChart
               label="Preferred leader"
@@ -2235,16 +2238,16 @@ function Metrics({ onClose }: P) {
     <Modal title="Metrics" onClose={onClose} size="wide">
       <div className="grid2">
         <div className="card">
-          <b className="small">{JUR.state ? "Premier's Approval" : "Prime Minister's Approval"}</b>
+          <b className="small">{JUR.presidential ? "President's Approval" : JUR.state ? "Premier's Approval" : "Prime Minister's Approval"}</b>
           <TrackChart label="Leader approval" marker={50} dates={t.map((x) => x.date)} series={[{ key: 'pm', name: g.people[g.government.pmId]?.last ?? 'Leader', color: partyColor(g, g.people[g.government.pmId]?.party), values: t.map((x) => x.pmApproval) }]} />
         </div>
         <div className="card">
-          <b className="small">Two-Party Preferred</b>
+          <b className="small">{JUR.presidential ? 'Generic Ballot (Two-Party)' : 'Two-Party Preferred'}</b>
           <TrackChart label="Two-party preferred" marker={50} dates={t.map((x) => x.date)} series={[{ key: 'alp', name: seriesName(g, 'ALP'), color: partyColor(g, 'ALP'), values: t.map((x) => x.tpp) }, { key: 'coal', name: COAL_NAME[asJur(g.settings.jurisdiction)], color: partyColor(g, coalParty(asJur(g.settings.jurisdiction))), values: t.map((x) => 100 - x.tpp) }]} />
         </div>
         <div className="card">
           <b className="small">Minor Parties</b>
-          <TrackChart label="Minor parties" dates={t.map((x) => x.date)} series={[{ key: 'grn', name: seriesName(g, 'GRN'), color: partyColor(g, 'GRN'), values: t.map((x) => x.primary.GRN) }, { key: 'onp', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP'), values: t.map((x) => x.primary.ONP) }]} />
+          <TrackChart label="Minor parties" dates={t.map((x) => x.date)} series={[{ key: 'grn', name: seriesName(g, 'GRN'), color: partyColor(g, 'GRN'), values: t.map((x) => x.primary.GRN) }, g.parties.ONP ? { key: 'onp', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP'), values: t.map((x) => x.primary.ONP) } : { key: 'lbt', name: seriesName(g, 'LBT'), color: partyColor(g, 'LBT'), values: t.map((x) => (x.primary as Record<string, number>).LBT ?? 0) }]} />
         </div>
         <div className="card">
           <b className="small">Economy Now</b>

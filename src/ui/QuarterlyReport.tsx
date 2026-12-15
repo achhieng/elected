@@ -30,7 +30,11 @@ const BLOC: Record<PollBloc, { label: string; colour: string }> = {
 };
 
 /** A poll series' label and colour key: the fixed blocs, or a new party polled in its own right. */
-const blocInfo = (b: string, w?: GameState) => (BLOC as Record<string, { label: string; colour: string }>)[b] ?? { label: w?.parties[b]?.short ?? b, colour: b };
+const isUsW = (w?: GameState) => w?.settings.jurisdiction === 'us' || w?.settings.jurisdiction === 'usst';
+const blocInfo = (b: string, w?: GameState) =>
+  isUsW(w) && (b === 'ALP' || b === 'COAL') ? { label: b === 'ALP' ? 'Dem.' : 'Rep.', colour: b === 'ALP' ? 'ALP' : 'LIB' } : (BLOC as Record<string, { label: string; colour: string }>)[b] ?? { label: w?.parties[b]?.short ?? b, colour: b };
+/** The name of the left's big party in a report ("Labor", "Democrats"). */
+const leftName = (jur: string) => (jur === 'us' || jur === 'usst' ? 'Democrats' : jur === 'nz' ? 'Left' : 'Labor');
 
 /** ▲/▼ change, coloured; `goodUp` false flips the colours (e.g. inflation). */
 function Delta({ v, digits = 1, goodUp = true, suffix = '' }: { v: number; digits?: number; goodUp?: boolean; suffix?: string }) {
@@ -136,7 +140,7 @@ const JUR_LABEL = JUR_NAME;
 export const JUR_COLOUR = JUR_TINT;
 // every parliament, New Zealand included (a nation: its leaders are the Prime Minister and the Leader of the Opposition)
 const LEADER = Object.fromEntries(
-  ([...JUR_ORDER, 'nz'] as Jur[]).map((j) => [j, j === 'federal' || j === 'nz' ? (['Prime Minister', 'Opposition Leader'] as const) : ([LEADERS[j][0], `Opposition Leader (${JUR_TAG[j]})`] as const)]),
+  ([...JUR_ORDER, 'nz', 'us', 'usst'] as Jur[]).map((j) => [j, j === 'us' ? (['President', 'Minority Leader'] as const) : j === 'usst' ? (['Governor', 'Minority Leader'] as const) : j === 'federal' || j === 'nz' ? (['Prime Minister', 'Opposition Leader'] as const) : ([LEADERS[j]?.[0] ?? 'Leader', `Opposition Leader (${JUR_TAG[j] ?? j})`] as const)]),
 ) as Record<Jur, readonly [string, string]>;
 
 function Kicker({ jur }: { jur: JurId }) {
@@ -154,12 +158,12 @@ function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
   for (const sd of sides(g, r).filter((x) => view === 'all' || x.jur === view)) {
     const own = sd.primary.filter((p) => !order.includes(p.bloc)).map((p) => p.bloc);
     // largest first, independents and others at the foot
-    const ranked = [...order.slice(0, 4), ...own].map((k) => sd.primary.find((p) => p.bloc === k)).filter((p): p is QR['primary'][number] => !!p).sort((a, b) => b.after - a.after);
+    const ranked = [...order.slice(0, 4), ...own].filter((k) => !(isUsW(sd.world) && k === 'ONP')).map((k) => sd.primary.find((p) => p.bloc === k)).filter((p): p is QR['primary'][number] => !!p).sort((a, b) => b.after - a.after);
     const main = [...ranked, ...order.slice(4).map((k) => sd.primary.find((p) => p.bloc === k)).filter((p): p is QR['primary'][number] => !!p)];
     const cn = COAL_NAME[sd.jur];
     pages.push(
       <div className="qpoll" key={'p' + sd.jur} data-noloc>
-        <span className="qsub"><Kicker jur={sd.jur} /> {sd.jur === 'nz' ? 'Party Vote' : 'Primary Vote'}</span>
+        <span className="qsub"><Kicker jur={sd.jur} /> {sd.jur === 'nz' ? 'Party Vote' : isUsW(sd.world) ? 'Generic Ballot' : 'Primary Vote'}</span>
         <div className="qgrid-rows">
           {main.flatMap((p) => [
             <div key={p.bloc} className={`qgr ${p.bloc === 'OTH' ? 'qgr-click' : ''}`} onClick={() => p.bloc === 'OTH' && setOthOpen(!othOpen)}>
@@ -206,7 +210,7 @@ function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
           return (
         <div className="qtpp">
           <span className="qtpp-l" style={{ color: partyColor(sd.world, 'ALP') }}>
-            <b className="num">{sd.tpp.after.toFixed(1)}</b> {sd.jur === 'nz' ? 'Left' : 'Labor'} <Delta v={sd.tpp.after - sd.tpp.before} />
+            <b className="num">{sd.tpp.after.toFixed(1)}</b> {leftName(sd.jur)} <Delta v={sd.tpp.after - sd.tpp.before} />
           </span>
           <span className="qtpp-bar">
             <i style={{ width: `${sd.tpp.after}%`, background: partyColor(sd.world, 'ALP') }} />
@@ -241,7 +245,7 @@ function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
       ) : (
       <div className="qtiles many">
         {[
-          ['Labor', alp?.after ?? 0, (alp?.after ?? 0) - (alp?.before ?? 0), 'ALP'],
+          [leftName(myJur), alp?.after ?? 0, (alp?.after ?? 0) - (alp?.before ?? 0), 'ALP'],
           [COAL_NAME[myJur], coal(r.seats, 'after'), coal(r.seats, 'after') - coal(r.seats, 'before'), coalParty(myJur)],
           // the crossbench party by party, not one "others" lump
           ...r.seats
@@ -279,7 +283,7 @@ function Tracking({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
     const polls = w.polls.filter((p) => p.date >= from && p.date <= (r.to ?? w.date));
     const keys = (sd.jur === 'nz' ? (Object.keys(tt[tt.length - 1].primary) as PollBloc[]).filter((k) => k !== 'OTH' && k !== 'IND') : (['COAL', 'ALP', 'GRN', 'ONP'] as PollBloc[])).filter((k) => tt.some((x) => (x.primary[k] ?? 0) > 1));
     const col = (k: PollBloc) => partyColor(w, k === 'COAL' ? coalParty(sd.jur) : blocInfo(k, w).colour);
-    const nm = (k: PollBloc) => (k === 'COAL' ? COAL_NAME[sd.jur] : sd.jur === 'nz' ? nzShort(sd.world, k) ?? blocInfo(k, sd.world).label : ({ ALP: 'Labor', GRN: 'Greens', ONP: 'One Nation' } as Record<string, string>)[k] ?? blocInfo(k, sd.world).label);
+    const nm = (k: PollBloc) => (k === 'COAL' ? COAL_NAME[sd.jur] : sd.jur === 'nz' ? nzShort(sd.world, k) ?? blocInfo(k, sd.world).label : ({ ALP: leftName(sd.jur), GRN: 'Greens', ONP: 'One Nation' } as Record<string, string>)[k] ?? blocInfo(k, sd.world).label);
     const arrow = (d: number, dp = 1) => (Math.abs(d) < 0.05 ? '–' : `${d > 0 ? '▲' : '▼'}${Math.abs(d).toFixed(dp)}`);
     // the end labels read the same figures as the polling rows and "What Moved": the quarter's poll average
     const endText = Object.fromEntries(
@@ -415,7 +419,7 @@ function OtherSeats({ g, sd }: { g: GameState; sd: Side }) {
   for (const o of Object.values(proj)) then[o.winner] = (then[o.winner] ?? 0) + 1;
   const side = (m: Record<string, number>, k: 'ALP' | 'COAL' | 'X') => Object.entries(m).filter(([p]) => (k === 'ALP' ? p === 'ALP' : k === 'COAL' ? isCoalition(p) : p !== 'ALP' && !isCoalition(p))).reduce((a, [, n]) => a + n, 0);
   const total = Object.keys(sd.world.seats).length;
-  const tiles: [string, 'ALP' | 'COAL' | 'X', string][] = [['Labor', 'ALP', 'ALP'], [COAL_NAME[sd.jur], 'COAL', coalParty(sd.jur)]];
+  const tiles: [string, 'ALP' | 'COAL' | 'X', string][] = [[leftName(sd.jur), 'ALP', 'ALP'], [COAL_NAME[sd.jur], 'COAL', coalParty(sd.jur)]];
   const crossParties = [...new Set([...Object.keys(then), ...Object.keys(now)])].filter((p) => p !== 'ALP' && !isCoalition(p)).sort((a, b) => (then[b] ?? 0) - (then[a] ?? 0));
   return (
     <div className="qcenter" data-noloc>
@@ -674,8 +678,8 @@ type LeaderRow = { id: string; role: string; party: string; v: [number, number];
 /** Everyone leading a party in a parliament: the two big leaders, and any party polling over 10%. */
 function leadersOf(sd: Side): LeaderRow[] {
   const a = sd.approval!;
-  const head = LEADER[sd.jur][0];
-  const opp = LEADER[sd.jur][1].replace(/ \(.*\)/, '');
+  const head = LEADER[sd.jur]?.[0] ?? 'Leader';
+  const opp = (LEADER[sd.jur]?.[1] ?? 'Opposition Leader').replace(/ \(.*\)/, '');
   const rows: LeaderRow[] = [];
   const pm = sd.world.people[a.pmId];
   const op = sd.world.people[a.oppId];

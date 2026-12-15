@@ -1,6 +1,6 @@
 // The Elected Times: one shape for a count in progress (election night) and a finished election
 // from the archive, so the same web page shows both.
-import { JUR, COAL_NAME, COAL_SHORT, type JurId } from '../engine/jur';
+import { JUR, JURISDICTIONS, COAL_NAME, COAL_SHORT, type JurId } from '../engine/jur';
 import { contestHolder, SEATS, SEAT_BY_ID, STATE_NAMES, MAJORITY, lastFederal, normalise, nationalTwoParty, twoPartyShare, reconcileRounds } from '../engine/model';
 import { tally, nightPrimary, nightPrimaryVotes, countedPct, nightPartyVote, nightTpp } from '../engine/night';
 import { allocate, listElectorates, mmpBlocs } from '../engine/mmp';
@@ -106,6 +106,7 @@ export function titleFor(jur: JurId, by: boolean, names: string[]) {
   if (jur === 'federal') return 'Australian Federal Election Results';
   if (jur === 'nz') return 'New Zealand General Election Results';
   if (jur === 'us') return 'United States House Election Results';
+  if (jur === 'usst') return `${JURISDICTIONS.usst.name} ${JURISDICTIONS.usst.house} Election Results`;
   if (jur === 'act') return 'ACT Election Results';
   if (jur === 'nt') return 'Northern Territory Election Results';
   return `${JUR.name} State Election Results`;
@@ -160,7 +161,7 @@ function seatFrom(g: GameState, id: string, r: SeatResult | undefined, prev: Sea
   }
   const prevMargin = prev ? (prev.tcp.length >= 2 ? prev.tcp[0].pct - 50 : ((prev.candidates[0]?.pct ?? 0) - ([...prev.candidates].sort((a, b) => b.pct - a.pct)[1]?.pct ?? 0)) / 2) : undefined;
   const prevCands = prev ? [...prev.candidates].sort((a, b) => b.pct - a.pct).map((c) => ({ party: c.party, personId: c.personId, pct: c.pct, votes: c.votes })) : undefined;
-  const tppSwing = tpp !== undefined && prev?.tppAlp !== undefined && !JUR.mmp && !JUR.hareClark ? tpp - prev.tppAlp : undefined;
+  const tppSwing = tpp !== undefined && prev?.tppAlp !== undefined && !JUR.mmp && !JUR.hareClark && !JUR.presidential ? tpp - prev.tppAlp : undefined;
   // where there is no two-party count (first past the post, Hare-Clark): Labor against the main party of the right
   let shift = tppSwing;
   if (shift === undefined && prevCands && cands.length && status !== 'awaiting') {

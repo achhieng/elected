@@ -1,3 +1,4 @@
+import { leadershipRows } from '../engine/usLeadership';
 import { sfx } from './sfx';
 import { useSticky } from './useSticky';
 import { seatPartyVote } from '../engine/seatPartyVote';
@@ -605,7 +606,7 @@ export function Parliament() {
       <div className="map-tools">
         {toggle}
         {lookToggle}
-        <span className="pt-cap">{JUR.mmp ? `${govName} ${govParties.length > 1 ? 'coalition' : gov.type} government` : `${gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id]} ${gov.type} government`} · {MAJORITY} seats for a majority</span>
+        <span className="pt-cap">{JUR.presidential ? `House of Representatives · ${Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] === 'ALP' ? 'Democratic' : 'Republican'} majority` : JUR.mmp ? `${govName} ${govParties.length > 1 ? 'coalition' : gov.type} government` : `${gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id]} ${gov.type} government`} · {MAJORITY} seats for a majority</span>
       </div>
       {look === 'chamber' ? (
         <Chamber
@@ -653,12 +654,38 @@ export function Parliament() {
           </span>
         )}
       </div>
+      {JUR.presidential && <UsLeaders g={g} />}
       <div className="region-line small">{hs ? (hs.vacant ? `${SEAT_BY_ID[hs.id].name} is vacant (last held by ${g.parties[hs.holder]?.short}). Click to open the seat.` : `${personName(g.people[hs.memberId])}, Member for ${SEAT_BY_ID[hs.id].name} (${g.parties[hs.holder]?.short}). Click to open their page.`) : 'Hover a seat to see its member.'}</div>
     </main>
   );
 }
 
 export { pct, signed };
+
+/** The leaders of Congress, both chambers. */
+function UsLeaders({ g }: { g: GameState }) {
+  const rows = leadershipRows(g);
+  if (!rows.length) return null;
+  return (
+    <div className="usl">
+      {(['House', 'Senate'] as const).filter((ch) => rows.some((r) => r.chamber === ch)).map((ch) => (
+        <div key={ch} className="usl-col">
+          <b className="usl-h">{ch === 'House' ? 'House leadership' : 'Senate leadership'}</b>
+          {rows.filter((r) => r.chamber === ch).map((r) => {
+            const p = g.people[r.personId];
+            return (
+              <div key={r.title + r.personId} className="usl-row">
+                <PartyDot id={r.party} size={8} />
+                <span className="usl-t">{r.title}</span>
+                <b>{p ? `${p.first} ${p.last}${p.isPlayer ? ' (you)' : ''}` : '—'}</b>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /**
  * The Westminster seating diagram New Zealand's Parliament is drawn with: the government benches

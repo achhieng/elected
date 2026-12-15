@@ -1,4 +1,5 @@
 import { COAL_NAME, JURISDICTIONS, coalParty, type JurId } from '../engine/jur';
+const JUR_IS_US = (g: GameState) => g.settings.jurisdiction === 'us' || g.settings.jurisdiction === 'usst';
 // Poll tracker: every published poll as a dot, a smoothed trend line through them with a
 // shaded uncertainty band, and the last election's result marked on the axis.
 import { useMemo, useState } from 'react';
@@ -81,7 +82,7 @@ export function PollChart({ g, mode }: { g: GameState; mode: Mode }) {
       ? [
           { key: 'COAL', name: COAL_NAME[(g.settings.jurisdiction ?? 'federal') as JurId], color: coal },
           { key: 'ALP', name: seriesName(g, 'ALP'), color: partyColor(g, 'ALP') },
-          { key: 'ONP', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP') },
+          ...(g.parties.ONP || !JUR_IS_US(g) ? [{ key: 'ONP', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP') }] : []),
           { key: 'GRN', name: seriesName(g, 'GRN'), color: partyColor(g, 'GRN') },
           // new parties, polled in their own right from the week they were founded
           ...ownPollParties(g).map((k) => ({ key: k, name: g.parties[k]?.short ?? k, color: partyColor(g, k) })),
@@ -116,7 +117,7 @@ export function PollChart({ g, mode }: { g: GameState; mode: Mode }) {
       sample,
       v:
         mode === 'primary'
-          ? { ALP: prim.ALP ?? 0, COAL: prim.COAL ?? 0, GRN: prim.GRN ?? 0, ONP: prim.ONP ?? 0, OTH: (prim.OTH ?? 0) + (prim.IND ?? 0), ...Object.fromEntries(own.filter((k) => prim[k] !== undefined).map((k) => [k, prim[k]])) }
+          ? { ALP: prim.ALP ?? 0, COAL: prim.COAL ?? 0, GRN: prim.GRN ?? 0, ONP: prim.ONP ?? 0, OTH: (prim.OTH ?? 0) + (prim.IND ?? 0) + (JUR_IS_US(g) ? prim.ONP ?? 0 : 0), ...Object.fromEntries(own.filter((k) => prim[k] !== undefined).map((k) => [k, prim[k]])) }
           : mode === 'tcp'
             ? (() => {
                 const [a, b] = [series[0].key, series[1].key];

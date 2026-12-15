@@ -399,7 +399,7 @@ export function AusFlag({ width = 54 }: { width?: number }) {
     </svg>
   );
   // the United States: thirteen stripes and fifty stars
-  if (JUR.id === 'us')
+  if (JUR.id === 'us' || JUR.id === 'usst')
     return (
       <svg viewBox="0 0 190 100" width={width} height={(width * 100) / 190} role="img" aria-label="Flag of the United States" style={{ display: 'block', margin: '4px auto', border: '1px solid #ccc' }}>
         {Array.from({ length: 13 }, (_, i) => (

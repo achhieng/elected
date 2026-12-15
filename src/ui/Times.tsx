@@ -25,6 +25,8 @@ import { liveData, majorityChance, recordData, seatChance, sides, type TSeat, ty
 import { AreaTable, ChanceDial, Check, candDesc, raceSetup, Roll, TcpTable, countRows, PrefFlow, roleOf, winLine, FocusMap, MarginBox, MarginDial, ResultsTable, SeatTip, SeatTrends, TcpBar, TimesPatterns, TrendsGrid, NzBlocBar, nzBlocSplit, nzMidKeys, blocAbbr, blocColor, blocName, clockText, flipCss, holdFill, leadFill, margin, mixHex, pct1, seatFill } from './TimesParts';
 import { advanceNight, recordBooths } from '../engine/night';
 import { BoothMap, SeatAbout, SeatTracker } from './TimesSeatList';
+import { UsWebRaces, US_OFFICE_TITLE } from './UsTimes';
+import { UsPrimaryResults, usPrimaryYear } from './UsPrimaryResults';
 import { LiveButtons, LiveMap, type BoothColour, type Layer } from './LiveMap';
 import { milestoneNotes } from './timesNotes';
 import { Hemicycle, Cartogram, CouncilLive, CouncilPage, PartyLists, FlipsTable, Pendulum, ProjectedMap, SeatDemoTable, hasUpper } from './TimesPages';
@@ -54,9 +56,12 @@ export function TimesPage({ g, d, controls, area, setArea }: { g: GameState; d: 
   const zone = localZone(JUR.id, d.date);
   const winnerSide = !d.by && S.a.won >= d.majority ? S.a : !d.by && S.b.won >= d.majority ? S.b : null;
   const dek = deck(g, d, S, winnerSide);
-  type View = 'results' | 'map' | 'forecast' | 'trends' | 'gains' | 'vote' | 'seats' | 'council' | 'lists';
+  type View = 'results' | 'map' | 'forecast' | 'trends' | 'gains' | 'vote' | 'seats' | 'council' | 'lists' | 'uspresident' | 'ussenate' | 'usgovernor' | 'usprimaries';
   const rec = d.live ? undefined : g.elections.find((e) => e.date === d.date && e.kind === 'federal');
-  const upper = hasUpper() && !d.by && (d.live ? !!g.night : !!rec?.senate);
+  const upper = hasUpper() && !d.by && !JUR.presidential && (d.live ? !!g.night : !!rec?.senate);
+  // America: the statewide races, each office on its own page
+  const usYear = JUR.presidential && !d.by ? (d.live ? g.night?.us : rec?.us) : undefined;
+  const usViews = (['president', 'senate', 'governor'] as const).filter((o) => usYear?.races.some((r) => r.office === o));
   const nav: [View, string][] = [
     ['results', 'Results'],
     ['map', 'Map'],
@@ -68,6 +73,8 @@ export function TimesPage({ g, d, controls, area, setArea }: { g: GameState; d: 
     ...(JUR.mmp && !d.by ? ([['lists', 'Party Lists']] as [View, string][]) : []),
     ['seats', JUR.hareClark ? 'All Electorates' : 'All Seats'],
     ...(upper ? ([['council', JUR.upper]] as [View, string][]) : []),
+    ...usViews.map((o) => [`us${o}` as View, US_OFFICE_TITLE[o]] as [View, string]),
+    ...(JUR.presidential && !d.by && usPrimaryYear(g, d.date) ? ([['usprimaries', 'Primaries']] as [View, string][]) : []),
   ];
   const [view, setView] = useState<View>('results');
   const top = () => requestAnimationFrame(() => document.querySelector('.tt-screen')?.scrollTo({ top: 0 }));
@@ -196,6 +203,17 @@ export function TimesPage({ g, d, controls, area, setArea }: { g: GameState; d: 
             <>
               {pageHead(JUR.hareClark ? 'All Electorates' : 'All Seats')}
               <AllSeats g={g} d={d} seats={seats} S={S} onPick={openSeat} />
+            </>
+          )}
+          {usYear && (view === 'uspresident' || view === 'ussenate' || view === 'usgovernor') && (
+            <>
+              {liveLine}
+              <UsWebRaces g={g} office={view.slice(2) as 'president' | 'senate' | 'governor'} night={d.live ? g.night : undefined} year={usYear} />
+            </>
+          )}
+          {view === 'usprimaries' && (
+            <>
+              <UsPrimaryResults g={g} date={d.date} />
             </>
           )}
           {view === 'council' && (
@@ -860,7 +878,7 @@ function SeatPage({ g, d, id, onBack, onSeat }: { g: GameState; d: TimesData; id
   return (
     <div className="tt-seatpage">
       <button className="tt-back" onClick={onBack}>‹ See All {d.title.replace(/ Results$/, '')} Results</button>
-      <h2 className="tt-h1">{seatKind().one} of {s.electorate ?? s.name} {d.by ? 'By-Election ' : ''}Results</h2>
+      <h2 className="tt-h1">{JUR.presidential ? `${s.electorate ?? s.name} ${d.by ? 'Special Election ' : ''}Results` : `${seatKind().one} of ${s.electorate ?? s.name} ${d.by ? 'By-Election ' : ''}Results`}</h2>
       <div className="tt-sp-meta">
         <span>{s.area}</span>
         <span>Held by {g.parties[s.prev]?.short ?? s.prev}{s.prevMargin !== undefined ? ` · ${s.prevMargin.toFixed(1)}% margin last time` : ''}</span>
@@ -1751,13 +1769,14 @@ export function NationalVote({ g, d }: { g: GameState; d: TimesData }) {
             );
           })() : (
             <>
-          <b className="tt-gh">{d.two.classic ? 'Two-party preferred' : `Two-candidate preferred: ${blocName(g, d.two.a)} v ${blocName(g, d.two.b)}`}</b>
+          <b className="tt-gh">{JUR.presidential ? 'Democrats v Republicans' : d.two.classic ? 'Two-party preferred' : `Two-candidate preferred: ${blocName(g, d.two.a)} v ${blocName(g, d.two.b)}`}</b>
           <div className="tt-2pp-l">
             <span style={{ color: blocColor(g, d.two.a) }}><b>{d.two.pct.toFixed(1)}</b> {blocName(g, d.two.a)}</span>
             <span style={{ color: blocColor(g, d.two.b) }}>{blocName(g, d.two.b)} <b>{(100 - d.two.pct).toFixed(1)}</b></span>
           </div>
           <div className="tt-2pp-bar"><i style={{ width: `${d.two.pct}%`, background: blocColor(g, d.two.a) }} /><i style={{ width: `${100 - d.two.pct}%`, background: blocColor(g, d.two.b) }} /><em /></div>
-          {d.twoPrev !== undefined && <small>{Math.abs(d.two.pct - d.twoPrev).toFixed(1)}% swing to {d.two.pct >= d.twoPrev ? blocName(g, d.two.a) : blocName(g, d.two.b)} since {d.prevYear}</small>}
+          {JUR.presidential && <small>{blocName(g, d.two.pct >= 50 ? d.two.a : d.two.b)} ahead by {Math.abs(d.two.pct * 2 - 100).toFixed(1)} points in the House popular vote</small>}
+          {d.twoPrev !== undefined && !JUR.presidential && <small>{Math.abs(d.two.pct - d.twoPrev).toFixed(1)}% swing to {d.two.pct >= d.twoPrev ? blocName(g, d.two.a) : blocName(g, d.two.b)} since {d.prevYear}</small>}
             </>
           )}
           {nz && d.nz && (

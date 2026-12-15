@@ -875,7 +875,7 @@ export function BoothMap({
       shift: undefined,
     };
   };
-  if (!placed.length || (!useStreet && !geo)) return null;
+  if (!placed.length || (!useStreet && !geo) || JUR.presidential) return null;
   return (
     <section className={compact ? 'tsl-bside' : 'tt-sp-sec'}>
       <div className="tsl-bhead">

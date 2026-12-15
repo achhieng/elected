@@ -17,7 +17,9 @@ import { fmtDate } from '../engine/setup';
 import type { Bill, GameState } from '../engine/types';
 
 type V = 'A' | 'N' | 'X';
-const VLABEL: Record<V, string> = { A: 'Aye', N: 'No', X: 'Abstain' };
+const VLABEL_AU: Record<V, string> = { A: 'Aye', N: 'No', X: 'Abstain' };
+const VLABEL_US: Record<V, string> = { A: 'Yea', N: 'Nay', X: 'Present' };
+const VLABEL = new Proxy(VLABEL_AU, { get: (_t, k: string) => (JUR.presidential ? VLABEL_US : VLABEL_AU)[k as V] }) as Record<V, string>;
 
 export function DivisionsOverlay() {
   const g = useStore((s) => s.game);

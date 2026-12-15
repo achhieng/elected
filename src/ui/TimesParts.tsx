@@ -977,6 +977,10 @@ export function AreaTable({ g, d, a, b, onArea }: { g: GameState; d: TimesData; 
   );
   const col = (k: string) => (k === 'OTH' ? '#8a8a8a' : k === 'L' ? partyColor(g, 'ALP') : k === 'R' ? partyColor(g, 'LIB') : blocColor(g, k));
   const ab = (k: string) => (k === 'OTH' ? 'OTH' : k === 'IND' ? 'IND' : k === 'L' || k === 'R' ? k : JUR.mmp ? abbr(g, k === 'COAL' ? 'LIB' : k) : blocAbbr(k));
+  // a party with no votes anywhere (it stood nowhere) gets no column
+  const shown = [...blocs, 'OTH'].filter((k) => k === 'ALP' || k === 'COAL' || rows.some((r) => (r.prim[k] ?? 0) >= 0.05));
+  // first past the post in America: no two-party column, no two-party swing
+  const twoCols = !JUR.presidential;
   const chips = (m: Record<string, number>, sign: string) => {
     const e = order.filter((k) => m[k]);
     return e.length ? e.map((k) => <span key={k} style={{ color: col(k), fontWeight: 700, marginLeft: 4 }}>{sign}{m[k]} {ab(k)}</span>) : '—';
@@ -988,9 +992,9 @@ export function AreaTable({ g, d, a, b, onArea }: { g: GameState; d: TimesData; 
           <tr>
             {head('area', JUR.id === 'federal' ? 'State' : 'Region', '')}
             {head('seats', 'Seats')}
-            {head('two', JUR.mmp ? <span title="The Left's share of the Left and Right party votes together (electorate vote here)">Bloc vote</span> : '2PP')}
-            {head('swing', 'Swing')}
-            {[...blocs, 'OTH'].map((k) => head(k, <span style={{ color: col(k) }}>{ab(k)}</span>))}
+            {twoCols && head('two', JUR.mmp ? <span title="The Left's share of the Left and Right party votes together (electorate vote here)">Bloc vote</span> : '2PP')}
+            {twoCols && head('swing', 'Swing')}
+            {shown.map((k) => head(k, <span style={{ color: col(k) }}>{ab(k)}</span>))}
             {head('gain', 'Gains')}
             <th className="r">Losses</th>
             <th className="r">Won</th>
@@ -1004,9 +1008,9 @@ export function AreaTable({ g, d, a, b, onArea }: { g: GameState; d: TimesData; 
               <tr key={r.area} onClick={() => onArea?.(r.area)} className={onArea ? 'tt-click' : ''}>
                 <td><u>{r.area}</u><small className="tt-muted"> {Math.round(r.counted * 100)}% in</small></td>
                 <td className="r num">{r.seats}</td>
-                <td className="r num" style={{ color: lead ? col(lead) : undefined, fontWeight: 700 }}>{r.two === undefined ? '—' : `${ab(lead!)} ${Math.max(r.two, 100 - r.two).toFixed(1)}`}</td>
-                <td className="r num" style={{ color: to ? col(to) : undefined, fontWeight: 600 }}>{r.swing === undefined || Math.abs(r.swing) < 0.05 ? '—' : `${ab(to!)} +${Math.abs(r.swing).toFixed(1)}`}</td>
-                {[...blocs, 'OTH'].map((k) => {
+                {twoCols && <td className="r num" style={{ color: lead ? col(lead) : undefined, fontWeight: 700 }}>{r.two === undefined ? '—' : `${ab(lead!)} ${Math.max(r.two, 100 - r.two).toFixed(1)}`}</td>}
+                {twoCols && <td className="r num" style={{ color: to ? col(to) : undefined, fontWeight: 600 }}>{r.swing === undefined || Math.abs(r.swing) < 0.05 ? '—' : `${ab(to!)} +${Math.abs(r.swing).toFixed(1)}`}</td>}
+                {shown.map((k) => {
                   const ch = Object.keys(r.prev).length && r.prev[k] !== undefined ? (r.prim[k] ?? 0) - r.prev[k] : undefined;
                   return (
                     <td key={k} className="r num">

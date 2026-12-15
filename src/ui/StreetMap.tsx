@@ -1,3 +1,4 @@
+import { US_STATE_CODE } from '../engine/jur';
 // The polling place map on a real street map: MapLibre drawing OpenStreetMap streets (OpenFreeMap's
 // tiles, or the street tiles published beside the game when those can't be reached), the seat's real
 // boundary from its electoral commission, and every polling place at the spot its street address
@@ -105,7 +106,8 @@ export function pickTiles(): Promise<TileMode> {
 // ---------------------------------------------------------------- boundaries and place names, fetched once
 const BOUNDS: Record<string, Promise<FC | null>> = {};
 export function boundaryFile(jur: string) {
-  const file = jur === 'federal' ? 'au' : jur;
+  // a US state game's districts are in one file per state
+  const file = jur === 'federal' ? 'au' : jur === 'usst' ? `usst-${US_STATE_CODE}` : jur;
   if (!(file in BOUNDS))
     BOUNDS[file] = (async () => {
       // built into the page first; the artifact's file only if this copy has none

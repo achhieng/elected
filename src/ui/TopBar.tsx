@@ -28,6 +28,7 @@ export const TOP_TABS = [
   { id: 'inbox', label: 'Inbox', icon: 'inbox', key: 'Q', tip: 'Messages from your office, colleagues and the press. Decisions wait here until you answer them.' },
   { id: 'decisions', label: 'Events and Decisions', icon: 'decision', key: 'W', tip: 'Everything waiting on you, the decisions you can take, and what has happened lately.' },
   { id: 'jobs', label: 'Jobs and Career', icon: 'career', key: 'E', tip: 'Outside jobs, preselection, and your next career move.' },
+  { id: 'uscamp', label: 'Campaign HQ', icon: 'vote', key: 'O', tip: 'Your primary campaign: the polls, money, endorsements and turnout operation, and the openings in your state.' },
   { id: 'polls', label: 'Polls', icon: 'chart', key: 'R', tip: 'The Polling Centre: voting intention, leaders, trends and seat projections.' },
   { id: 'parliament', label: 'Parliament', icon: 'parliament', key: 'T', tip: 'Swap the map for the chamber, and back again.' },
   { id: 'party', label: 'Party', icon: 'party', key: 'Y', tip: 'Your party: its leader, factions, funds and stability.' },
@@ -59,6 +60,8 @@ export function openTopTab(id: string) {
       return st.decOpen ? st.setDecOpen(false) : st.openModal({ kind: 'decisions' });
     case 'jobs':
       return st.openModal({ kind: 'jobs' });
+    case 'uscamp':
+      return st.openModal({ kind: 'usCampaign' });
     case 'polls':
       return st.openModal({ kind: 'polls' });
     case 'parliament':
@@ -286,7 +289,7 @@ export function TopBar() {
             </button>
           ))}
         </div>
-        {TOP_TABS.map((t) => {
+        {TOP_TABS.filter((t) => t.id !== 'uscamp' || JUR.presidential).map((t) => {
           const on = (t.id === 'parliament' && view === 'parliament') || (t.id === 'party' && rightTab === 'Party') || (t.id === 'decisions' && decOpen);
           return (
             <button key={t.id} className={`tb-tab ${on ? 'on' : ''}`} onClick={() => openTopTab(t.id)} data-tip-title={t.label} data-tip={t.tip} data-tip-key={t.key}>

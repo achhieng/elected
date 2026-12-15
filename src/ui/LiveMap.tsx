@@ -232,7 +232,7 @@ function LiveMapInner({
   setSel,
   mode,
   shiftKind,
-  layer,
+  layer: layer0,
   colour,
   rail,
   renderSeat,
@@ -253,6 +253,8 @@ function LiveMapInner({
   renderSeat?: (id: string, close: () => void, open: (id: string) => void) => ReactNode;
   onFail?: () => void;
 }) {
+  // the United States: districts only (no polling-place results)
+  const layer: Layer = JUR.presidential ? 'seats' : layer0;
   const [theme, setTheme] = useSticky<MapTheme>('times.liveTheme', 'light');
   const [inset, setInset] = useState<string | null>(null);
   const insetRef = useRef<(id: string) => void>(() => {});
@@ -708,7 +710,7 @@ function drawOverlay(
 /** The live map's own buttons, in the map's column beside the result buttons: the seats, or every
  *  polling place, and how the polling places are coloured. */
 export function LiveButtons({ layer, setLayer, colour, setColour }: { layer: Layer; setLayer: (l: Layer) => void; colour: BoothColour; setColour: (c: BoothColour) => void }) {
-  if (JUR.hareClark) return null;
+  if (JUR.hareClark || JUR.presidential) return null;
   const canTpp = !JUR.mmp;
   const canTcp = !JUR.mmp && !JUR.fptp;
   const how: BoothColour = colour === 'tcp' && !canTcp ? 'primary' : colour === 'tpp' && !canTpp ? 'primary' : colour;
