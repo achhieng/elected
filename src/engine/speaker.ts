@@ -4,6 +4,7 @@ import { SEATS } from './model';
 import { addHistory, fullName } from './people';
 import { log, news, partyName } from './helpers';
 import { JUR } from './jur';
+import { usNewCongress } from './usa';
 import type { GameState, Person } from './types';
 
 const govParties = (s: GameState) => [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])];
@@ -16,6 +17,11 @@ export const speakerSitting = (s: GameState) => {
 
 /** The House elects a Speaker from the government's senior backbench. */
 export function electSpeaker(s: GameState, why = 'at the first sitting of the new Parliament') {
+  // the United States: the majority party's leader in the House is Speaker
+  if (JUR.presidential && s.us) {
+    usNewCongress(s);
+    return;
+  }
   const old = s.speakerId ? s.people[s.speakerId] : undefined;
   if (old?.office === 'Speaker of the House') old.office = undefined;
   const leaders = new Set([...Object.values(s.leaders), ...Object.values(s.deputies ?? {}), s.government.pmId, s.government.deputyId]);

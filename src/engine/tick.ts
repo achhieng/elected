@@ -1,3 +1,4 @@
+import { usWeekly } from './usa';
 import { steerToReal } from './realSteer';
 import { factionWeekly } from './subfaction';
 import { syncInForce } from './legislation';
@@ -178,6 +179,7 @@ function weekly(s: GameState, rng: Rng) {
   retirementAnnouncements(s, rng);
   preselTick(s, rng);
   primaryWeekly(s, rng);
+  if (JUR.presidential) usWeekly(s, rng);
   fillCandidacies(s, rng);
   breakingTick(s, rng);
   unrestWeekly(s, rng);

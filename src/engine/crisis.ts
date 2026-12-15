@@ -48,6 +48,11 @@ export function noConfidenceVote(s: GameState, rng: Rng) {
 
 /** Weekly: oppositions move no-confidence motions against weak minority governments, and a defeated Budget forces the issue. */
 export function confidenceTick(s: GameState, rng: Rng) {
+  // the United States: the President does not need the confidence of the House
+  if (JUR.presidential) {
+    s.flags.supplyDefeated = false;
+    return;
+  }
   if (s.phase !== 'term' || s.flags.govCrisis) return;
   if (daysLeft(s) < 50) return;
   const supply = s.flags.supplyDefeated as string | undefined;
@@ -77,6 +82,7 @@ export function confidenceTick(s: GameState, rng: Rng) {
 
 /** The government has lost confidence or supply: the Prime Minister must resign or seek a dissolution. */
 export function govCrisis(s: GameState, rng: Rng, cause: string) {
+  if (JUR.presidential) return;
   const pm = s.people[s.government.pmId];
   const me = player(s);
   if (!pm) return;
@@ -124,6 +130,7 @@ export function resolveCrisis(s: GameState, rng: Rng, choice: string, cause: str
 
 /** The Prime Minister visits Government House and the Governor-General dissolves Parliament. */
 export function dissolveParliament(s: GameState, cause: string) {
+  if (JUR.presidential) return;
   const pm = s.people[s.government.pmId];
   // at least 33 days for the writs, rolled forward to a Saturday
   let d = addDays(s.date, 33);
@@ -143,6 +150,7 @@ export function dissolveParliament(s: GameState, cause: string) {
 
 /** The Prime Minister resigns; the party room elects a new leader, who becomes Prime Minister. */
 export function pmResigns(s: GameState, rng: Rng, cause: string) {
+  if (JUR.presidential) return;
   const pm = s.people[s.government.pmId];
   const key = govKey(s);
   const deputy = s.people[s.deputies[key] ?? ''];

@@ -1,3 +1,5 @@
+import { US_STATE, US_STATE_NAMES } from '../data/us';
+import { usNight, callRaces } from './usa';
 import { nationalLocalBoost } from './seatPartyVote';
 import { partyVoteOf } from './mmp';
 import { JUR } from './jur';
@@ -84,7 +86,8 @@ function lean(rng: Rng, parties: string[], kind: NightBooth['kind'], sd: number)
     else if (b === 'GRN') v = rng.normal(0, sd * 0.45) + swing * 0.15;
     else v = rng.normal(0, sd * 0.25);
     if (kind === 'prepoll') v += b === 'COAL' ? 1.6 : b === 'GRN' ? -1.6 : b === 'ALP' ? 0.4 : 0;
-    if (kind === 'postal') v += b === 'COAL' ? 6.5 : b === 'GRN' ? -3 : b === 'ALP' ? -3 : b === 'IND' ? -0.5 : 0;
+    if (kind === 'postal') v += JUR.presidential ? (b === 'COAL' ? -5 : b === 'ALP' ? 5 : 0) : b === 'COAL' ? 6.5 : b === 'GRN' ? -3 : b === 'ALP' ? -3 : b === 'IND' ? -0.5 : 0;
+    if (kind === 'ordinary' && JUR.presidential) v += b === 'COAL' ? 2.5 : b === 'ALP' ? -2.5 : 0;
     l[p] = v;
   }
   return l;
@@ -103,8 +106,25 @@ function applyLean(base: Record<string, number>, l: Record<string, number>) {
   return normalise(o);
 }
 
+/** The United States: the share of ballots cast by mail (the West votes almost all by mail). */
+const US_ALL_MAIL = new Set(['CA', 'CO', 'HI', 'NV', 'OR', 'UT', 'VT', 'WA']);
+const US_EARLY_FIRST = new Set(['FL', 'GA', 'NC', 'AZ', 'TX', 'OH', 'IN', 'KY', 'VA', 'SC', 'TN', 'IA', 'NV', 'CO', 'NM', 'OK', 'AR', 'LA', 'MS', 'AL', 'MT', 'KS', 'NE', 'ID', 'UT', 'WY', 'SD', 'ND', 'MO', 'WV', 'NH', 'DE', 'MD', 'CT', 'RI', 'MA', 'ME', 'MN', 'NJ', 'IL', 'HI', 'OR', 'WA', 'VT']);
+const US_MAIL_LATE = new Set(['PA', 'WI', 'MI', 'NY', 'CA', 'AK', 'NV', 'AZ']);
+/** The last batches on an American election night: about 5am Eastern (Alaska, Hawaii, California's mail). */
+export const US_MAX_CLOCK = 1740;
+function usMailShare(st: string) {
+  return US_ALL_MAIL.has(st) ? 0.6 : ['AZ', 'MT', 'CA', 'NJ', 'NY', 'MD', 'FL', 'PA', 'MI', 'WI', 'IL', 'MA', 'DE', 'NM'].includes(st) ? 0.3 : 0.15;
+}
+const PRECINCT_WORDS = ['Ward', 'Precinct', 'Township', 'Borough', 'Precinct', 'Ward'];
+function usPrecinct(seatId: string, i: number) {
+  const st = SEAT_BY_ID[seatId]?.state ?? '';
+  const n = i + 1;
+  return `${US_STATE_NAMES[st] ?? st} ${PRECINCT_WORDS[(n * 7 + seatId.length) % PRECINCT_WORDS.length]} ${String(n * 3 + (seatId.charCodeAt(3) % 3)).padStart(2, '0')}`;
+}
+
 export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]; byElection?: boolean; date?: string } = {}): ElectionNight {
   const seats: Record<string, NightSeat> = {};
+  const maxAt = JUR.presidential ? US_MAX_CLOCK : 1530;
   // correlated state-level polling error on election day
   const stateErr: Record<string, number> = {};
   for (const st of Object.keys(CLOSE)) stateErr[st] = rng.normal(0, 1.1);
@@ -132,7 +152,7 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     // how many booths report: 48 to 70 in a federal division, 12 to 25 in a state district, 4 to 12
     // in a Territory division, and more in a big Hare-Clark electorate (rural seats at the top end)
     const lean0 = data.cls === 'rural' ? 0.75 : data.cls === 'provincial' ? 0.55 : data.cls === 'outer' ? 0.4 : 0.25;
-    const range: [number, number] = JUR.id === 'nt' ? [4, 12] : JUR.mmp ? [28, 46] : JUR.hareClark ? [30, 55] : JUR.state ? [12, 25] : [48, 70];
+    const range: [number, number] = JUR.id === 'nt' ? [4, 12] : JUR.presidential ? [26, 52] : JUR.mmp ? [28, 46] : JUR.hareClark ? [30, 55] : JUR.state ? [12, 25] : [48, 70];
     const span = range[1] - range[0];
     const total = Math.round(range[0] + span * Math.min(1, Math.max(0, lean0 + rng.normal(0, 0.18))));
     const nPost = total <= 8 ? 2 : 4;
@@ -149,12 +169,17 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     // seat, the early and postal votes' too, and how the vote really split between them
     const rr = real ? realSeatResult(JUR.id, data.id) : undefined;
     const rk = rr && rr.k[0] + rr.k[1] + rr.k[2] > 0 ? rr.k.map((x) => x / (rr.k[0] + rr.k[1] + rr.k[2])) : undefined;
-    const ordShare = rk ? rk[0] : 0.44 + rng.normal(0, 0.03);
-    const postShare = rk ? rk[2] : 0.12 + rng.normal(0, 0.015);
+    // American states vote early and by mail: about a third of ballots on Election Day in the West
+    const usMail = JUR.presidential ? usMailShare(data.state) : 0;
+    const ordShare = rk ? rk[0] : JUR.presidential ? 0.97 - usMail - 0.3 + rng.normal(0, 0.03) : 0.44 + rng.normal(0, 0.03);
+    const postShare = rk ? rk[2] : JUR.presidential ? usMail + rng.normal(0, 0.02) : 0.12 + rng.normal(0, 0.015);
     const preShare = 1 - ordShare - postShare;
     // a state counts on its own clock: polls close at 6pm local time
     // New Zealand's polls close at 7pm
-    const close = JUR.mmp ? 1140 : JUR.state ? 1080 : CLOSE[data.state];
+    const close = JUR.presidential ? US_STATE[data.state]?.close ?? 1200 : JUR.mmp ? 1140 : JUR.state ? 1080 : CLOSE[data.state];
+    // when the early vote and the mail are counted: before Election Day in Florida, Georgia, North
+    // Carolina and Arizona; last of all in Pennsylvania and Wisconsin, and over days in California
+    const usEarlyFirst = JUR.presidential && US_EARLY_FIRST.has(data.state);
     const sd = { inner: 6, outer: 5, provincial: 6, rural: 7 }[data.cls];
     // ordinary booths with log-normal sizes (a real booth keeps roughly the size it is expected to be)
     const estMid = realOrd.length ? [...realOrd.map((b) => b[3]).filter((v) => v > 0)].sort((a, b) => a - b)[Math.floor(realOrd.filter((b) => b[3] > 0).length / 2)] || 800 : 0;
@@ -169,11 +194,12 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
       const votes = Math.max(40, Math.round((formal * ordShare * sz) / sTot));
       const rb = rr && realOrd[i] ? realBoothResult(JUR.id, data.id, realOrd[i][0]) : undefined;
       const l = rb && rr ? realLean(parties, rb[1], rr.T) : lean(rng, parties, 'ordinary', sd);
-      const at = close + 18 + rng.range(0, 110) + Math.min(60, votes / 80);
+      const at = JUR.presidential ? close + (usEarlyFirst ? 45 : 25) + rng.range(0, 150) + Math.min(60, votes / 120) : close + 18 + rng.range(0, 110) + Math.min(60, votes / 80);
       booths.push({
         kind: 'ordinary',
         name: ((bit: string, word: string) => {
           if (realOrd[i]) return realOrd[i][0];
+          if (JUR.presidential) return usPrecinct(data.id, i);
           if (remote && i >= nOrd - 2) return `Remote Mobile Team ${nOrd - i}`;
           if (realNz[i] && !used.has(realNz[i])) {
             used.add(realNz[i]);
@@ -204,16 +230,16 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     const preTot = preSizes.reduce((a, b) => a + b, 0);
     for (let i = 0; i < nPre; i++) {
       const votes = Math.round((formal * preShare * preSizes[i]) / preTot);
-      const at = close + 95 + rng.range(0, 190);
-      const preName = real?.e[i] ? real.e[i][0] : earlyName(JUR.id === 'nz' ? data.name : places.length ? places[i % places.length] : data.name) + ((places.length ? i >= places.length : i > 0) ? ` ${Math.floor(i / Math.max(1, places.length)) + 1}` : '');
+      const at = JUR.presidential ? (usEarlyFirst ? close + 3 + rng.range(0, 20) : close + 60 + rng.range(0, 160)) : close + 95 + rng.range(0, 190);
+      const preName = JUR.presidential ? `Early Voting${nPre > 1 ? ` (Batch ${i + 1})` : ''}` : real?.e[i] ? real.e[i][0] : earlyName(JUR.id === 'nz' ? data.name : places.length ? places[i % places.length] : data.name) + ((places.length ? i >= places.length : i > 0) ? ` ${Math.floor(i / Math.max(1, places.length)) + 1}` : '');
       booths.push({ kind: 'prepoll', name: preName, votes, lean: rr ? jitter(rng, realLean(parties, rr.E, rr.T), 0.8) : lean(rng, parties, 'prepoll', sd * 0.4), prev: {}, cur: {}, reportAt: Math.round(at), tcpAt: Math.round(at + rng.range(20, 60)), reported: false, tcpReported: false });
     }
     const postalBatches = nPost === 2 ? [0.6, 0.4] : [0.4, 0.25, 0.2, 0.15];
     postalBatches.forEach((share, i) => {
       const votes = Math.round(formal * postShare * share);
       // every batch is in by about 1:30am so the night finishes with the whole count done
-      const at = i === 0 ? close + 110 + rng.range(0, 140) : Math.min(1520 - (3 - i) * 15, close + 160 + i * 45 + rng.range(0, 90));
-      booths.push({ kind: 'postal', name: `${JUR.mmp ? 'Special Votes' : 'Postal Votes'} (Batch ${i + 1})`, votes, lean: rr ? jitter(rng, realLean(parties, rr.P, rr.T), 0.6) : lean(rng, parties, 'postal', 1.2), prev: {}, cur: {}, reportAt: Math.round(at), tcpAt: Math.round(at + 25), reported: false, tcpReported: false });
+      const at = JUR.presidential ? (usEarlyFirst && i === 0 ? close + 5 + rng.range(0, 15) : Math.min(US_MAX_CLOCK - (3 - i) * 20, close + (US_MAIL_LATE.has(data.state) ? 200 : 60) + i * 70 + rng.range(0, 90))) : i === 0 ? close + 110 + rng.range(0, 140) : Math.min(1520 - (3 - i) * 15, close + 160 + i * 45 + rng.range(0, 90));
+      booths.push({ kind: 'postal', name: `${JUR.mmp ? 'Special Votes' : JUR.presidential ? 'Mail Ballots' : 'Postal Votes'} (Batch ${i + 1})`, votes, lean: rr ? jitter(rng, realLean(parties, rr.P, rr.T), 0.6) : lean(rng, parties, 'postal', 1.2), prev: {}, cur: {}, reportAt: Math.round(at), tcpAt: Math.round(at + 25), reported: false, tcpReported: false });
     });
     // centre the leans so the full count lands on the modelled result
     const totalVotes = booths.reduce((a, b) => a + b.votes, 0);
@@ -232,7 +258,7 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     seats[data.id] = {
       id: data.id,
       booths: booths
-        .map((b) => ({ ...b, reportAt: Math.min(b.reportAt, 1530), tcpAt: Math.min(Math.max(b.tcpAt, Math.min(b.reportAt, 1530) + 5), 1555) }))
+        .map((b) => ({ ...b, reportAt: Math.min(b.reportAt, maxAt), tcpAt: Math.min(Math.max(b.tcpAt, Math.min(b.reportAt, maxAt) + 5), maxAt + 25) }))
         .sort((a, b) => a.reportAt - b.reportAt),
       counted: {},
       countedTotal: 0,
@@ -281,7 +307,9 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     for (const k of Object.keys(truth)) truth[k] = (truth[k] / t) * 100;
     mmp = { truth, early };
   }
-  return { date: opts.date ?? state.electionDate, clock: JUR.mmp ? 1140 : 1080, speed: 2, seats, calls: [], done: false, postCountDay: 0, turnout: turnout - (opts.byElection ? 0.1 : 0), byElection: !!opts.byElection, ...(mmp ? { mmp } : {}) };
+  const out: ElectionNight = { date: opts.date ?? state.electionDate, clock: JUR.mmp ? 1140 : 1080, speed: 2, seats, calls: [], done: false, postCountDay: 0, turnout: turnout - (opts.byElection ? 0.1 : 0), byElection: !!opts.byElection, ...(mmp ? { mmp } : {}) };
+  if (JUR.presidential && !opts.byElection) usNight(state, rng, out);
+  return out;
 }
 
 /** Advance the count to `clock` (minutes since midnight AEST on election day). */
@@ -313,6 +341,7 @@ export function advanceNight(state: GameState, night: ElectionNight, clock: numb
       updateStatus(state, night, ns);
     }
   }
+  if (JUR.presidential && night.us && callRaces(night, clock).length) anyChange = true;
   if (Object.values(night.seats).every((s) => s.booths.every((b) => b.reported && b.tcpReported))) night.done = true;
   return anyChange;
 }
@@ -497,7 +526,7 @@ export function clockLabel(clock: number) {
   const ampm = h >= 12 ? 'pm' : 'am';
   const hh = h % 12 === 0 ? 12 : h % 12;
   const t = `${hh}:${String(mm).padStart(2, '0')}${ampm}`;
-  if (day === 0 || (day === 1 && m < 360)) return t + ' AEST';
+  if (day === 0 || (day === 1 && m < 360)) return t + (JUR.presidential ? ' ET' : ' AEST');
   return `Day ${day} after polling day · ${t}`;
 }
 

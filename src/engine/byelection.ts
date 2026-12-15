@@ -76,6 +76,12 @@ export function fillListVacancy(s: GameState, rng: Rng, seatId: string, cause: s
  * Announce a vacancy. Close to a general election (or once writs are out) no
  * by-election is held and the seat stays vacant until polling day.
  */
+function tuesdayOnOrAfter(iso: string) {
+  const d = new Date(iso + 'T00:00:00Z');
+  while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 export function callByElection(s: GameState, rng: Rng, seatId: string, cause: string, opts: { keepCandidate?: boolean; pollDate?: string } = {}) {
   const seat = s.seats[seatId];
   const d = SEAT_BY_ID[seatId];
@@ -105,8 +111,9 @@ export function callByElection(s: GameState, rng: Rng, seatId: string, cause: st
   }
   byElectionEntrants(s, rng, seatId);
   // writs issued in the next week; join a by-election already called if it is far enough away
-  const join = s.byElections.find((b) => days(s.date, b.pollDate) >= 28);
-  const pollDate = opts.pollDate ?? (join ? join.pollDate : saturdayOnOrAfter(addDays(s.date, rng.int(35, 48))));
+  // the United States: the governor sets a special election on a Tuesday, two to four months away
+  const join = JUR.presidential ? undefined : s.byElections.find((b) => days(s.date, b.pollDate) >= 28);
+  const pollDate = opts.pollDate ?? (join ? join.pollDate : JUR.presidential ? tuesdayOnOrAfter(addDays(s.date, rng.int(70, 120))) : saturdayOnOrAfter(addDays(s.date, rng.int(35, 48))));
   s.byElections.push({ seatId, cause, announced: s.date, pollDate });
   const others = s.byElections.filter((b) => b.pollDate === pollDate && b.seatId !== seatId).map((b) => SEAT_BY_ID[b.seatId].name);
   log(s, { kind: 'election', text: `By-election called for ${d.name} on ${fmtDate(pollDate)}`, seats: [seatId] });

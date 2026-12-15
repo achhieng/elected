@@ -4,7 +4,8 @@
 // the party list). Nominations open in the first week of January. A seat whose member quits the party
 // between elections gets a ballot of its own three weeks later.
 import { JUR, JURISDICTIONS, type JurId } from './jur';
-import { SEAT_BY_ID, SEATS, STATES, heldSeat } from './model';
+import { US_STATE, usPrimaryDay } from '../data/us';
+import { SEAT_BY_ID, SEATS, STATES, STATE_NAMES, heldSeat } from './model';
 import { generatePerson, addHistory, fullName, newId, randomAvatar } from './people';
 import { msg, news, log, player, partyName, clamp, skill, isMP, protegeIds, practise } from './helpers';
 import { addDays, fmtDate } from './setup';
@@ -58,6 +59,11 @@ export interface PrimaryRace {
   reopened?: 1;
   /** the ticket group key (upper house) */
   group?: string;
+  /** the United States: the state's primary day, and a race already counted on it */
+  date?: string;
+  counted?: 1;
+  /** a runoff decided it (no one passed 50% in the first round) */
+  runoff?: 1;
   /** upper house: the quota a candidate needs to take a place */
   quota?: number;
   /** upper house: the factions' share of the members voting */
@@ -91,7 +97,7 @@ const h01 = (t: string) => (seedFrom(t) % 100000) / 100000;
 const yearOf = (iso: string) => Number(iso.slice(0, 4));
 /** Parties that hold branch pre-selections (independents are not a party). */
 export function primaryParties(s: GameState) {
-  const ids = JUR.mmp ? ['ALP', 'LIB', 'GRN', 'ACTNZ', 'ONP', 'TPM'] : ['ALP', 'LIB', 'NAT', 'LNP', 'CLP', 'GRN', 'ONP'];
+  const ids = JUR.presidential ? ['ALP', 'LIB'] : JUR.mmp ? ['ALP', 'LIB', 'GRN', 'ACTNZ', 'ONP', 'TPM'] : ['ALP', 'LIB', 'NAT', 'LNP', 'CLP', 'GRN', 'ONP'];
   return ids.filter((p) => s.parties[p] && !s.parties[p].defunct);
 }
 const isBackground = (s: GameState) => (s.settings?.jurisdiction ?? 'federal') !== JUR.id;
@@ -111,6 +117,12 @@ export function nextNight(s: GameState): { year: number; night: string; open: st
   const year = yearOf(s.electionDate);
   // the game starts with the parties' real candidates in place for the first election
   if (year <= yearOf(s.startDate ?? s.date)) return null;
+  // the United States: each state's primary on its own day, from March to September; the season
+  // ends with the last of them
+  if (JUR.presidential) {
+    const days = STATES.map((st) => usPrimaryDay(st, year)).sort();
+    return { year, night: days[days.length - 1], open: `${year - 1}-12-01` };
+  }
   const night = nightFor(year, s.electionDate);
   // nominations open at the start of December, and close a week before the night
   const open = `${yearOf(night) - 1}-12-01` < addDays(night, -42) ? `${yearOf(night) - 1}-12-01` : addDays(night, -42);
@@ -166,7 +178,7 @@ export function branchMembers(s: GameState, d: SeatData, party: string) {
   const tot = parties.reduce((a, p) => a + sh(p), 0) || 1;
   const m = Math.max(0, heldSeat(s, d.id).margin ?? 6);
   const compet = clamp(1.35 - m / 18, 0.45, 1.35);
-  return Math.max(40, Math.round(d.enrolment * 0.1 * (sh(party) / tot) * compet));
+  return Math.max(40, Math.round(d.enrolment * (JUR.presidential ? 0.22 : 0.1) * (sh(party) / tot) * compet));
 }
 
 function personSup(s: GameState, p: Person, fw: Record<string, number>, o: { inc?: boolean; presumptive?: boolean; rng: Rng; seatId?: string; party: string }) {
@@ -237,7 +249,7 @@ function seatRace(s: GameState, rng: Rng, d: SeatData, party: string, year: numb
     }
   }
   if (JUR.id === 'nz' && d.state === 'MAO') for (const c of cands) if (!isMaori(s.people[c.id] ?? { heritage: c.her })) c.sup *= 0.3;
-  return { id: newId(s, 'pr'), kind: 'seat', seatId: d.id, name: d.name, state: d.state, party, places: 1, members, cands };
+  return { id: newId(s, 'pr'), kind: 'seat', seatId: d.id, name: d.name, state: d.state, party, places: 1, members, cands, ...(JUR.presidential ? { date: usPrimaryDay(d.state, year) } : {}) };
 }
 
 /** The upper-house ticket ballots: each party's members across a state rank its top places. */
@@ -257,7 +269,7 @@ function ticketFactions(s: GameState, rng: Rng, party: string): Record<string, n
 }
 
 function upperRaces(s: GameState, rng: Rng, year: number, seatRaces: PrimaryRace[]): PrimaryRace[] {
-  if (JUR.unicameral || JUR.mmp || JUR.hareClark) return [];
+  if (JUR.unicameral || JUR.mmp || JUR.hareClark || JUR.presidential) return [];
   ensureTickets(s, rng);
   const out: PrimaryRace[] = [];
   for (const st of STATES) {
@@ -649,6 +661,21 @@ export function countRace(s: GameState, rng: Rng, r: PrimaryRace, ballot?: strin
     return;
   }
   r.turnout = Math.round(r.members * rng.range(0.62, 0.86));
+  if (r.places === 1 && JUR.presidential) {
+    // an American primary: most votes wins; in a runoff state a winner under 50% must beat the
+    // runner-up again (the preferences of the rest decide the second round)
+    const c = irv(s, rng, r.party, cands, r.turnout, ballot);
+    const first = c.rounds[0];
+    const tot = Object.values(first).reduce((a, b) => a + b, 0) || 1;
+    const ranked = Object.entries(first).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    const runoff = !!US_STATE[r.state]?.runoff && first[ranked[0]] / tot < 0.5 && ranked.length > 2;
+    const winner = runoff ? c.winner : ranked[0];
+    r.rounds = [first];
+    r.exhausted = [0];
+    r.order = [winner, ...ranked.filter((k) => k !== winner)];
+    if (runoff) r.runoff = 1;
+    return;
+  }
   if (r.places === 1) {
     const c = irv(s, rng, r.party, cands, r.turnout, ballot);
     r.rounds = c.rounds;
@@ -764,14 +791,14 @@ export function countSeason(s: GameState, rng: Rng, season: PrimarySeason) {
   // one ballot per seat and party, and one seat per winner
   const seen = new Set<string>();
   season.races = season.races.filter((r) => r.kind !== 'seat' || (!seen.has(`${r.seatId}|${r.party}`) && !!seen.add(`${r.seatId}|${r.party}`)));
-  for (const r of season.races) countRace(s, rng, r, ballots[r.id]);
+  for (const r of season.races) if (!r.counted) countRace(s, rng, r, ballots[r.id]);
   const won = new Set<string>();
   for (const r of season.races) {
-    if (r.kind !== 'seat' || !r.order?.length) continue;
+    if (r.kind !== 'seat' || !r.order?.length || r.counted) continue;
     if (won.has(r.order[0]) && r.order.length > 1) r.order = [...r.order.slice(1), r.order[0]];
     won.add(r.order[0]);
   }
-  for (const r of season.races) applyRace(s, rng, r);
+  for (const r of season.races) if (!r.counted) applyRace(s, rng, r);
   season.done = true;
   // the aspirants who lost leave the stage (their snapshot stays in the results)
   const keep = new Set([s.player.personId, ...protegeIds(s)]);
@@ -827,6 +854,32 @@ export function countSeason(s: GameState, rng: Rng, season: PrimarySeason) {
       const inc = r.cands.find((c) => c.inc && c.id === r.order?.[0]);
       if (inc) s.player.stats.partyLoyalty = clamp(s.player.stats.partyLoyalty - 2, -50, 150);
     }
+  }
+}
+
+// ---------------------------------------------------------------- the United States
+/** Count the primaries of every state whose primary day has come. */
+function countDueStates(s: GameState, rng: Rng, pr: PrimarySeason) {
+  const due = pr.races.filter((r) => !r.counted && r.date && r.date <= s.date);
+  if (!due.length) return;
+  const ballots = pr.ballots ?? {};
+  for (const r of due) {
+    countRace(s, rng, r, ballots[r.id]);
+    applyRace(s, rng, r);
+    r.counted = 1;
+  }
+  if (isBackground(s)) return;
+  const states = [...new Set(due.map((r) => r.state))];
+  const contested = due.filter((r) => r.cands.length > 1);
+  const beaten = contested.filter((r) => r.cands.some((c) => c.inc) && !r.cands.find((c) => c.id === r.order?.[0])?.inc);
+  news(s, { outlet: 'The Elected Times', headline: `Primary day in ${states.map((st) => STATE_NAMES[st] ?? st).join(', ')}: ${contested.length} contested race${contested.length === 1 ? '' : 's'}${beaten.length ? `, ${beaten.length} incumbent${beaten.length === 1 ? '' : 's'} defeated` : ''}`, tone: beaten.length ? 'bad' : 'neutral' });
+  for (const r of beaten.slice(0, 2)) news(s, { outlet: 'The Elected Times', headline: resultLine(s, r).replace(/\.$/, ''), tone: 'bad', about: [r.order![0]] });
+  const me = player(s);
+  const ids = [me.id, ...protegeIds(s)];
+  const mine = due.filter((r) => r.cands.length > 1 && r.cands.some((c) => ids.includes(c.id)));
+  if (mine.length) {
+    const lost = mine.some((r) => r.cands.some((c) => c.id === me.id) && r.order?.[0] !== me.id);
+    msg(s, { from: s.chiefOfStaffId, title: `Primary results: ${lost ? 'defeated' : 'you won'}`, body: mine.map((r) => `${r.order?.[0] === me.id || ids.includes(r.order?.[0] ?? '') ? '✓' : '✗'} ${resultLine(s, r)}${r.runoff ? ' (after a runoff)' : ''}`).join('\n'), kind: 'info', popup: true });
   }
 }
 
@@ -1008,6 +1061,8 @@ export function primaryWeekly(s: GameState, rng: Rng) {
       countSeason(s, rng, pr);
       return;
     }
+    // the United States: the states whose primary day has come count theirs
+    if (JUR.presidential) countDueStates(s, rng, pr);
     if (nominationsOpen(s)) refreshRaces(s, rng, pr);
     if (!isBackground(s)) finalCall(s);
     // the candidates and their factions campaign among the members

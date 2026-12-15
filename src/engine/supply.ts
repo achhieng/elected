@@ -9,6 +9,7 @@
 // blockers' resolve wears down. If supply has still not passed when the money runs out, the
 // Governor-General dismisses the government, commissions the Leader of the Opposition as caretaker
 // on condition of an immediate election, and dissolves Parliament.
+import { usShutdown } from './usa';
 import { JUR } from './jur';
 import { addDays, fmtDate } from './setup';
 import { fullName, newId } from './people';
@@ -46,6 +47,11 @@ export function supplyRole(s: GameState): 'pm' | 'opp' | 'gov' | 'oppMp' | 'othe
 
 /** The Budget has been defeated: open the crisis. */
 export function startSupplyCrisis(s: GameState, b: Bill, where: string) {
+  // the United States: no appropriations, no government: a shutdown until Congress passes a stopgap
+  if (JUR.presidential) {
+    usShutdown(s, b.title, where);
+    return;
+  }
   if (s.supplyCrisis && s.supplyCrisis.stage !== 'over') return;
   const lower = where === 'House' || !!JUR.unicameral;
   const pm = s.people[s.government.pmId];
@@ -78,6 +84,7 @@ export function startSupplyCrisis(s: GameState, b: Bill, where: string) {
 
 /** Weekly: everyone acts, blame shifts, resolve wears down, and the deadline comes. */
 export function supplyWeekly(s: GameState, rng: Rng) {
+  if (JUR.presidential) return;
   const c = s.supplyCrisis;
   if (!c || c.stage === 'over') return;
   if (s.phase !== 'term') {

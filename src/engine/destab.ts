@@ -93,6 +93,8 @@ export function destabTick(s: GameState, rng: Rng) {
   for (const key of KEYS) {
     const leader = s.people[s.leaders[key]];
     if (!leader || !s.parties[key] || partyRoomOf(s, key).length < 4) continue;
+    // the President is not the party room's to depose
+    if (s.us && leader.id === s.us.presidentId) continue;
     const p = plotOf(s, key);
     const unity = s.partyOrg?.[key]?.stability ?? 72;
     // quarterly polling: consecutive falls in support feed the plotters

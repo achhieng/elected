@@ -1,3 +1,4 @@
+import { US_BIRTHPLACES } from '../data/names';
 import { JUR } from './jur';
 import { HERITAGE_NAMES, NEUTRAL_FIRST } from '../data/heritageNames';
 import { LAST, HERITAGES, RELIGIONS, BIRTHPLACES, OVERSEAS, OCCUPATIONS, DEGREES, UNIS_BY_STATE, TAFE_BY_STATE, DEGREE_FOR, NZ_UNIS, NZ_POLYTECHS } from '../data/names';
@@ -174,7 +175,9 @@ export function generatePerson(state: GameState, rng: Rng, o: GenOpts): Person {
   // New Zealand: Pākehā, Māori, Pasifika and Asian New Zealanders; in a Māori electorate, mostly Māori
   const nzW: Record<string, number> = { 'New Zealander': 14, Māori: o.state === 'MAO' ? 60 : 4, 'Pacific Islander': 2, Chinese: 1.4, Indian: 1.4, English: 1.2, 'South African': 0.5, Filipino: 0.4, Korean: 0.3, Dutch: 0.4, 'Scottish-Australian': 0, 'Anglo-Australian': 0, 'Irish-Australian': 0, Aboriginal: 0, 'Torres Strait Islander': 0 };
   // the Māori electorates: the parties stand Māori candidates only
-  const heritage = JUR.id === 'nz' && o.state === 'MAO' ? 'Māori' : rng.weighted(HERITAGES, (h) => (JUR.mmp ? nzW[h] ?? 0.12 : HERITAGE_NAMES[h]?.weight ?? 0.5));
+  // the United States: about 58% white, 19% Hispanic, 13% Black and 6% Asian American
+  const usW: Record<string, number> = { 'Anglo-American': 40, 'Irish-Australian': 6, German: 5, Italian: 3.5, Polish: 1.5, Scandinavian: 1, Dutch: 0.5, French: 0.6, Greek: 0.4, Lebanese: 0.4, 'African American': 13, Hispanic: 18, Chinese: 1.5, Indian: 1.5, Korean: 0.6, Vietnamese: 0.6, Filipino: 1, Japanese: 0.3, Iranian: 0.2, 'West African': 0.3, Other: 0.4 };
+  const heritage = JUR.id === 'nz' && o.state === 'MAO' ? 'Māori' : rng.weighted(HERITAGES, (h) => (JUR.id === 'us' ? usW[h] ?? 0 : JUR.mmp ? nzW[h] ?? 0.12 : HERITAGE_NAMES[h]?.weight ?? 0.5));
   const pool = HERITAGE_NAMES[heritage] ?? HERITAGE_NAMES['Anglo-Australian'];
   const anglo = HERITAGE_NAMES['Anglo-Australian'];
   const givenPool = (src: typeof pool) => (gender === 'Female' ? src.f : gender === 'Male' ? src.m : NEUTRAL_FIRST);
@@ -186,11 +189,12 @@ export function generatePerson(state: GameState, rng: Rng, o: GenOpts): Person {
   const age = rng.int(o.minAge ?? 32, o.maxAge ?? 68);
   // Victorian Council regions are in Victoria
   const st = o.state && /^(NMR|NEMR|SMR|SEMR|WMR|EVR|NVR|WVR)$/.test(o.state) ? 'VIC' : o.state ?? rng.pick(Object.keys(BIRTHPLACES));
-  const overseas = !!pool.overseas && !['Anglo-Australian', 'Irish-Australian', 'Scottish-Australian', 'Aboriginal', 'Torres Strait Islander'].includes(heritage) && rng.chance(0.45);
+  const overseas = !!pool.overseas && !['Anglo-Australian', 'Irish-Australian', 'Scottish-Australian', 'Aboriginal', 'Torres Strait Islander', 'Anglo-American', 'African American'].includes(heritage) && rng.chance(JUR.id === 'us' ? 0.25 : 0.45);
   // New Zealanders are born in New Zealand towns (list MPs and the Māori electorates included)
   const NZ_TOWNS = ['Auckland', 'Wellington', 'Christchurch', 'Hamilton', 'Tauranga', 'Dunedin', 'Palmerston North', 'Napier', 'Nelson', 'Rotorua', 'New Plymouth', 'Whangārei', 'Invercargill', 'Whanganui', 'Gisborne', 'Timaru', 'Blenheim', 'Masterton', 'Kaitaia', 'Ōpōtiki'];
   const nz = ['NI', 'SI', 'MAO', 'LIST', 'NZ'].includes(st) || JUR.id === 'nz';
-  const birthplace = overseas && !(nz && rng.chance(0.4)) ? rng.pick(pool.overseas ?? OVERSEAS) : nz ? `${rng.pick(NZ_TOWNS)}, New Zealand` : `${rng.pick(BIRTHPLACES[st] ?? BIRTHPLACES.NSW)}, ${st}`;
+  const usSt = JUR.id === 'us' ? (US_BIRTHPLACES[st] ? st : rng.pick(Object.keys(US_BIRTHPLACES))) : '';
+  const birthplace = JUR.id === 'us' && !(overseas && pool.overseas) ? `${rng.pick(US_BIRTHPLACES[usSt])}, ${usSt}` : overseas && !(nz && rng.chance(0.4)) ? rng.pick(pool.overseas ?? OVERSEAS) : nz ? `${rng.pick(NZ_TOWNS)}, New Zealand` : `${rng.pick(BIRTHPLACES[st] ?? BIRTHPLACES.NSW)}, ${st}`;
   const party = o.party ?? '';
   const p = state.parties[party];
   const faction = o.faction ?? (p && p.factions.length ? rng.weighted(p.factions, (f) => f.share).id : '');
@@ -215,7 +219,9 @@ export function generatePerson(state: GameState, rng: Rng, o: GenOpts): Person {
     bornDay: `${rng.int(1, 28)} ${rng.pick(MONTHS)}`,
     birthplace,
     heritage,
-    religion: rng.weighted(RELIGIONS, (r) => (r === 'No religion' ? 8 : r === 'Catholic' ? 5 : r === 'Anglican' ? 3 : r === 'Prefer not to say' ? 0.5 : 1)),
+    religion: JUR.id === 'us'
+      ? rng.weighted(RELIGIONS, (r) => ({ 'No religion': 6, Catholic: 5, Baptist: 4, Evangelical: 4, Methodist: 2, Pentecostal: 1.5, Presbyterian: 1, Anglican: 0.8, 'Latter-day Saint': 0.8, Jewish: 0.9, Muslim: 0.5, Hindu: 0.4, Buddhist: 0.3, 'Spiritual but not religious': 1 } as Record<string, number>)[r] ?? 0)
+      : rng.weighted(RELIGIONS, (r) => (r === 'No religion' ? 8 : r === 'Catholic' ? 5 : r === 'Anglican' ? 3 : r === 'Prefer not to say' ? 0.5 : ['Baptist', 'Methodist', 'Latter-day Saint', 'Evangelical'].includes(r) ? 0.1 : 1)),
     party,
     faction,
     kind: o.kind ?? 'politician',

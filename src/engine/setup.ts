@@ -21,6 +21,7 @@ import { pack } from '../data/statePack';
 import { PRE_2025_HOLDERS, SENATE_JAN_2025, SENATE_CONTINUING_2022, BASE_2022, ECONOMY_JAN_2025, PRIMARY_2022, TPP_2022, ELECTED_2022_AS, track2025 } from '../data/federal2025';
 import FED_2022 from '../data/fed2022.json';
 import { callByElection } from './byelection';
+import { usSetup } from './usa';
 
 export interface CreatorConfig {
   first: string;
@@ -74,6 +75,7 @@ export const STATE_STARTS: Partial<Record<JurId, { year: string; campaign: strin
   act: { year: '2028-01-03', campaign: '2028-09-04' },
   nt: { year: '2028-01-03', campaign: '2028-07-10' },
   nz: { year: '2026-01-05', campaign: '2026-09-21' },
+  us: { year: '2026-01-05', campaign: '2026-09-01' },
 };
 /** Start dates and polling day for each parliament: NSW votes on 27 March 2027, Victoria on 28 November 2026. */
 export function setStartDates(id: JurId) {
@@ -824,6 +826,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   cos.warmth = 60;
   state.chiefOfStaffId = cos.id;
   ensurePartyOrg(state, rng);
+  if (JUR.presidential) usSetup(state, rng);
   ensureSenators(state, rng);
   if (cfg.role === 'senator') {
     // the player takes the place of one of their party's senators for their home state

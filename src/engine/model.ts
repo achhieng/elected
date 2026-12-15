@@ -1,5 +1,6 @@
 // Seat-level vote model: previous result + national swing + state swing +
 // seat-specific effects (campaigning, candidates, incumbency, personal vote).
+import { US_STATE_NAMES } from '../data/us';
 import { applyPersonalVote } from './independents';
 import type { JurId } from './jur';
 import seatsJson from '../data/seats.json';
@@ -68,6 +69,7 @@ export const STATE_NAMES: Record<string, string> = {
   NI: 'North Island', SI: 'South Island', MAO: 'Māori Electorates', LIST: 'Party List',
   NMR: 'Northern Metropolitan', NEMR: 'North-Eastern Metropolitan', SMR: 'Southern Metropolitan', SEMR: 'South-Eastern Metropolitan', WMR: 'Western Metropolitan', EVR: 'Eastern Victoria', NVR: 'Northern Victoria', WVR: 'Western Victoria',
 };
+const AU_STATE_NAMES = { WA: 'Western Australia', SA: 'South Australia' };
 export let MAJORITY = 76;
 
 /** Swap the lower house between the House of Representatives and the NSW Legislative Assembly. */
@@ -77,7 +79,9 @@ export function setSeatsFor(id: JurId) {
   for (const k of Object.keys(SEAT_BY_ID)) delete SEAT_BY_ID[k];
   for (const d of list) SEAT_BY_ID[d.id] = d;
   if (id === 'nz') for (let i = 1; i <= 70; i++) SEAT_BY_ID[`list-${i}`] ??= listPlace(i);
-  STATES.splice(0, STATES.length, ...(id === 'nz' ? ['NI', 'SI', 'MAO'] : id === 'vic' ? VIC_REGION_IDS : id === 'federal' ? FED_STATES : [STATE_CODE[id]]));
+  STATES.splice(0, STATES.length, ...(id === 'nz' ? ['NI', 'SI', 'MAO'] : id === 'us' ? Object.keys(US_STATE_NAMES).filter((c) => c !== 'DC') : id === 'vic' ? VIC_REGION_IDS : id === 'federal' ? FED_STATES : [STATE_CODE[id]]));
+  // the United States shares some two-letter codes with Australia (WA, SA? no: WA is Washington)
+  Object.assign(STATE_NAMES, id === 'us' ? US_STATE_NAMES : AU_STATE_NAMES);
   MAJORITY = Math.floor(list.length / 2) + 1;
 }
 

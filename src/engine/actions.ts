@@ -1,3 +1,4 @@
+import { senateRunOpen, presRunOpen, declareRun, campaignTrail, usRun } from './usa';
 import { foundFaction, runFactionSlate, pressForPlaces, myFaction } from './subfaction';
 import { checkpoints } from './flows';
 import { myListPlace, listCutoff } from './partyList';
@@ -1440,6 +1441,31 @@ export const ACTIONS: ActionDef[] = [
     cost: () => ({ hours: 1, energy: 0 }), target: 'confirm',
     unavailable: (s) => (playerParty(s) === 'IND' ? 'You are already an independent' : isLeader(s) ? 'Resign the leadership first' : null),
     run: (s, rng) => leaveParty(s, rng),
+  },
+  // ---- the United States: running statewide
+  {
+    id: 'usSenateRun', name: 'Run For The Senate', icon: '🏛️', category: 'Campaign',
+    desc: 'Declare for your state’s Senate seat this cycle: win the primary and you give up your House seat.',
+    cost: () => ({ hours: 8, energy: 15 }), target: 'confirm',
+    hidden: () => !JUR.presidential,
+    unavailable: (s) => (senateRunOpen(s).ok ? null : senateRunOpen(s).why ?? 'Not this cycle'),
+    run: (s) => declareRun(s, 'senate'),
+  },
+  {
+    id: 'usPresRun', name: 'Run For President', icon: '🇺🇸', category: 'Campaign',
+    desc: 'Seek your party’s presidential nomination in the primaries, January to June of election year.',
+    cost: () => ({ hours: 12, energy: 25, money: 50000 }), target: 'confirm',
+    hidden: () => !JUR.presidential,
+    unavailable: (s) => (presRunOpen(s).ok ? null : presRunOpen(s).why ?? 'Not this cycle'),
+    run: (s) => declareRun(s, 'president'),
+  },
+  {
+    id: 'usTrail', name: 'Hit The Campaign Trail', icon: '🚌', category: 'Campaign',
+    desc: 'Town halls, county fairs and rallies that build momentum for your statewide campaign.',
+    cost: () => ({ hours: 10, energy: 15 }), target: 'none',
+    hidden: () => !JUR.presidential,
+    unavailable: (s) => (usRun(s) && !usRun(s)!.decided ? null : 'You are not running statewide'),
+    run: (s, rng) => campaignTrail(s, rng),
   },
 ];
 

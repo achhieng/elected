@@ -43,6 +43,8 @@ export function updateSpillWatch(s: GameState, now: QuarterSnapshot) {
 
 /** May anyone in this party move against the leader now? */
 export function spillAllowed(s: GameState, key: string) {
+  // a sitting President cannot be spilled by the party: the party leads in Congress, he leads it
+  if (s.us && s.leaders[key === 'LNP' ? 'LIB' : key] === s.us.presidentId) return false;
   const w = s.spillWatch?.[key === 'LNP' ? 'LIB' : key];
   return !!w && (w.down >= SPILL_QUARTERS || w.losing >= SPILL_QUARTERS);
 }

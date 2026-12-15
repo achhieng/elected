@@ -18,6 +18,7 @@ import { ideologyOf, ideologyDistance } from './ideology';
 import { leaderKey, leadershipVacancy, trackOffices } from './leadership';
 import { caucusOf, syncFactionShares } from './party';
 import { ensureSenators, ensureTickets, runSenateElection } from './senate';
+import { usApplyResults, usGovernment, usCabinet, usNewCongress } from './usa';
 import { msg, news, log, player, playerParty, partyName, withRng, clamp, isLeader, chief, inGovernment } from './helpers';
 import { addDays, fmtDate, playerPersonalVote } from './setup';
 import type { ElectionRecord, GameState, Person, SeatResult, SenateResult, Government, Ministry } from './types';
@@ -280,8 +281,12 @@ function applyResults(s: GameState, rng: Rng) {
     turnout: night.turnout * 100,
     ...(mmpRec ? { mmp: mmpRec } : {}),
   };
-  // Queensland has one house: nothing else to count
-  if (!JUR.unicameral) record.senate = runSenateElection(s, rng);
+  // Queensland has one house: nothing else to count. The United States counts its Senate races,
+  // governors and the Electoral College statewide, from the same ballots
+  if (JUR.presidential) {
+    usApplyResults(s, rng, night);
+    if (night.us) record.us = night.us;
+  } else if (!JUR.unicameral) record.senate = runSenateElection(s, rng);
   s.elections.push(record);
   // the 2025 election is behind us: from now on every seat swings from the result the game produced
   delete s.flags.track2025;
@@ -323,6 +328,11 @@ function applyResults(s: GameState, rng: Rng) {
   } else {
     s.lastResult = { personal: 'You were not a candidate at this election.' };
   }
+  // the United States: a run for the Senate or the White House is reported in its own words
+  if (JUR.presidential && s.flags.usPersonal) {
+    s.lastResult.personal = String(s.flags.usPersonal);
+    delete s.flags.usPersonal;
+  }
   // (a multi-member winner sits for the place they won)
   if (playerWonAt && playerWonAt !== playerSeat && playerSeat) {
     s.seats[playerWonAt].playerPop = s.seats[playerSeat].playerPop;
@@ -334,14 +344,14 @@ function applyResults(s: GameState, rng: Rng) {
   const alp = partySeats.ALP ?? 0;
   const coal = coalitionSeats(partySeats);
   const house = Object.values(partySeats).reduce((a, b) => a + b, 0);
-  const summary = JUR.mmp
+  const summary = JUR.mmp || JUR.presidential
     ? Object.entries(partySeats)
         .sort((a, b) => b[1] - a[1])
         .map(([p, n]) => `${s.parties[p]?.short ?? p} ${n}`)
         .join(' · ')
     : `Labor ${alp} · Coalition ${coal} · Crossbench ${house - alp - coal}`;
   s.lastResult.summary = summary;
-  log(s, { kind: 'election', text: `${year} ${JUR.election}: ${summary}. Two-party-preferred ${tpp.toFixed(1)}% to Labor.` });
+  log(s, { kind: 'election', text: JUR.presidential ? `${year} ${JUR.election}: House ${summary}.` : `${year} ${JUR.election}: ${summary}. Two-party-preferred ${tpp.toFixed(1)}% to Labor.` });
   for (const id of changed) log(s, { kind: 'election', text: `${SEAT_BY_ID[id].name}: ${partyName(s, seats[id].winner)} gain from ${partyName(s, seats[id].prevHolder)}`, seats: [id] });
 
   // replace leaders who lost their seats
@@ -353,6 +363,8 @@ function applyResults(s: GameState, rng: Rng) {
     const lid = s.leaders[party];
     const l = s.people[lid];
     const lost = !l || !l.seatId || s.seats[l.seatId]?.memberId !== l.id;
+    // the President leads the governing party from the White House, not from a seat
+    if (JUR.presidential && l && (l.id === s.us?.presidentId || l.senate)) continue;
     if (!lost) continue;
     const reason = l ? `after ${fullName(l)} lost their seat` : 'after the election';
     const room = caucusOf(s, party);
@@ -374,7 +386,20 @@ function applyResults(s: GameState, rng: Rng) {
   s.formation = undefined;
   s.firstSitting = undefined;
   s.flags.snapElection = false;
-  if (JUR.mmp) {
+  if (JUR.presidential) {
+    // the President's party runs the executive until the next presidential election, whoever holds
+    // Congress; a new President brings a new Cabinet
+    const g = usGovernment(s);
+    if (g.changed) {
+      formGovernment(s, rng, g.party === 'ALP' ? 'labor' : 'coalition', 'majority', []);
+      usCabinet(s, rng, g.party, `${year + 1}-01-20`);
+    }
+    if (s.us) {
+      s.government.pmId = s.us.presidentId;
+      s.government.deputyId = s.us.vpId;
+    }
+    usNewCongress(s);
+  } else if (JUR.mmp) {
     // coalition government is the rule under MMP: a bloc with a majority forms one; otherwise the
     // parties outside the blocs decide, in talks
     const m = mmpGovernment(partySeats, house);

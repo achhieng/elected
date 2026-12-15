@@ -25,7 +25,7 @@ export const SYSTEM_INFO: Record<ElectoralSystem, { name: string; short: string;
 };
 
 /** The system a parliament uses before any reform. */
-export const defaultSystem = (j: JurId): ElectoralSystem => (JURISDICTIONS[j]?.mmp ? 'mmp' : JURISDICTIONS[j]?.hareClark ? 'stv' : 'irv');
+export const defaultSystem = (j: JurId): ElectoralSystem => (JURISDICTIONS[j]?.mmp ? 'mmp' : JURISDICTIONS[j]?.hareClark ? 'stv' : JURISDICTIONS[j]?.fptp ? 'fptp' : 'irv');
 
 /** Systems chosen by law, by parliament (filled from the saved games). */
 const chosen: Partial<Record<JurId, ElectoralSystem>> = {};

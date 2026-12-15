@@ -105,7 +105,7 @@ export interface Person {
   kind: PersonKind;
   seatId?: string; // electorate held or contested
   /** a sitting senator: the state, and whether their term ends at the next election */
-  senate?: { state: string; cls: 'next' | 'continuing'; since?: string };
+  senate?: { state: string; cls: 'next' | 'continuing'; since?: string; usClass?: 1 | 2 | 3; special?: number };
   /** standing for the Senate at the next election (on a party ticket in this state) */
   senateRun?: string;
   office?: string; // e.g. 'Prime Minister', 'Minister for Health'
@@ -567,6 +567,8 @@ export interface ElectionRecord {
   turnout: number;
   /** MMP (New Zealand): the seats each party won, electorate and list, and the overhang */
   mmp?: { electorates: Record<string, number>; list: Record<string, number>; overhang: number; qualified: string[] };
+  /** the United States: the statewide races decided at this election */
+  us?: import('./usa').UsYear;
 }
 
 export interface SenateCandidate {
@@ -705,6 +707,8 @@ export interface ElectionNight {
   turnout: number;
   /** MMP (New Zealand): the party vote as it will finish, and how the early count differs from it */
   mmp?: { truth: Record<string, number>; early: Record<string, number> };
+  /** the United States: the statewide races (Senate, governors, the Electoral College) */
+  us?: import('./usa').UsYear;
 }
 
 export interface Negotiation {
@@ -718,6 +722,8 @@ export interface Negotiation {
 }
 
 export interface GameState {
+  /** the United States: the President, the governors and the statewide races */
+  us?: import('./usa').UsData;
   /** Pollygram: posts, followers, who the player follows and what they have liked */
   gram?: import('./pollygram').Gram;
   /** Chirper: pundits, pollsters, journalists and politicians */

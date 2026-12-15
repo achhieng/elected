@@ -15,6 +15,7 @@ import { BASE_SALIENCE } from './dynamics';
 import { pack, ALL_EXTRA_PARTIES, PACKS } from '../data/statePack';
 import { isJur } from './jur';
 import { NZ_PARTIES } from '../data/nz';
+import { US_PARTIES } from '../data/us';
 
 // the federal tables, captured the first time we switch (before anything has changed)
 let FED: { primary: Record<string, number>; senate: Record<string, Record<string, number>>; departments: typeof DEPARTMENTS; laws: typeof STARTING_LAWS; ministry: string[]; salience: Record<string, number> } | undefined;
@@ -27,32 +28,37 @@ let FED_NAMES: Record<string, { name: string; blurb: string; short: string }> | 
 // Australia's party roster and minor parties, kept while a New Zealand game swaps in its own
 let AU_PARTIES: typeof DEFAULT_PARTIES | undefined;
 let AU_MINORS: string[] | undefined;
-/** The parties of the country being played: Australia's, or New Zealand's. */
-function setRoster(nz: boolean) {
+/** The parties of the country being played: Australia's, New Zealand's or the United States'. */
+let ROSTER: 'au' | 'nz' | 'us' = 'au';
+function setRoster(want: 'au' | 'nz' | 'us') {
   AU_PARTIES ??= structuredClone(DEFAULT_PARTIES);
   AU_MINORS ??= [...MINOR_PARTIES];
-  const isNz = DEFAULT_PARTIES.some((p) => p.id === 'TPM');
-  if (nz && !isNz) {
-    const keep = AU_PARTIES.filter((p) => p.id === 'IND' || p.id === 'OTH').map((p) => structuredClone(p));
+  if (want === ROSTER) return;
+  const keep = AU_PARTIES.filter((p) => p.id === 'IND' || p.id === 'OTH').map((p) => structuredClone(p));
+  if (want === 'nz') {
     swap(DEFAULT_PARTIES, [...structuredClone(NZ_PARTIES), ...keep]);
     swap(MINOR_PARTIES, ['TOPNZ', 'NZL']);
-  } else if (!nz && isNz) {
+  } else if (want === 'us') {
+    swap(DEFAULT_PARTIES, [...structuredClone(US_PARTIES), ...keep]);
+    swap(MINOR_PARTIES, ['GRN', 'LBT']);
+  } else {
     swap(DEFAULT_PARTIES, structuredClone(AU_PARTIES));
     swap(MINOR_PARTIES, [...AU_MINORS]);
   }
+  ROSTER = want;
 }
 
 export function applyJurisdiction(id: JurId = 'federal') {
   if (!isJur(id)) id = 'federal';
   FED ??= { primary: { ...PRIMARY_2025 }, senate: structuredClone(SENATE_2025), departments: [...DEPARTMENTS], laws: [...STARTING_LAWS], ministry: [...MINISTRY], salience: { ...BASE_SALIENCE } };
   setJur(id);
-  setRoster(id === 'nz');
+  setRoster(id === 'nz' ? 'nz' : id === 'us' ? 'us' : 'au');
   const st = JUR.state;
   const P = pack(id);
   // the state's colours (see src/nsw-theme.css; every state parliament shares them)
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('jur-nsw', st);
-    for (const j of ['vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt']) document.documentElement.classList.toggle(`jur-${j}`, id === j);
+    for (const j of ['vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt', 'nz', 'us']) document.documentElement.classList.toggle(`jur-${j}`, id === j);
   }
   setSeatsFor(id);
   setGeo(id);
@@ -68,9 +74,9 @@ export function applyJurisdiction(id: JurId = 'federal') {
   replace(BASE_SALIENCE, st ? P.salience : FED.salience);
   // the parties' state branches
   FED_NAMES ??= Object.fromEntries((AU_PARTIES ?? DEFAULT_PARTIES).map((p) => [p.id, { name: p.name, blurb: p.blurb, short: p.short }]));
-  if (id !== 'nz') for (const p of DEFAULT_PARTIES) Object.assign(p, FED_NAMES[p.id] ?? {}, st && P.branch[p.id] ? P.branch[p.id] : {});
+  if (id !== 'nz' && id !== 'us') for (const p of DEFAULT_PARTIES) Object.assign(p, FED_NAMES[p.id] ?? {}, st && P.branch[p.id] ? P.branch[p.id] : {});
   // parties that stand only in one state (Sustainable Australia in NSW, Democratic Labour in Victoria)
-  for (const x of id === 'nz' ? [] : ALL_EXTRA_PARTIES) {
+  for (const x of id === 'nz' || id === 'us' ? [] : ALL_EXTRA_PARTIES) {
     const want = st && P.extraParties.some((e) => e.id === x);
     const i = DEFAULT_PARTIES.findIndex((p) => p.id === x);
     if (want && i < 0) DEFAULT_PARTIES.push(structuredClone(P.extraParties.find((e) => e.id === x)!));
