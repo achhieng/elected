@@ -76,7 +76,7 @@ describe('the United States', () => {
     for (const m of s.government.ministry) if (!s.people[m.personId].isPlayer) expect(s.people[m.personId].seatId, m.role).toBeUndefined();
     for (const d of SEATS) expect(GEO.seats[d.id], d.id).toBeDefined();
     expect(Object.keys(GEO.states ?? {}).length).toBe(50);
-    expect(s.parties.ALP.factions.map((f) => f.name)).toEqual(['Progressive Democrats', 'Moderate Democrats', 'Conservative Democrats']);
+    expect(s.parties.ALP.factions.map((f) => f.name)).toEqual(['Progressive Democrats', 'Democratic Socialists of America', 'Moderate Democrats', 'Conservative Democrats']);
     expect(s.parties.LIB.factions.map((f) => f.name)).toEqual(['National Populist Republicans', 'Conservative Republicans', 'Moderate Republicans']);
     expect(s.electionDate).toBe('2026-11-03');
   });
