@@ -45,7 +45,14 @@ export function ResultsScreen() {
   const me = g.people[g.player.personId];
   const nzGov = [g.government.party, ...(g.government.partners ?? [])].map((p) => g.parties[p]?.short ?? p);
   const nzHeadline = `${nzGov[0]}${nzGov.length > 1 ? `–${nzGov.slice(1).join('–')} coalition` : ''} ${prev.government === g.government.party || (!prev.government && g.government.party === 'LIB') ? 'returned to government' : 'wins government'}`;
-  const headline = g.phase === 'negotiation' ? 'Hung parliament' : g.flags.snapElection ? 'Parliament deadlocked' : JUR.mmp ? nzHeadline : g.government.bloc === 'labor' ? (prev.government === 'ALP' || prev.real ? 'Labor returned to government' : 'Labor wins government') : prev.government === 'LIB' ? `The ${CN} is returned` : `The ${CN} wins government`;
+  // the United States: the House changes hands or not; the presidency is its own story
+  const usHouse = alp > coal ? 'ALP' : 'LIB';
+  const usPrevHouse = prev ? ((prev.partySeats.ALP ?? 0) > coalitionSeats(prev.partySeats) ? 'ALP' : 'LIB') : usHouse;
+  const usPres = rec.us?.presWinner;
+  const usHeadline = usPres
+    ? `${g.people[g.government.pmId] ? `${g.people[g.government.pmId].first} ${g.people[g.government.pmId].last}` : g.parties[usPres]?.short} wins the White House`
+    : `${usHouse === 'ALP' ? 'Democrats' : 'Republicans'} ${usHouse === usPrevHouse ? 'hold' : 'win'} the House`;
+  const headline = JUR.presidential ? usHeadline : g.phase === 'negotiation' ? 'Hung parliament' : g.flags.snapElection ? 'Parliament deadlocked' : JUR.mmp ? nzHeadline : g.government.bloc === 'labor' ? (prev.government === 'ALP' || prev.real ? 'Labor returned to government' : 'Labor wins government') : prev.government === 'LIB' ? `The ${CN} is returned` : `The ${CN} wins government`;
   const changed = Object.values(rec.seats).filter((r) => r.winner !== r.prevHolder);
   const pm = g.people[g.government.pmId];
   const continueGame = () => {
@@ -76,7 +83,15 @@ export function ResultsScreen() {
           <div className="tt-rs-dek">
             <Avatar spec={pm.avatar} party={partyColor(g, pm.party)} size={40} rounded="circle" />
             <span>
-              <PersonLink id={pm.id} /> will be Prime Minister of a {JUR.mmp && nzGov.length > 1 ? `${g.government.type === 'minority' ? 'minority ' : ''}coalition` : g.government.type} government.
+              {JUR.presidential ? (
+                <>
+                  <PersonLink id={pm.id} /> {usPres ? (rec.us?.ev ? `will be President, with ${rec.us.ev[usPres] ?? 0} electoral votes.` : 'will be President.') : `remains President, with ${usHouse === g.government.party ? 'the President’s party in control of the House' : 'the opposition in control of the House'}.`}
+                </>
+              ) : (
+                <>
+                  <PersonLink id={pm.id} /> will be Prime Minister of a {JUR.mmp && nzGov.length > 1 ? `${g.government.type === 'minority' ? 'minority ' : ''}coalition` : g.government.type} government.
+                </>
+              )}
             </span>
           </div>
         )}

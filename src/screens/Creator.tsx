@@ -167,6 +167,7 @@ function JurisdictionPicker({ value, onChange, compact, aboutOnly }: { value: Ju
     tas: 'Tasmanian House of Assembly: 35 members, seven from each of five divisions, elected by Hare-Clark, as elected in July 2025, with a Liberal minority government. You run on your party’s ticket in a division, like a Senate ticket: the party wins a seat per quota and its strongest candidates take them. The Legislative Council’s periodic contests are not played. Terms are not fixed: the next election is due by mid-2029.',
     act: 'ACT Legislative Assembly: 25 members, five from each of five electorates, elected by Hare-Clark, one house, and a Labor minority government with the Greens. You run on your party’s ticket in an electorate: the party wins a seat per quota and its strongest candidates take them. Fixed terms: the next territory election is on 21 October 2028.',
     nt: 'NT Legislative Assembly (25 divisions), one house, and a Country Liberal government elected in 2024. Fixed terms: the next territory election is on 26 August 2028.',
+    us: 'The United States Congress: the House of Representatives (435 districts, first past the post, every two years) and the Senate (100, a third elected every two years), with a Republican President. The midterms are on 3 November 2026; the presidential election on 7 November 2028.',
   };
   // a country played on its own (New Zealand) has one parliament to choose
   const own = JURISDICTIONS[value]?.nation;
@@ -338,6 +339,9 @@ function roleProblem(cfg: CreatorConfig, holder?: string, state?: string): strin
     if (!held) return `Your party holds no Senate seats for ${cfg.state}. Choose another party or state.`;
   }
   if (cfg.role === 'frontbencher' && cfg.party === 'GRN') return null;
+  // the United States: the Cabinet comes from outside Congress, and the President leads his party
+  if (JUR.presidential && cfg.role === 'frontbencher') return 'Cabinet secretaries are appointed from outside Congress: start in the House or the Senate.';
+  if (JUR.presidential && cfg.role === 'leader' && cfg.party === 'LIB') return 'The Republicans are led by the President. Start in the House or the Senate and win the nomination in 2028.';
   return null;
 }
 
@@ -794,7 +798,7 @@ function PartyTab({ cfg, up, parties, setParties }: TabProps & { parties: Party[
       <section>
         <div className="section-title">Starting Role</div>
         <div className="carousel">
-          {START_ROLES.filter((r) => !(r.id === 'senator' && JUR.unicameral)).map((r) => {
+          {START_ROLES.filter((r) => !(r.id === 'senator' && JUR.unicameral) && !(JUR.presidential && (r.id === 'frontbencher' || !r.available))).map((r) => {
             const prob = r.available ? roleProblem({ ...cfg, role: r.id }, seatAtStart(seat.id, START_DATES[cfg.settings.start]).holder, seat.state) : r.reason ?? 'Not available';
             const on = cfg.role === r.id;
             return (

@@ -30,6 +30,8 @@ import { nationalTwoParty, contestHolder } from '../engine/model';
 import { milestoneNotes } from '../ui/timesNotes';
 import { liveData } from '../ui/timesData';
 import { LiveButtons, LiveMap, type BoothColour, type Layer } from '../ui/LiveMap';
+import { US_STATE } from '../data/us';
+import { UsStateMap, UsRaceBoard, UsRaceCard, UsTally, usOffices, type UsOffice } from './UsNight';
 
 /** The seats counted on the night (an MMP list place is filled from the party vote, not counted). */
 const NSEATS = () => SEATS.filter((d) => !d.list);
@@ -63,6 +65,16 @@ const STATUS: Record<NightSeat['status'], string> = {
   tooClose: 'Too close to call',
   won: 'Won',
 };
+
+/** The United States: the party that held the House going into the election. */
+function lastFederalHouse(g: GameState) {
+  const n: Record<string, number> = {};
+  for (const d of SEATS) {
+    const h = contestHolder(g, d.id);
+    n[h] = (n[h] ?? 0) + 1;
+  }
+  return (n.ALP ?? 0) > (n.LIB ?? 0) ? 'ALP' : 'LIB';
+}
 
 export function clock24(clock: number) {
   const m = clock % 1440;
@@ -190,7 +202,9 @@ export function ElectionNightScreen() {
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [panels, setPanels] = useState(() => !isMobileNow() && !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1100px)').matches));
-  const [chamber, setChamber] = useState<'house' | 'senate'>('house');
+  const [chamber, setChamber] = useState<'house' | 'senate' | 'governor' | 'president'>('house');
+  const [usCard, setUsCard] = useState<string | null>(null);
+  const usOff = chamber !== 'house' && JUR.presidential ? (chamber as UsOffice) : null;
   const [openState, setOpenState] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   // the street-level live map, with a seat's results graphic hovering over it
@@ -209,14 +223,15 @@ export function ElectionNightScreen() {
   const senate = useNightSenate(g);
   const me = g.people[g.player.personId];
   const last = lastFederal(g)!;
-  const nightOver = night.done || night.clock >= 1560;
+  const nightOver = night.done || night.clock >= (JUR.presidential ? 1770 : 1560);
 
   useEffect(() => {
     if (!speed || intro) return;
     const t = setInterval(() => {
       const st = useStore.getState().game!.night!;
-      if (st.clock >= 1600) return;
-      act((d) => advanceNight(d, d.night!, Math.min(1600, d.night!.clock + speed * MIN_PER_TICK)));
+      const cap = JUR.presidential ? 1780 : 1600;
+      if (st.clock >= cap) return;
+      act((d) => advanceNight(d, d.night!, Math.min(cap, d.night!.clock + speed * MIN_PER_TICK)));
     }, TICK_MS);
     return () => clearInterval(t);
   }, [speed, intro]);
@@ -317,13 +332,19 @@ export function ElectionNightScreen() {
           <LogoMark size={46} />
           <div>
             <div className="en-name">Elected</div>
-            <div className="en-sub">Election night {new Date(night.date).getFullYear()} · {chamber === 'house' ? 'House of Representatives' : 'Senate'}</div>
+            <div className="en-sub">Election night {new Date(night.date).getFullYear()} · {chamber === 'house' ? 'House of Representatives' : chamber === 'governor' ? 'Governors' : chamber === 'president' ? 'President' : 'Senate'}</div>
           </div>
         </div>
         <div className="en-controls">
           <div className="segctl" role="group" aria-label="Chamber">
             <button className={chamber === 'house' ? 'on' : ''} onClick={() => setChamber('house')} data-noloc>{JUR.state && !JUR.nation ? 'Assembly' : 'House'}</button>
-            {!JUR.unicameral && <button className={chamber === 'senate' ? 'on' : ''} onClick={() => setChamber('senate')} data-noloc>{JUR.state ? 'Council' : 'Senate'}</button>}
+            {JUR.presidential
+              ? usOffices(night).map((o) => (
+                  <button key={o} className={chamber === o ? 'on' : ''} onClick={() => setChamber(o)} data-noloc>
+                    {o === 'senate' ? 'Senate' : o === 'governor' ? 'Governors' : 'President'}
+                  </button>
+                ))
+              : !JUR.unicameral && <button className={chamber === 'senate' ? 'on' : ''} onClick={() => setChamber('senate')} data-noloc>{JUR.state ? 'Council' : 'Senate'}</button>}
           </div>
           <div className="segctl" role="group" aria-label="Count speed">
             {SPEEDS.map((s) => (
@@ -384,13 +405,19 @@ export function ElectionNightScreen() {
             onHover={(id, pos) => setHover(id && pos ? { id, ...pos } : null)}
             overlay={arrowTip ? <ArrowTip g={g} id={arrowTip.id} x={arrowTip.x} y={arrowTip.y} dark={theme === 'dark'} /> : hover ? <NightHover g={g} id={hover.id} x={hover.x} y={hover.y} dark={theme === 'dark'} /> : null}
           />
+        ) : usOff ? (
+          <UsStateMap g={g} night={night} office={usOff} theme={theme} onOpen={setUsCard} />
         ) : (
           <SenateStatesMap g={g} view={senate} theme={theme} onOpen={setOpenState} />
         )}
+        {usOff && panels && <UsRaceBoard g={g} night={night} office={usOff} onOpen={setUsCard} />}
+        {usCard && <UsRaceCard g={g} night={night} id={usCard} onClose={() => setUsCard(null)} />}
         {chamber === 'house' && !live && <MapModes extra={intro ? null : mapSwitch} g={g} mode={mapMode} setMode={setMapMode} party={primParty} setParty={setPrimParty} arrows={arrows} setArrows={setArrows} blank={blank} />}
         {winner && chamber === 'house' && !live && (
           <div className="en-banner" style={{ background: winner.b === 'ALP' ? partyColor(g, 'ALP') : winner.b === 'LNP' ? partyColor(g, coalParty()) : '#20908a' }}>
-            {JUR.mmp
+            {JUR.presidential
+              ? `${winner.b === 'ALP' ? 'Democrats' : 'Republicans'} ${(winner.b === 'ALP' ? 'ALP' : 'LIB') === lastFederalHouse(g) ? 'hold' : 'win'} the House`
+              : JUR.mmp
               ? winner.b === 'LNP'
                 ? 'The Right can form a government'
                 : 'The Left can form a government'
@@ -403,10 +430,10 @@ export function ElectionNightScreen() {
                     ? 'Coalition retains government'
                     : 'Coalition wins government'
                   : 'Crossbench majority'}
-            <span>{JUR.mmp ? `Projected: ${winner.won} of ${nzProj?.house ?? 120} seats` : `Projected majority: ${winner.won} seats`}</span>
+            <span>{JUR.mmp ? `Projected: ${winner.won} of ${nzProj?.house ?? 120} seats` : JUR.presidential ? `Projected: ${winner.won} of 435 seats` : `Projected majority: ${winner.won} seats`}</span>
           </div>
         )}
-        {panels && chamber === 'senate' && <SenatePanels g={g} view={senate} onOpen={setOpenState} />}
+        {panels && chamber === 'senate' && !JUR.presidential && <SenatePanels g={g} view={senate} onOpen={setOpenState} />}
         {panels && chamber === 'house' && !live && (
           <>
             <aside className="en-panel en-left">
@@ -484,7 +511,7 @@ export function ElectionNightScreen() {
                 <Swingometer g={g} swing={nat ? nat.swing : null} />
               </div>
               <div className="en-ph">Primary Vote ({counted.toFixed(1)}% Counted)</div>
-              {(['ALP', 'COAL', 'GRN', 'ONP', ...ownPollParties(g), 'IND', 'OTH'] as string[]).map((b) => {
+              {(JUR.presidential ? ['ALP', 'COAL', 'GRN', 'LBT', 'IND', 'OTH'] : (['ALP', 'COAL', 'GRN', 'ONP', ...ownPollParties(g), 'IND', 'OTH'] as string[])).filter((b, i, a) => a.indexOf(b) === i && (!JUR.presidential || b === 'ALP' || b === 'COAL' || prim[b] || primVotes.votes[b])).map((b) => {
                 const prev = (last.primary as Record<string, number>)[b] ?? 0;
                 const v = prim[b];
                 const col = b === 'COAL' ? partyColor(g, coalParty()) : b === 'OTH' ? '#8a8f98' : partyColor(g, b);
@@ -508,7 +535,7 @@ export function ElectionNightScreen() {
                       <span className="swing-mid" />
                       {sw !== null && <span className="swing-fill" style={{ left: sw >= 0 ? '50%' : `${50 + Math.max(-50, sw * 5)}%`, width: `${Math.min(50, Math.abs(sw) * 5)}%`, background: sw >= 0 ? partyColor(g, 'ALP') : partyColor(g, coalParty()) }} />}
                     </div>
-                    <span className="num tiny" style={{ width: 38, textAlign: 'right' }}>{sw === null ? (night.clock < (JUR.state ? 1080 : CLOSE[st]) ? 'open' : '—') : `${sw >= 0 ? '+' : '−'}${Math.abs(sw).toFixed(1)}`}</span>
+                    <span className="num tiny" style={{ width: 38, textAlign: 'right' }}>{sw === null ? (night.clock < (JUR.presidential ? US_STATE[st]?.close ?? 1200 : JUR.state ? 1080 : CLOSE[st]) ? 'open' : '—') : `${sw >= 0 ? '+' : '−'}${Math.abs(sw).toFixed(1)}`}</span>
                   </div>
                 );
               })}
@@ -520,7 +547,9 @@ export function ElectionNightScreen() {
 
       <footer className="en-lower">
         <div className="en-third">
-          {chamber === 'senate' ? (
+          {usOff ? (
+            <UsTally g={g} night={night} office={usOff} />
+          ) : chamber === 'senate' ? (
             <SenateTally g={g} view={senate} />
           ) : (
           <div className="en-tally" aria-label="Seat tally">
@@ -538,7 +567,7 @@ export function ElectionNightScreen() {
             </div>
           </div>
           )}
-          {chamber === 'senate' ? <SenateFeature g={g} view={senate} onOpen={setOpenState} /> : <Feature g={g} keySeats={keySeats} counted={counted} onOpen={setOpen} />}
+          {chamber === 'senate' && !JUR.presidential ? <SenateFeature g={g} view={senate} onOpen={setOpenState} /> : <Feature g={g} keySeats={keySeats} counted={counted} onOpen={setOpen} />}
           <div className="en-clock">
             <div className="en-clock-box">
               <span className="en-clock-k">ELECTED</span>
@@ -547,7 +576,7 @@ export function ElectionNightScreen() {
             </div>
             <div className="en-votes-box">
               <LogoMark size={22} />
-              <span><b>{JUR.mmp ? 'NZ' : (JUR.name.length > 10 ? JUR.code : JUR.name).toUpperCase()}</b> VOTES</span>
+              <span><b>{JUR.mmp ? 'NZ' : JUR.presidential ? 'AMERICA' : (JUR.name.length > 10 ? JUR.code : JUR.name).toUpperCase()}</b> VOTES</span>
             </div>
           </div>
         </div>
@@ -589,6 +618,8 @@ export function nightRows(g: GameState, id: string): { primaries: SeatCardRow[];
   const cands = g.seats[id].candidates;
   const pct = normalise(ns.counted);
   const primaries = Object.entries(ns.counted)
+    // a party with no candidate and no votes is not on the ballot
+    .filter(([party, v]) => v > 0 || !!cands[party])
     .sort((a, b) => b[1] - a[1])
     .map(([party, v]) => ({ party, personId: cands[party], votes: Math.round(v), pct: pct[party] }));
   let tcp: SeatCardRow[] = [];

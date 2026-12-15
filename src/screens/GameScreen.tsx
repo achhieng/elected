@@ -34,6 +34,7 @@ import { BallotScreen } from './Ballot';
 import { JUR } from '../engine/jur';
 import { NzBallotScreen } from './BallotNz';
 import { HcBallotScreen } from './BallotHc';
+import { UsBallotScreen } from './BallotUs';
 import { ByElectionNightScreen } from './ByElectionNight';
 import { RetiredScreen } from './Retired';
 import { nextWeek } from '../engine/tick';
@@ -172,7 +173,7 @@ export function GameScreen() {
   const color = partyColor(game, me.party);
   const style = { ['--party' as string]: color, ['--party-tint' as string]: `${color}22` };
 
-  if (phase === 'electionNight' && game.flags.voted !== (game.night?.date ?? game.electionDate)) return <div style={style}>{JUR.mmp ? <NzBallotScreen /> : JUR.hareClark ? <HcBallotScreen /> : <BallotScreen />}</div>;
+  if (phase === 'electionNight' && game.flags.voted !== (game.night?.date ?? game.electionDate)) return <div style={style}>{JUR.presidential ? <UsBallotScreen /> : JUR.mmp ? <NzBallotScreen /> : JUR.hareClark ? <HcBallotScreen /> : <BallotScreen />}</div>;
   if ((phase === 'electionNight' || phase === 'byElectionNight') && game.night && nightView === 'web') return <div style={style}><WebNight /><NightMusic /><ModalRouter /></div>;
   if (phase === 'electionNight') return <div style={style}><ElectionNightScreen /><NightMusic /><ModalRouter /></div>;
   if (phase === 'byElectionNight' && game.night) return <div style={style}><ByElectionNightScreen /><NightMusic /></div>;

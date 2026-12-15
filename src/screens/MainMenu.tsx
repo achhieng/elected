@@ -1,5 +1,5 @@
 // The title screen: the Elected ballot box, the main menu, and the scenario picker. Elected is
-// growing beyond Australia: Australia is playable now, New Zealand and Canada are on the way.
+// growing beyond Australia: Australia, New Zealand and the United States are playable; Canada is on the way.
 import { useRef, useState } from 'react';
 import { useStore, savedSlots } from '../store';
 import { Icon, Modal } from '../ui/common';
@@ -29,6 +29,14 @@ const SCENARIOS: Scenario[] = [
     facts: ['72 electorates (7 Māori) won first past the post', 'List seats from the party vote: 5% or one electorate', 'Overhang, coalitions and a three-year term'],
     ready: true,
     accent: '#012169',
+  },
+  {
+    id: 'us',
+    name: 'United States',
+    blurb: 'Win your primary, take a district or a Senate seat, survive the midterms and reach for the White House, from the 2024 results.',
+    facts: ['435 House districts on the 2026 maps, first past the post', 'The Senate, 50 governors and the Electoral College', 'Primaries on each state’s real date, specials and midterms'],
+    ready: true,
+    accent: '#1c2f5e',
   },
   {
     id: 'ca',
@@ -136,7 +144,7 @@ export function MainMenu() {
   );
 }
 
-function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: 'au' | 'nz') => void }) {
+function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: 'au' | 'nz' | 'us') => void }) {
   return (
     <main className="em-pick">
       <header className="em-pick-head">
@@ -150,7 +158,7 @@ function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: '
       </header>
       <div className="em-cards">
         {SCENARIOS.map((sc) => (
-          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as 'au' | 'nz') : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
+          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as 'au' | 'nz' | 'us') : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
             <div className="em-card-art" style={{ ['--acc' as string]: sc.accent }}>
               <Flag id={sc.id} />
               {!sc.ready && <span className="em-soon">Coming Soon</span>}
@@ -200,6 +208,20 @@ const star = (cx: number, cy: number, r: number, points = 5, inner = 0.4) =>
 
 /** The national flag of each scenario. */
 function Flag({ id }: { id: string }) {
+  if (id === 'us')
+    return (
+      <svg viewBox="0 0 190 100" className="em-flag" role="img" aria-label="Flag of the United States">
+        {Array.from({ length: 13 }, (_, i) => (
+          <rect key={i} y={(i * 100) / 13} width="190" height={100 / 13} fill={i % 2 ? '#fff' : '#B22234'} />
+        ))}
+        <rect width="76" height={(7 * 100) / 13} fill="#3C3B6E" />
+        <g fill="#fff">
+          {Array.from({ length: 9 }, (_, r) =>
+            Array.from({ length: r % 2 ? 5 : 6 }, (_, c) => <polygon key={`${r}-${c}`} points={star(6.3 + c * 12.6 + (r % 2 ? 6.3 : 0), 5.4 + r * 5.38, 2.1, 5, 0.38)} />),
+          )}
+        </g>
+      </svg>
+    );
   if (id === 'ca')
     return (
       <svg viewBox="0 0 240 120" className="em-flag" role="img" aria-label="Flag of Canada">
