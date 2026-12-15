@@ -1,3 +1,4 @@
+import { setUsStateCode } from './engine/jur';
 import { UNIS_BY_STATE, TAFE_BY_STATE, NZ_UNIS, NZ_POLYTECHS } from './data/names';
 import { callByElection } from './engine/byelection';
 import { startSupplyCrisis, supplyWeekly } from './engine/supply';
@@ -91,7 +92,8 @@ export type Modal =
   | { kind: 'decisions' }
   | { kind: 'focusTree'; focus?: string; tab?: 'national' | 'personal' }
   | { kind: 'primaries'; season?: string; view?: 'web' | 'tv' | 'live' | 'final' }
-  | { kind: 'primaryBallot' };
+  | { kind: 'primaryBallot' }
+  | { kind: 'usCampaign' };
 
 export interface Toast {
   id: number;
@@ -271,6 +273,11 @@ export const useStore = create<Store>((set, get) => ({
     set({ screen });
   },
   start: (cfg) => {
+    // America: the state the player lives in (the state legislature runs beside Congress)
+    if (cfg.settings.jurisdiction === 'us' || cfg.settings.jurisdiction === 'usst') {
+      cfg.settings.usState = cfg.settings.usState ?? cfg.state;
+      setUsStateCode(cfg.settings.usState);
+    }
     applyJurisdiction(cfg.settings.jurisdiction);
     const g = newGame(cfg);
     withRng(g, (rng) => {
@@ -456,6 +463,7 @@ export const useStore = create<Store>((set, get) => ({
     // older saves: the Victorian Socialists became The Socialists, standing everywhere
     let g = gIn;
     registerSystems(g);
+    if (g.settings?.usState) setUsStateCode(g.settings.usState);
     applyJurisdiction(g.settings?.jurisdiction ?? 'federal');
     syncListPlaces(g);
     migrateNzMinor(g);
