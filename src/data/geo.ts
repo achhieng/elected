@@ -45,7 +45,13 @@ const QLD = qld as unknown as GeoData;
 const ALL: Record<JurId, GeoData> = {
   federal: FED, nsw: NSW, vic: VIC, qld: QLD,
   wa: wa as unknown as GeoData, sa: sa as unknown as GeoData, tas: tas as unknown as GeoData, act: act as unknown as GeoData, nt: nt as unknown as GeoData, nz: nz as unknown as GeoData, us: us as unknown as GeoData,
+  // filled in for the state being played (data/usState.ts)
+  usst: { width: 1000, height: 700, panels: [], seats: {}, source: '' },
 };
+/** Replace the US State map with a state's. */
+export function setUsStateGeo(g: GeoData) {
+  ALL.usst = g;
+}
 export const GEO: GeoData = { ...FED };
 export function setGeo(id: JurId) {
   // drop the layers only some parliaments have (the Hare-Clark electorates)

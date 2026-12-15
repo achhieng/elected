@@ -1,3 +1,4 @@
+import { US_CATALOGUE, US_CATEGORIES, US_TEMPLATES, US_AGENDA_TITLE } from './usCatalogue';
 // The United States: Congress in Washington, a President elected separately, and fifty states
 // with governors of their own. The House of Representatives has 435 members, elected first past
 // the post in single-member districts every two years (the first Tuesday after the first Monday in
@@ -25,7 +26,7 @@ export const US_PARTIES: Party[] = [
   {
     id: 'ALP', abbr: 'DEM', name: 'Democratic Party', short: 'Democrats', color: '#2f6fe0', bloc: 'labor', founded: 1828, econ: -3, social: -3,
     blurb: 'The party of Jefferson and Jackson, of Roosevelt’s New Deal and Johnson’s Great Society, and of Obama and Biden. A broad coalition of the cities and suburbs, organized labor and minority voters, in the minority in both houses since January 2025.',
-    factions: [f('prog', 'Progressive Democrats', -6, -6, 0.38, '#5a8dff'), f('mod', 'Moderate Democrats', -2.5, -2.5, 0.47, '#2459c4'), f('cons', 'Conservative Democrats', 0, 1.5, 0.15, '#13306b')],
+    factions: [f('prog', 'Progressive Democrats', -6, -6, 0.33, '#5a8dff'), { ...f('dsa', 'Democratic Socialists of America', -8.5, -7, 0.05, '#c8102e'), parent: 'prog' }, f('mod', 'Moderate Democrats', -2.5, -2.5, 0.47, '#2459c4'), f('cons', 'Conservative Democrats', 0, 1.5, 0.15, '#13306b')],
     issues: { economy: 0.4, health: 0.9, education: 0.7, climate: 0.6, housing: 0.7, immigration: 0.4, crime: 0.2, defence: 0.2, transport: 0.4, welfare: 0.6 },
   },
   {
@@ -261,8 +262,11 @@ const recat = (c: string) => CAT[c] ?? c;
 
 export const US_PACK = {
   ...US_X,
-  categories: US_X.categories.map(recat),
-  catalogue: US_X.catalogue.map((p) => ({ ...p, cat: recat(p.cat) })),
+  // the federal policy book: American programs in American dollars (data/usCatalogue.ts)
+  categories: US_CATEGORIES,
+  catalogue: US_CATALOGUE,
+  templates: US_TEMPLATES,
+  agendaTitle: US_AGENDA_TITLE,
   fundingTax: [
     { id: 'tax.top', label: 'Top income tax rate (37%)', min: 0, max: 6, step: 1, default: 0, unit: 'pts', left: 2, right: 0, help: 'About $45bn a year per point', perUnit: { a: 45, g: -0.01, j: -0.4, e: -0.25, grp: { biz: -0.4, wk: -0.2 }, ln: 'tax:income' } },
     { id: 'tax.company', label: 'Corporate tax (21%)', min: 0, max: 7, step: 1, default: 0, unit: 'pts', left: 2, right: 0, help: 'About $25bn a year per point', perUnit: { a: 25, g: -0.03, j: -1, e: -0.15, grp: { biz: -1.2 }, ln: 'tax:company' } },
@@ -279,11 +283,13 @@ export const US_PACK = {
   ministry: ['Treasury', 'State', 'Defense', 'Attorney-General', 'Interior', 'Agriculture', 'Commerce', 'Labor', 'Health', 'Housing', 'Transport', 'Energy', 'Education', 'Veterans Affairs', 'Homeland Security', 'Environment', 'Budget', 'Trade', 'Small Business', 'Ambassador to the UN'],
   departments: [
     { id: 'treasury', name: 'Department of the Treasury', role: 'Treasury', areas: ['gamblingTax', 'motorTax'], cats: ['Tax'], base: 70 },
-    { id: 'eop', name: 'Executive Office of the President', role: 'Prime Minister', areas: [], cats: ['Democracy and Integrity', 'Tribal Affairs'], base: 62 },
+    { id: 'eop', name: 'Executive Office of the President', role: 'Prime Minister', areas: [], cats: ['Democracy and Integrity'], base: 62 },
     { id: 'hhs', name: 'Department of Health and Human Services', role: 'Health', areas: [], cats: ['Health'], base: 46 },
     { id: 'ed', name: 'Department of Education', role: 'Education', areas: [], cats: ['Education and Skills'], base: 52 },
     { id: 'dot', name: 'Department of Transportation', role: 'Transport', areas: [], cats: ['Transport and Roads'], base: 58 },
-    { id: 'doj', name: 'Department of Justice', role: 'Attorney-General', areas: [], cats: ['Police and Justice', 'Gambling and Racing'], base: 54 },
+    { id: 'doj', name: 'Department of Justice', role: 'Attorney-General', areas: [], cats: ['Police and Justice', 'Guns and Social Issues'], base: 54 },
+    { id: 'dhs', name: 'Department of Homeland Security', role: 'Homeland Security', areas: [], cats: ['Immigration'], base: 50 },
+    { id: 'dod', name: 'Department of Defense and Veterans Affairs', role: 'Defense', areas: [], cats: ['Defense and Veterans'], base: 58 },
     { id: 'hud', name: 'Department of Housing and Urban Development', role: 'Housing', areas: [], cats: ['Housing and Planning'], base: 49 },
     { id: 'ssa', name: 'Social Security Administration', role: 'Labor', areas: [], cats: ['Families and Communities'], base: 64 },
     { id: 'commerce', name: 'Department of Commerce', role: 'Commerce', areas: [], cats: ['Workplace and Public Sector'], base: 57 },
@@ -323,7 +329,7 @@ export const US_PACK = {
     L('cleanAir', 'Clean Air Act', 'Energy and Environment', 1970, 'Bipartisan', 'National air quality standards, enforced by the EPA.', -10, ['env.emit'], 74, -0.1, 0),
     L('vra', 'Voting Rights Act', 'Democracy and Integrity', 1965, 'Bipartisan', 'Bans racial discrimination in voting; the Supreme Court struck down federal preclearance in 2013.', -0.1, ['el.turnout'], 77, 0, -0.3),
     L('fecaUs', 'Federal Election Campaign Act', 'Democracy and Integrity', 1971, 'Bipartisan', 'Contribution limits and disclosure; super PACs may raise without limit since 2010.', -0.1, ['dem.trustParl'], 55, 0, 0),
-    L('ina', 'Immigration and Nationality Act', 'Police and Justice', 1965, 'Democrats', 'The immigration system: family and employment visas, refugees and deportation.', -25, ['cr.rate'], 50, 0, 0.2),
+    L('ina', 'Immigration and Nationality Act', 'Immigration', 1965, 'Democrats', 'The immigration system: family and employment visas, refugees and deportation.', -25, ['cr.rate'], 50, 0, 0.2),
     L('crimeBill', 'First Step Act', 'Police and Justice', 2018, 'Bipartisan', 'Eased federal sentences and expanded prison rehabilitation programs.', -1, ['cr.rate'], 70, 0, -0.1),
     L('vawa', 'Violence Against Women Act', 'Police and Justice', 1994, 'Bipartisan', 'Grants and protections against domestic and sexual violence.', -1, ['cr.fdv'], 84, 0, 0),
     L('hea', 'Higher Education Act', 'Education and Skills', 1965, 'Democrats', 'Pell Grants and federal student loans.', -85, ['ed.score', 'ed.y12'], 66, -0.2, 0),

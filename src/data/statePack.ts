@@ -97,6 +97,8 @@ export const PACKS: Record<StateJur, StatePack> = {
   nt: { ...NT_PACK, extraParties: [] } as StatePack,
   nz: { ...NZ_PACK, extraParties: [] } as unknown as StatePack,
   us: { ...US_PACK, extraParties: [] } as unknown as StatePack,
+  // replaced with the state being played (data/usState.ts)
+  usst: { ...US_PACK, extraParties: [] } as unknown as StatePack,
 };
 
 /** The current state's data (New South Wales outside a state game, so lookups never fail). */

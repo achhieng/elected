@@ -78,7 +78,7 @@ const US_BACKGROUND: Record<string, Partial<Background>> = {
 };
 /** The background stories as they read in the given jurisdiction. */
 export function backgroundsFor(jur: string): Background[] {
-  if (jur === 'us') return BACKGROUNDS.map((b) => (US_BACKGROUND[b.id] ? { ...b, ...US_BACKGROUND[b.id] } : b));
+  if (jur === 'us' || jur === 'usst') return BACKGROUNDS.map((b) => (US_BACKGROUND[b.id] ? { ...b, ...US_BACKGROUND[b.id] } : b));
   if (jur !== 'nz') return BACKGROUNDS;
   return BACKGROUNDS.map((b) => (NZ_BACKGROUND[b.id] ? { ...b, ...NZ_BACKGROUND[b.id] } : b));
 }
