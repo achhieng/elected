@@ -29,7 +29,7 @@ export const LAST = [
 import { HERITAGE_NAMES } from './heritageNames';
 /** Every heritage a character can have (the Creator lists them; generated people are weighted by community size). */
 export const HERITAGES = Object.keys(HERITAGE_NAMES);
-export const RELIGIONS = ['No religion', 'Catholic', 'Anglican', 'Uniting Church', 'Greek Orthodox', 'Pentecostal', 'Presbyterian', 'Buddhist', 'Hindu', 'Muslim', 'Jewish', 'Sikh', 'Spiritual but not religious', 'Prefer not to say'];
+export const RELIGIONS = ['No religion', 'Catholic', 'Anglican', 'Uniting Church', 'Greek Orthodox', 'Pentecostal', 'Presbyterian', 'Buddhist', 'Hindu', 'Muslim', 'Jewish', 'Sikh', 'Spiritual but not religious', 'Baptist', 'Methodist', 'Latter-day Saint', 'Evangelical', 'Prefer not to say'];
 export const SEXUALITIES = ['Heterosexual', 'Gay', 'Lesbian', 'Bisexual', 'Pansexual', 'Asexual', 'Queer', 'Prefer not to say'];
 export const GENDERS = ['Female', 'Male', 'Non-binary'] as const;
 
@@ -42,6 +42,25 @@ export const BIRTHPLACES: Record<string, string[]> = {
   TAS: ['Hobart', 'Launceston', 'Devonport', 'Burnie', 'Ulverstone'],
   ACT: ['Canberra', 'Queanbeyan'],
   NT: ['Darwin', 'Alice Springs', 'Katherine', 'Palmerston'],
+};
+/** Where Americans are born: a few cities in each state. */
+export const US_BIRTHPLACES: Record<string, string[]> = {
+  AL: ['Birmingham', 'Montgomery', 'Mobile', 'Huntsville'], AK: ['Anchorage', 'Fairbanks', 'Juneau'], AZ: ['Phoenix', 'Tucson', 'Mesa', 'Flagstaff'], AR: ['Little Rock', 'Fayetteville', 'Fort Smith'],
+  CA: ['Los Angeles', 'San Diego', 'San Jose', 'San Francisco', 'Fresno', 'Sacramento', 'Oakland', 'Bakersfield', 'Long Beach', 'Riverside'], CO: ['Denver', 'Colorado Springs', 'Aurora', 'Pueblo'],
+  CT: ['Hartford', 'New Haven', 'Bridgeport', 'Stamford'], DE: ['Wilmington', 'Dover'], FL: ['Miami', 'Jacksonville', 'Tampa', 'Orlando', 'Tallahassee', 'Pensacola', 'Fort Lauderdale'],
+  GA: ['Atlanta', 'Savannah', 'Augusta', 'Macon', 'Columbus'], HI: ['Honolulu', 'Hilo', 'Kailua'], ID: ['Boise', 'Idaho Falls', 'Pocatello'], IL: ['Chicago', 'Springfield', 'Peoria', 'Rockford', 'Naperville'],
+  IN: ['Indianapolis', 'Fort Wayne', 'Evansville', 'South Bend'], IA: ['Des Moines', 'Cedar Rapids', 'Davenport', 'Sioux City'], KS: ['Wichita', 'Topeka', 'Kansas City', 'Lawrence'],
+  KY: ['Louisville', 'Lexington', 'Bowling Green', 'Paducah'], LA: ['New Orleans', 'Baton Rouge', 'Shreveport', 'Lafayette'], ME: ['Portland', 'Bangor', 'Augusta', 'Lewiston'],
+  MD: ['Baltimore', 'Silver Spring', 'Annapolis', 'Frederick'], MA: ['Boston', 'Worcester', 'Springfield', 'Lowell', 'Cambridge'], MI: ['Detroit', 'Grand Rapids', 'Lansing', 'Flint', 'Ann Arbor'],
+  MN: ['Minneapolis', 'Saint Paul', 'Duluth', 'Rochester'], MS: ['Jackson', 'Gulfport', 'Hattiesburg', 'Tupelo'], MO: ['St. Louis', 'Kansas City', 'Springfield', 'Columbia'],
+  MT: ['Billings', 'Missoula', 'Great Falls', 'Helena'], NE: ['Omaha', 'Lincoln', 'Grand Island'], NV: ['Las Vegas', 'Reno', 'Henderson', 'Carson City'], NH: ['Manchester', 'Nashua', 'Concord'],
+  NJ: ['Newark', 'Jersey City', 'Paterson', 'Trenton', 'Camden'], NM: ['Albuquerque', 'Santa Fe', 'Las Cruces'], NY: ['New York', 'Buffalo', 'Rochester', 'Syracuse', 'Albany', 'Brooklyn', 'Queens'],
+  NC: ['Charlotte', 'Raleigh', 'Greensboro', 'Durham', 'Asheville', 'Wilmington'], ND: ['Fargo', 'Bismarck', 'Grand Forks'], OH: ['Columbus', 'Cleveland', 'Cincinnati', 'Toledo', 'Akron', 'Dayton'],
+  OK: ['Oklahoma City', 'Tulsa', 'Norman'], OR: ['Portland', 'Eugene', 'Salem', 'Bend'], PA: ['Philadelphia', 'Pittsburgh', 'Allentown', 'Erie', 'Scranton', 'Harrisburg'], RI: ['Providence', 'Warwick', 'Cranston'],
+  SC: ['Charleston', 'Columbia', 'Greenville', 'Myrtle Beach'], SD: ['Sioux Falls', 'Rapid City', 'Pierre'], TN: ['Nashville', 'Memphis', 'Knoxville', 'Chattanooga'],
+  TX: ['Houston', 'San Antonio', 'Dallas', 'Austin', 'Fort Worth', 'El Paso', 'Lubbock', 'Corpus Christi', 'Laredo'], UT: ['Salt Lake City', 'Provo', 'Ogden', 'St. George'], VT: ['Burlington', 'Montpelier', 'Rutland'],
+  VA: ['Virginia Beach', 'Richmond', 'Norfolk', 'Arlington', 'Roanoke'], WA: ['Seattle', 'Spokane', 'Tacoma', 'Vancouver', 'Bellevue'], WV: ['Charleston', 'Huntington', 'Morgantown'],
+  WI: ['Milwaukee', 'Madison', 'Green Bay', 'Kenosha'], WY: ['Cheyenne', 'Casper', 'Laramie'],
 };
 export const OVERSEAS = ['Auckland', 'London', 'Manchester', 'Glasgow', 'Dublin', 'Ho Chi Minh City', 'Hong Kong', 'Shanghai', 'Mumbai', 'Colombo', 'Manila', 'Beirut', 'Athens', 'Milan', 'Johannesburg', 'Juba', 'Suva', 'Apia'];
 

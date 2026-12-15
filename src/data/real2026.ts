@@ -5,7 +5,16 @@
 // before each polling day the game steers its seats toward these winners: see engine/realSteer.ts.
 const won = (party: string, ids: string) => Object.fromEntries(ids.split(/\s+/).filter(Boolean).map((id) => [id, party]));
 
+import usSeats from './usSeats.json';
+
 export const REAL_2026: Record<string, { date: string; primary: Record<string, number>; winners: Record<string, string> }> = {
+  // the United States midterms, 3 November 2026: Democrats about 56% of the House vote to 42%, and 260
+  // districts to 175 (each district's winner from the results map)
+  us: {
+    date: '2026-11-03',
+    primary: { ALP: 55.6, COAL: 42.4, GRN: 0.5, LBT: 0.6, IND: 0.5, OTH: 0.4 },
+    winners: Object.fromEntries((usSeats as { id: string; win2026: string }[]).map((d) => [d.id, d.win2026])),
+  },
   vic: {
     date: '2026-11-28',
     // statewide first preferences (about three-quarters counted)

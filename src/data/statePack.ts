@@ -7,6 +7,7 @@ import { WA_PACK, SA_PACK, TAS_PACK, ACT_PACK, NT_PACK, WA_PRE, SA_PRE, type Sta
 import { JUR, type JurId, type StateJur } from '../engine/jur';
 import type { Party } from './parties';
 import { NZ_PACK } from './nz';
+import { US_PACK } from './us';
 
 export interface StatePack {
   primary: Record<string, number>;
@@ -95,6 +96,7 @@ export const PACKS: Record<StateJur, StatePack> = {
   act: { ...ACT_PACK, extraParties: [] } as StatePack,
   nt: { ...NT_PACK, extraParties: [] } as StatePack,
   nz: { ...NZ_PACK, extraParties: [] } as unknown as StatePack,
+  us: { ...US_PACK, extraParties: [] } as unknown as StatePack,
 };
 
 /** The current state's data (New South Wales outside a state game, so lookups never fail). */

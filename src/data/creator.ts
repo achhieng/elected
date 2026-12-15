@@ -54,8 +54,31 @@ const NZ_BACKGROUND: Record<string, Partial<Background>> = {
   sizzle: { text: 'Every weekend outside the hardware store with the tongs. White bread, tomato sauce.' },
   gp: { text: 'The only GP for 200 kilometres of back-country road. The whole town has trusted you with something.' },
 };
+const US_BACKGROUND: Record<string, Partial<Background>> = {
+  battler: { text: 'Grew up in a trailer park at the edge of town. Voters see one of their own.' },
+  union: { title: 'Union Organizer', text: 'Years organizing warehouses and auto plants: a loyal grassroots network and a very long memory.' },
+  adf: { title: 'Marine Veteran', text: 'Two tours overseas; came home with a straight back and no patience for waffle.' },
+  tradie: { text: 'Started with a pickup and a toolbox. Now 30 staff and strong views on regulation.' },
+  realityTv: { text: 'Came fourth on a home-makeover show. The judges hated your tiling; America loved you.' },
+  panel: { title: 'Late-Night Comedian', text: 'A fixture on a late-night show. Quick with a one-liner, slow with a policy.' },
+  journo: { text: 'A decade in the White House press corps. You know where the bodies are buried.' },
+  staffer: { title: 'Hill Staffer', text: 'Straight out of a senator’s office. No campaigner, but you can read a whip count.' },
+  farmer: { text: 'Fourth generation on the farm: droughts, floods, tariffs and the bank.' },
+  fifo: { title: 'Oil Field Worker', text: 'Two weeks on the rigs in the Permian Basin, one week home. You know the price of gas.' },
+  lifesaver: { title: 'Firefighter', text: 'Twenty years on the engine, from house fires to the wildfire line.' },
+  footy: { title: 'High School Coach', text: 'Took the varsity team to three state titles. Friday nights belong to you.' },
+  sandstone: { text: 'Prep school, the Ivy League, a family name on a library and a trust fund that helps.' },
+  talkback: { title: 'Talk Radio Host', text: 'Years of drive-time talk radio. Strong opinions on everything, especially the deep state.' },
+  gp: { title: 'Country Doctor', text: 'The only doctor for a hundred miles of county road. The whole town has trusted you with something.' },
+  barrister: { title: 'Trial Lawyer', text: 'Devastating in front of a jury, with a contingency fee that made the papers.' },
+  nimby: { text: 'The councilmember against every development. Loved by the cul-de-sac, hated by renters.' },
+  jakarta: { text: 'Years negotiating trade deals in Geneva and Beijing. Your Mandarin beats your small talk.' },
+  migrant: { title: 'Immigrant Family', text: 'Parents ran a bodega seven days a week; you were first in the family to go to college.' },
+  sizzle: { title: 'Pancake Breakfast Legend', text: 'Every Saturday at the fire hall with the griddle. Everyone knows your face.' },
+};
 /** The background stories as they read in the given jurisdiction. */
 export function backgroundsFor(jur: string): Background[] {
+  if (jur === 'us') return BACKGROUNDS.map((b) => (US_BACKGROUND[b.id] ? { ...b, ...US_BACKGROUND[b.id] } : b));
   if (jur !== 'nz') return BACKGROUNDS;
   return BACKGROUNDS.map((b) => (NZ_BACKGROUND[b.id] ? { ...b, ...NZ_BACKGROUND[b.id] } : b));
 }

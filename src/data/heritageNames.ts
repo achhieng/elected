@@ -107,6 +107,26 @@ export const HERITAGE_NAMES: Record<string, NamePool> = {
   'South Sudanese': { f: ['Ayen', 'Nyandeng', 'Achol', 'Abuk', 'Adut', 'Nyibol', 'Akuol'], m: ['Deng', 'Garang', 'Majok', 'Akech', 'Mabior', 'Kuol', 'Thon', 'Malual'], last: ['Deng', 'Garang', 'Majok', 'Akech', 'Bol', 'Kuol', 'Ajak', 'Manyang', 'Chol', 'Mayen', 'Machar', 'Akol'], anglo: 0.15, weight: 0.5, overseas: ['Juba', 'Nairobi', 'Khartoum'] },
   'West African': { f: ['Ngozi', 'Aisha', 'Chiamaka', 'Adaeze', 'Ama', 'Efua', 'Folake'], m: ['Kwame', 'Chinedu', 'Kofi', 'Emeka', 'Tunde', 'Yaw', 'Obinna'], last: ['Okafor', 'Mensah', 'Adeyemi', 'Okonkwo', 'Asante', 'Boateng', 'Eze', 'Nwosu', 'Owusu', 'Balogun'], anglo: 0.3, weight: 0.4, overseas: ['Lagos', 'Accra', 'Abuja'] },
   'South African': { f: [...A_F.slice(0, 30), 'Annelie', 'Marike', 'Thandi', 'Zanele'], m: [...A_M.slice(0, 30), 'Pieter', 'Riaan', 'Johan', 'Sipho'], last: ['van der Merwe', 'Botha', 'du Plessis', 'Pretorius', 'Nel', 'Venter', 'Steyn', 'Coetzee', 'Smit', 'Kruger', 'van Wyk', 'Naidoo', 'Ndlovu', 'Jacobs'], anglo: 0.7, weight: 0.8, overseas: ['Johannesburg', 'Cape Town', 'Durban', 'Pretoria'] },
+  // the United States (weights for an American game are set in engine/people)
+  'African American': {
+    f: ['Jasmine', 'Aaliyah', 'Monique', 'Imani', 'Brianna', 'Danielle', 'Tiffany', 'Keisha', 'Alicia', 'Kendra', 'Gloria', 'Denise', 'Angela', 'Simone', 'Maya', 'Nia', 'Latoya', 'Ebony', 'Crystal', 'Erica', 'Shanice', 'Valerie', 'Yolanda', 'Joyce'],
+    m: ['Marcus', 'Darnell', 'Andre', 'Jamal', 'Terrence', 'Malik', 'Darius', 'Cedric', 'Reginald', 'Jerome', 'Isaiah', 'Elijah', 'Xavier', 'Corey', 'Derrick', 'Lamar', 'Calvin', 'Kevin', 'Jalen', 'Byron', 'Maurice', 'Wendell', 'Raymond', 'Curtis'],
+    last: ['Washington', 'Jefferson', 'Jackson', 'Johnson', 'Williams', 'Brown', 'Davis', 'Harris', 'Robinson', 'Coleman', 'Banks', 'Freeman', 'Booker', 'Mitchell', 'Carter', 'Simmons', 'Jenkins', 'Bryant', 'Hayes', 'Gaines', 'Wallace', 'Pryor', 'Dixon', 'Tolliver', 'Battle', 'Holloway', 'Gilliam', 'Whitfield'],
+    weight: 0,
+  },
+  Hispanic: {
+    f: ['María', 'Guadalupe', 'Alejandra', 'Daniela', 'Verónica', 'Rosa', 'Yesenia', 'Leticia', 'Marisol', 'Gabriela', 'Sofía', 'Valeria', 'Adriana', 'Lorena', 'Elena', 'Claudia', 'Isabel', 'Carmen', 'Ana', 'Paola'],
+    m: ['José', 'Juan', 'Luis', 'Carlos', 'Miguel', 'Jorge', 'Alejandro', 'Ricardo', 'Eduardo', 'Rafael', 'Javier', 'Héctor', 'Rubén', 'Andrés', 'Mateo', 'Diego', 'Fernando', 'Joaquín', 'Raúl', 'Victor'],
+    last: ['García', 'Rodríguez', 'Martínez', 'Hernández', 'López', 'González', 'Pérez', 'Sánchez', 'Ramírez', 'Torres', 'Flores', 'Rivera', 'Gómez', 'Díaz', 'Reyes', 'Cruz', 'Morales', 'Ortiz', 'Gutiérrez', 'Chávez', 'Ramos', 'Castillo', 'Vásquez', 'Salazar', 'Mendoza', 'Delgado', 'Castro', 'Aguilar', 'Herrera', 'Medina'],
+    languages: ['Spanish (fluent)'],
+    weight: 0,
+  },
+  'Anglo-American': {
+    f: ['Emily', 'Ashley', 'Jessica', 'Sarah', 'Amanda', 'Megan', 'Lauren', 'Brittany', 'Kayla', 'Hannah', 'Abigail', 'Madison', 'Elizabeth', 'Katherine', 'Rebecca', 'Jennifer', 'Heather', 'Melissa', 'Stephanie', 'Amy', 'Courtney', 'Kelsey', 'Morgan', 'Haley', 'Shannon', 'Kimberly', 'Lindsey', 'Mallory', 'Tara', 'Whitney'],
+    m: ['Michael', 'Christopher', 'Matthew', 'Joshua', 'Andrew', 'Tyler', 'Brandon', 'Justin', 'Ryan', 'Zachary', 'Austin', 'Cody', 'Kyle', 'Jacob', 'Dustin', 'Travis', 'Bradley', 'Chad', 'Brent', 'Garrett', 'Jeffrey', 'Scott', 'Greg', 'Todd', 'Wesley', 'Hunter', 'Chase', 'Logan', 'Derek', 'Clay'],
+    last: ['Smith', 'Miller', 'Wilson', 'Anderson', 'Taylor', 'Thomas', 'Moore', 'Martin', 'Thompson', 'White', 'Clark', 'Lewis', 'Walker', 'Hall', 'Allen', 'Young', 'King', 'Wright', 'Hill', 'Scott', 'Green', 'Adams', 'Baker', 'Nelson', 'Campbell', 'Parker', 'Evans', 'Edwards', 'Collins', 'Stewart', 'Morris', 'Rogers', 'Cook', 'Morgan', 'Bell', 'Cooper', 'Peterson', 'Bailey', 'Reed', 'Kelly', 'Howard', 'Cox', 'Ward', 'Richardson', 'Watson', 'Brooks', 'Wood', 'James', 'Bennett', 'Gray', 'Hughes', 'Price', 'Sanders', 'Myers', 'Long', 'Ross', 'Foster', 'Powell', 'Jenkins', 'Perry', 'Russell', 'Sullivan', 'Fisher', 'Henderson', 'Coleman', 'Patterson', 'Hamilton', 'Graham', 'Reynolds', 'Wallace', 'Cole', 'West', 'Jordan', 'Owens', 'Ellis', 'Harrison', 'Gibson', 'McDonald', 'Marshall', 'Wells', 'Simpson', 'Stone', 'Tucker', 'Hunt', 'Crawford', 'Boyd', 'Mason', 'Warren', 'Dixon', 'Burns', 'Gordon', 'Shaw', 'Holmes', 'Rice', 'Hunter', 'Black', 'Daniels', 'Palmer', 'Mills', 'Hicks', 'Ferguson', 'Snyder', 'Hoffman', 'Schmidt', 'Becker', 'Wagner', 'Kowalski', 'Novak', 'Larson', 'Olson', 'Hansen'],
+    weight: 0,
+  },
   Other: { f: A_F, m: A_M, last: A_LAST, weight: 0.3 },
 };
 

@@ -11,6 +11,7 @@ import tas from './tasGeo.json';
 import act from './actGeo.json';
 import nt from './ntGeo.json';
 import nz from './nzGeo.json';
+import us from './usGeo.json';
 
 export interface GeoPanel {
   id: string;
@@ -34,6 +35,8 @@ export interface GeoData {
   /** Hare-Clark parliaments: the multi-member electorates, drawn under their members' circles */
   backdrop?: Record<string, SeatGeo>;
   source: string;
+  /** the United States: each state's outline, for the Senate, governor and presidential maps */
+  states?: Record<string, { d: string; label: [number, number] }>;
 }
 const FED = fed as unknown as GeoData;
 const NSW = nsw as unknown as GeoData;
@@ -41,7 +44,7 @@ const VIC = vic as unknown as GeoData;
 const QLD = qld as unknown as GeoData;
 const ALL: Record<JurId, GeoData> = {
   federal: FED, nsw: NSW, vic: VIC, qld: QLD,
-  wa: wa as unknown as GeoData, sa: sa as unknown as GeoData, tas: tas as unknown as GeoData, act: act as unknown as GeoData, nt: nt as unknown as GeoData, nz: nz as unknown as GeoData,
+  wa: wa as unknown as GeoData, sa: sa as unknown as GeoData, tas: tas as unknown as GeoData, act: act as unknown as GeoData, nt: nt as unknown as GeoData, nz: nz as unknown as GeoData, us: us as unknown as GeoData,
 };
 export const GEO: GeoData = { ...FED };
 export function setGeo(id: JurId) {
