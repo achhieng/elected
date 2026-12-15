@@ -4,7 +4,7 @@ from shapely.ops import unary_union
 from shapely.validation import make_valid
 from common import *
 P=json.load(open('polys.json'))
-G=pickle.load(open('dist_geom.pkl','rb'))
+G=pickle.load(open('dist_geom_fixed.pkl','rb'))  # gaps filled, overlaps resolved (fix_gaps.py)
 # ---- lon/lat for the live map
 def rnd(o):
     if isinstance(o,float): return round(o,4)
@@ -57,6 +57,8 @@ def rings_of(u):
         rings.append(list(p.exterior.coords))
         for h in p.interiors: rings.append(list(h.coords))
     return rings
+def polys_of(g):
+    return list(g.geoms) if hasattr(g,'geoms') else [g]
 def label(g):
     from shapely.ops import polylabel
     big=max(g.geoms,key=lambda p:p.area) if hasattr(g,'geoms') else g
@@ -88,6 +90,15 @@ for k,ents in P.items():
         s['insets'][pid]=path_of(rings_of(g)); s['label'][pid]=label(g)
     else:
         g=poly_of(rings); s['main']=path_of(rings_of(g.simplify(0.3))); s['label']['main']=label(g); svgshapes[sid]=g
+# the main map: the gap-free districts, projected forward (fwd.mjs)
+FS=json.load(open('fixed_svg.json'))
+for code,mp in FS.items():
+    sid=seat_id(code)
+    g=MultiPolygon([Polygon(p[0],p[1:]) for p in mp if len(p[0])>=3]).buffer(0)
+    s=seats.setdefault(sid,{'main':'','insets':{},'label':{}})
+    s['main']=path_of(rings_of(g.simplify(0.18)) or [list(max(polys_of(g),key=lambda q:q.area).exterior.coords)])
+    s['label']['main']=label(g)
+    svgshapes[sid]=g
 assert len(seats)==435, len(seats)
 # state outlines in map space
 st_paths={}
