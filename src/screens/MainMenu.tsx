@@ -34,7 +34,7 @@ const SCENARIOS: Scenario[] = [
     id: 'us',
     name: 'United States',
     blurb: 'Win your primary, take a district or a Senate seat, survive the midterms and reach for the White House, from the 2024 results.',
-    facts: ['435 House districts on the 2026 maps, first past the post', 'The Senate, 50 governors and the Electoral College', 'Primaries on each state’s real date, specials and midterms'],
+    facts: ['Congress or any of the 50 state legislatures, side by side', 'The Senate, governors, the Electoral College and primaries on real dates', 'Campaign HQ: openings, polls, endorsements and turnout drives'],
     ready: true,
     accent: '#1c2f5e',
   },

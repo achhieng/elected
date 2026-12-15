@@ -9,7 +9,9 @@ import { backgroundsFor, SKILLS, SKILL_BUDGET, BELIEFS, BELIEF_LIMIT, BELIEF_POI
 import { DEFAULT_PARTIES, type Party } from '../data/parties';
 import { applyJurisdiction, partiesInPlay } from '../engine/jurisdiction';
 import { pack } from '../data/statePack';
-import { JUR, JURISDICTIONS, electionPhrase, type JurId } from '../engine/jur';
+import { JUR, JURISDICTIONS, electionPhrase, setUsStateCode, type JurId } from '../engine/jur';
+import { US_LEGIS, usStateCodes } from '../data/usState';
+import { US_STATE_NAMES } from '../data/us';
 import { JUR_NAME, JUR_ORDER, JUR_SHORT, JUR_TINT } from '../ui/jurs';
 import { HERITAGE_NAMES } from '../data/heritageNames';
 import { FIRST_F, FIRST_M, FIRST_X, LAST, HERITAGES, RELIGIONS, SEXUALITIES, GENDERS } from '../data/names';
@@ -155,7 +157,7 @@ function initialState(): CreatorConfig {
 }
 
 /** Choose the parliament. Every parliament runs alongside the one you choose, week by week. */
-function JurisdictionPicker({ value, onChange, compact, aboutOnly }: { value: JurId; onChange: (j: JurId) => void ; compact?: boolean; aboutOnly?: boolean }) {
+function JurisdictionPicker({ value, onChange, compact, aboutOnly, usState, onUsState }: { value: JurId; onChange: (j: JurId) => void ; compact?: boolean; aboutOnly?: boolean; usState?: string; onUsState?: (code: string) => void }) {
   const about: Record<JurId, string> = {
     federal: 'House of Representatives (150 seats) and the Senate. The federal election is on 3 May 2025 (the next is due by 2028).',
     nsw: 'NSW Legislative Assembly (93 seats) and Legislative Council. Fixed four-year terms: the next state election is on 27 March 2027.',
@@ -167,11 +169,42 @@ function JurisdictionPicker({ value, onChange, compact, aboutOnly }: { value: Ju
     tas: 'Tasmanian House of Assembly: 35 members, seven from each of five divisions, elected by Hare-Clark, as elected in July 2025, with a Liberal minority government. You run on your party’s ticket in a division, like a Senate ticket: the party wins a seat per quota and its strongest candidates take them. The Legislative Council’s periodic contests are not played. Terms are not fixed: the next election is due by mid-2029.',
     act: 'ACT Legislative Assembly: 25 members, five from each of five electorates, elected by Hare-Clark, one house, and a Labor minority government with the Greens. You run on your party’s ticket in an electorate: the party wins a seat per quota and its strongest candidates take them. Fixed terms: the next territory election is on 21 October 2028.',
     nt: 'NT Legislative Assembly (25 divisions), one house, and a Country Liberal government elected in 2024. Fixed terms: the next territory election is on 26 August 2028.',
+    usst: 'A state legislature: the state House (or Assembly) elected every two years in most states, the state Senate, and a Governor elected statewide. Real seat counts and party strength from January 2025; the districts are drawn for the game from the state’s congressional districts.',
     us: 'The United States Congress: the House of Representatives (435 districts, first past the post, every two years) and the Senate (100, a third elected every two years), with a Republican President. The midterms are on 3 November 2026; the presidential election on 7 November 2028.',
   };
   // a country played on its own (New Zealand) has one parliament to choose
   const own = JURISDICTIONS[value]?.nation;
-  if (aboutOnly) return <p className="tiny muted jur-about" data-noloc>{about[value]}{own ? '' : ' Whichever you choose, the other parliaments run alongside it week by week.'}</p>;
+  const us = value === 'us' || value === 'usst';
+  if (aboutOnly) return <p className="tiny muted jur-about" data-noloc>{about[value]}{us ? ' Congress and your state’s legislature run alongside each other week by week; you can move between them later.' : own ? '' : ' Whichever you choose, the other parliaments run alongside it week by week.'}</p>;
+  if (us)
+    return (
+      <div className={`setting jur-pick ${compact ? 'compact' : ''}`} data-noloc>
+        <div>
+          <b className="small">Play In</b>
+          {!compact && <div className="tiny muted">{about[value]}</div>}
+        </div>
+        <div className="segctl jur-grid">
+          <button className={value === 'us' ? 'on' : ''} style={value === 'us' ? { background: JUR_TINT.us, borderColor: JUR_TINT.us, color: '#fff' } : undefined} onClick={() => onChange('us')}>
+            US Federal (Congress)
+          </button>
+          <button className={value === 'usst' ? 'on' : ''} style={value === 'usst' ? { background: JUR_TINT.usst, borderColor: JUR_TINT.usst, color: '#fff' } : undefined} onClick={() => onChange('usst')}>
+            US State (Legislature)
+          </button>
+        </div>
+        {value === 'usst' && (
+          <label className="small us-statepick">
+            State{' '}
+            <select value={usState ?? 'PA'} onChange={(e) => onUsState?.(e.target.value)}>
+              {usStateCodes().map((c) => (
+                <option key={c} value={c}>
+                  {US_STATE_NAMES[c]} — {US_LEGIS[c].lower === 'Legislature' ? 'Legislature' : US_LEGIS[c].lower} ({US_LEGIS[c].n}){US_LEGIS[c].up[0] ? `, Senate (${US_LEGIS[c].up[0]})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+    );
   if (own)
     return (
       <div className={`setting jur-pick ${compact ? 'compact' : ''}`} data-noloc>
@@ -209,8 +242,19 @@ export function Creator() {
   const start = useStore((s) => s.start);
   const toast = useStore((s) => s.toast);
   const up = (patch: Partial<CreatorConfig>) => setCfg((c) => ({ ...c, ...patch }));
+  const setUsState = (code: string) => {
+    setUsStateCode(code);
+    applyJurisdiction('usst');
+    const fresh = initial();
+    setCfg((c) => ({ ...c, state: fresh.state, seatId: fresh.seatId, party: fresh.party, faction: fresh.faction, role: 'candidate', beliefs: fresh.beliefs, startVote: undefined, seatSwings: undefined, settings: { ...c.settings, jurisdiction: 'usst', usState: code, start: 'jan2025' } }));
+    setParties(structuredClone(DEFAULT_PARTIES));
+  };
   const setJur = (j: JurId) => {
     if (j === cfg.settings.jurisdiction) return;
+    if (j === 'usst') {
+      setUsState(cfg.settings.usState ?? (cfg.state && US_LEGIS[cfg.state] ? cfg.state : 'PA'));
+      return;
+    }
     applyJurisdiction(j);
     const fresh = initial();
     // keep the person; the seat, party and settings follow the new parliament
@@ -285,7 +329,7 @@ export function Creator() {
         <div className="creator-body">
           {tab === 'identity' && (
             <>
-              <IdentityTab cfg={cfg} up={up} color={color} picker={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} compact />} about={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} aboutOnly />} />
+              <IdentityTab cfg={cfg} up={up} color={color} picker={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} compact usState={cfg.settings.usState} onUsState={setUsState} />} about={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} aboutOnly />} />
             </>
           )}
           {tab === 'background' && <BackgroundTab cfg={cfg} up={up} />}
@@ -294,7 +338,7 @@ export function Creator() {
           {tab === 'beliefs' && <BeliefsTab cfg={cfg} up={up} party={party} color={color} />}
           {tab === 'settings' && (
             <>
-              <JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} />
+              <JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} usState={cfg.settings.usState} onUsState={setUsState} />
               <SettingsTab cfg={cfg} up={up} />
             </>
           )}

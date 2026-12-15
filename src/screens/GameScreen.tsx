@@ -24,6 +24,7 @@ import { clearBlockers } from '../ui/Recover';
 import { WebNight } from '../ui/Times';
 import { SkipScreen } from '../ui/SkipScreen';
 import { DivisionsOverlay } from '../ui/Divisions';
+import { UsPrimaryNight } from '../ui/UsPrimaryNight';
 import { AnnualReportView } from '../ui/AnnualReport';
 import { SupplyCrisisView } from '../ui/SupplyCrisis';
 import type { GameState } from '../engine/types';
@@ -60,7 +61,7 @@ export function advanceWeek() {
 /** Anything the player must deal with before time can move on. */
 export function blocking(g: GameState | null | undefined) {
   if (!g) return undefined;
-  return pendingPopup(g)?.id ?? (g.watch?.length ? `watch-${g.watch[0].jur}-${g.watch[0].date}` : undefined) ?? (g.primaryWatch ? `primary-${g.primaryWatch}` : undefined) ?? g.partyRoom?.id ?? g.debate?.id ?? (g.divisions ? `div-${g.divisions.date}` : undefined) ?? g.quarterly?.id ?? g.caucus?.id ?? g.annualReport?.id ?? g.conference?.id;
+  return pendingPopup(g)?.id ?? (g.watch?.length ? `watch-${g.watch[0].jur}-${g.watch[0].date}` : undefined) ?? (g.primaryWatch ? `primary-${g.primaryWatch}` : undefined) ?? (g.usPrim?.night ? `usnight-${g.usPrim.night.date}` : undefined) ?? g.partyRoom?.id ?? g.debate?.id ?? (g.divisions ? `div-${g.divisions.date}` : undefined) ?? g.quarterly?.id ?? g.caucus?.id ?? g.annualReport?.id ?? g.conference?.id;
 }
 
 /** Skip ahead a week, a month or a quarter. Months and quarters run on the skip screen, pausing for decisions. */
@@ -198,6 +199,7 @@ export function GameScreen() {
         <PartyRoom />
         <DebateModal />
         <DivisionsOverlay />
+        <UsPrimaryNight />
         <QuarterlyReport />
         <CaucusView />
         <AnnualReportView />
@@ -227,6 +229,7 @@ export function GameScreen() {
       <PartyRoom />
       <DebateModal />
       <DivisionsOverlay />
+      <UsPrimaryNight />
       <QuarterlyReport />
       <CaucusView />
       <AnnualReportView />

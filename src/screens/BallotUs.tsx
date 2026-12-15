@@ -1,3 +1,4 @@
+import { JUR } from '../engine/jur';
 // Election Day in the United States: the player marks an optical-scan ballot, filling one oval in
 // each contest, from the top of the ticket down: President and Vice President (every four years),
 // United States Senator (when a seat is up in the state), Representative in Congress, and Governor.
@@ -52,8 +53,12 @@ export function UsBallotScreen() {
       out.push({ id: r.id, title: 'United States Senator', sub: r.special ? 'Unexpired term ending January 3, ' + (2 + Number(date.slice(0, 4)) + 2) + ' · Vote for one' : 'Vote for one', cands: order(Object.entries(r.cands).map(([party, id]) => ({ party, person: g.people[id] }))) });
     const num = d ? +d.id.split('-')[1] : 1;
     const atLarge = /At-Large/.test(d?.name ?? '');
+    const stateGame = JUR.id === 'usst';
+    const lower = JUR.house;
     out.push({
-      id: 'house', title: 'Representative in Congress', sub: `${atLarge ? 'At-Large' : `${ordinal(num)} Congressional District`} · Vote for one`,
+      id: 'house',
+      title: stateGame ? (lower === 'Legislature' ? 'State Senator (Legislature)' : /Assembly/.test(lower) ? 'Member of the Assembly' : /Delegates/.test(lower) ? 'Member, House of Delegates' : 'State Representative') : 'Representative in Congress',
+      sub: stateGame ? `${(d?.name ?? '').replace(`${US_STATE_NAMES[st] ?? st} `, '')} · Vote for one` : `${atLarge ? 'At-Large' : `${ordinal(num)} Congressional District`} · Vote for one`,
       cands: order(Object.entries(g.seats[seatId]?.candidates ?? {}).map(([party, id]) => ({ party, person: g.people[id] })).filter((c) => c.person)),
     });
     for (const r of races.filter((x) => x.office === 'governor' && x.st === st))
@@ -109,7 +114,7 @@ export function UsBallotScreen() {
           </div>
         </header>
         <div className="usb-cols">
-          <div className="usb-colhead">FEDERAL{contests.some((c) => c.title === 'Governor') ? ' AND STATE' : ''} OFFICES</div>
+          <div className="usb-colhead">{JUR.id === 'usst' ? 'STATE OFFICES' : `FEDERAL${contests.some((c) => c.title === 'Governor') ? ' AND STATE' : ''} OFFICES`}</div>
           {contests.map((c) => (
             <section key={c.id} className="usb-contest">
               <div className="usb-title">

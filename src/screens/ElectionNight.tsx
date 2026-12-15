@@ -134,9 +134,9 @@ function tickerItems(g: GameState): TickerItem[] {
   const twoNow = counted > 0.5 && !JUR.mmp ? nationalTwoParty(nightPrimary(n)) : undefined;
   const nmb = (k: string) => ({ ALP: 'Labor', COAL: 'the Coalition', ONP: 'One Nation', GRN: 'the Greens' } as Record<string, string>)[k] ?? g.parties[k]?.short ?? k;
   if (twoNow && !twoNow.classic) out.push({ id: '2cp' + twoNow.a + twoNow.b + Math.round(twoNow.pct), text: `A new national contest: ${nmb(twoNow.a)} ${twoNow.pct.toFixed(1)} v ${nmb(twoNow.b)} ${(100 - twoNow.pct).toFixed(1)} after preferences, with ${nmb([twoNow.a, twoNow.b].find((x) => x !== 'ALP' && x !== 'COAL') ?? twoNow.b)} in the final two`, breaking: true });
-  else if (nat && nat.seats >= 5) out.push({ id: 'sw' + Math.round(nat.swing * 10), text: `Two-party swing of ${Math.abs(nat.swing).toFixed(1)}% to ${nat.swing >= 0 ? 'Labor' : 'the Coalition'} across ${nat.seats} seats with results${(nat.swing >= 0) === (govBloc === 'ALP') ? ': the government on track' : ': the government under pressure'}`, breaking: false });
+  else if (nat && nat.seats >= 5 && !JUR.presidential) out.push({ id: 'sw' + Math.round(nat.swing * 10), text: `Two-party swing of ${Math.abs(nat.swing).toFixed(1)}% to ${nat.swing >= 0 ? 'Labor' : 'the Coalition'} across ${nat.seats} seats with results${(nat.swing >= 0) === (govBloc === 'ALP') ? ': the government on track' : ': the government under pressure'}`, breaking: false });
   const prim = nightPrimary(n);
-  for (const b of ['GRN', 'ONP', 'IND'] as const) {
+  for (const b of (JUR.presidential ? ['GRN', 'IND'] : ['GRN', 'ONP', 'IND']) as ('GRN' | 'ONP' | 'IND')[]) {
     const v = prim[b];
     const pv = (last.primary as Record<string, number>)[b];
     if (v && pv !== undefined && Math.abs(v - pv) >= 1) out.push({ id: 'pr' + b + Math.round(v), text: `${({ GRN: 'Greens', ONP: 'One Nation', IND: 'Independents' } as Record<string, string>)[b]} primary vote ${v > pv ? 'up' : 'down'} ${Math.abs(v - pv).toFixed(1)} to ${v.toFixed(1)}%`, breaking: false });
@@ -270,7 +270,9 @@ export function ElectionNightScreen() {
     return partyColor(g, s.projection.winner);
   };
   // ---- swing maps: two-party preferred, two-candidate preferred and one party's primary vote
-  const [mapMode, setMapMode] = useSticky<MapMode>('nightMap', 'result');
+  const [mapMode0, setMapMode] = useSticky<MapMode>('nightMap', 'result');
+  // a mode this parliament has no use for (a two-party swing in an American count) shows the result
+  const mapMode: MapMode = modesFor().includes(mapMode0) ? mapMode0 : 'result';
   const [primParty, setPrimParty] = useState('ALP');
   const [arrows, setArrows] = useState(false);
   const [arrowTip, setArrowTip] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -490,7 +492,7 @@ export function ElectionNightScreen() {
               </aside>
             ) : (
             <aside className="en-panel en-right">
-              <div className="en-ph">{two.classic ? 'Two-Party Preferred' : `Two-Candidate Preferred: ${blocShortName(g, two.a)} v ${blocShortName(g, two.b)}`}</div>
+              <div className="en-ph">{JUR.presidential ? 'House Popular Vote: Democrats v Republicans' : two.classic ? 'Two-Party Preferred' : `Two-Candidate Preferred: ${blocShortName(g, two.a)} v ${blocShortName(g, two.b)}`}</div>
               <div className="en-tpp">
                 <div className="en-tpp-bar">
                   <i style={{ width: `${twoPct ?? 50}%`, background: blocColour(g, two.a) }} />
@@ -499,7 +501,7 @@ export function ElectionNightScreen() {
                 </div>
                 <div className="row between small">
                   <b>{blocAbbr(two.a)} {twoPct ? twoPct.toFixed(1) : '—'}%</b>
-                  <span className="muted tiny">{two.classic ? `projected · last time ${last.tpp.toFixed(1)}` : 'a new contest: not Labor v Coalition'}</span>
+                  <span className="muted tiny">{JUR.presidential ? 'share of the two-party House vote' : two.classic ? `projected · last time ${last.tpp.toFixed(1)}` : 'a new contest: not Labor v Coalition'}</span>
                   <b>{blocAbbr(two.b)} {twoPct ? (100 - twoPct).toFixed(1) : '—'}%</b>
                 </div>
                 {twoPct && primVotes.total > 0 ? (
@@ -508,7 +510,7 @@ export function ElectionNightScreen() {
                     <span>{Math.round(((100 - twoPct) / 100) * primVotes.total).toLocaleString()} votes</span>
                   </div>
                 ) : null}
-                <Swingometer g={g} swing={nat ? nat.swing : null} />
+                {!JUR.presidential && <Swingometer g={g} swing={nat ? nat.swing : null} />}
               </div>
               <div className="en-ph">Primary Vote ({counted.toFixed(1)}% Counted)</div>
               {(JUR.presidential ? ['ALP', 'COAL', 'GRN', 'LBT', 'IND', 'OTH'] : (['ALP', 'COAL', 'GRN', 'ONP', ...ownPollParties(g), 'IND', 'OTH'] as string[])).filter((b, i, a) => a.indexOf(b) === i && (!JUR.presidential || b === 'ALP' || b === 'COAL' || prim[b] || primVotes.votes[b])).map((b) => {
@@ -525,8 +527,8 @@ export function ElectionNightScreen() {
                   </div>
                 );
               })}
-              <div className="en-ph">{JUR.vic ? 'Two-Party Swing by Region' : 'Two-Party Swing by State'}</div>
-              {STATES.map((st) => {
+              {!JUR.presidential && <div className="en-ph">{JUR.vic ? 'Two-Party Swing by Region' : 'Two-Party Swing by State'}</div>}
+              {!JUR.presidential && STATES.map((st) => {
                 const sw = stateSwing(g, st);
                 return (
                   <div key={st} className="swing-row">
