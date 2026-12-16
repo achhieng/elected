@@ -1222,7 +1222,7 @@ export function SeatAbout({ g, d, s, onSeat }: { g: GameState; d: TimesData; s: 
   } else if (!recs.length && s.prev) chips.push({ year: 'Before', y: NaN, party: s.prev, base: true });
   for (const e of recs) {
     chips.push({
-      year: `${yearOf(e.date)}${e.kind === 'by-election' ? ' by' : ''}`,
+      year: `${yearOf(e.date)}${e.kind === 'by-election' ? (JUR.presidential ? ' special' : ' by') : ''}`,
       y: yearOf(e.date),
       party: e.seats[s.id].winner,
       by: e.kind === 'by-election',

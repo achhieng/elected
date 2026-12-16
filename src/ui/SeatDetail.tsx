@@ -56,7 +56,7 @@ export function SeatDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const majorityVotes = last ? Math.round(last.tcp[0].votes - last.tcp[1].votes) : 0;
   // history series: each election in this seat, then today's projection
   const top = prim.slice(0, 5).map(([p]) => p);
-  const labels = [...records.map((r) => (r.kind === 'by-election' ? `${new Date(r.date).getFullYear()} by` : String(new Date(r.date).getFullYear()))), 'Now'];
+  const labels = [...records.map((r) => (r.kind === 'by-election' ? `${new Date(r.date).getFullYear()} ${JUR.presidential ? 'special' : 'by'}` : String(new Date(r.date).getFullYear()))), 'Now'];
   const series = top.map((p) => ({
     name: abbr(g, p),
     color: partyColor(g, p),

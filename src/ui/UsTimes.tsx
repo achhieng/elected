@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { GEO } from '../data/geo';
 import { US_STATE, US_STATE_NAMES, DC } from '../data/us';
 import { raceCount, type UsRace, type UsYear } from '../engine/usa';
-import { senateTonight, governorsTonight, UsRaceCard, type UsOffice } from '../screens/UsNight';
+import { senateTonight, governorsTonight, type UsOffice } from '../screens/UsNight';
+import { UsCountyMap, CountyModes, CountyKey, CountyTable, type CountyMode } from './UsCountyMap';
+import { UsCountyLive } from './UsCountyLive';
+import { useSticky } from './useSticky';
 import { Avatar } from './Avatar';
 import { partyColor } from './common';
 import { clock24 } from '../screens/ElectionNight';
@@ -40,6 +43,8 @@ export function UsWebRaces({ g, office, night, year }: { g: GameState; office: U
   const races = year.races.filter((r) => r.office === office);
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'called' | 'close' | 'flips'>('all');
+  const [view, setView] = useSticky<'states' | 'counties' | 'live'>('ust.mapView', 'states');
+  const [mode, setMode] = useSticky<CountyMode>('us.countyMode', 'result');
   const byState = new Map<string, UsRace>();
   for (const r of races) if (!byState.has(r.st) || !r.special) byState.set(r.st, r);
   const fill = (st: string) => {
@@ -128,10 +133,27 @@ export function UsWebRaces({ g, office, night, year }: { g: GameState; office: U
           {office === 'senate' ? 'Includes the senators not up this year. Independents who caucus with the Democrats count with them.' : office === 'governor' ? 'Includes the governors not up this year.' : 'Pale: leading, not yet called.'}
         </small>
       </div>
-      <div className="ust-map">
+      <div className="ust-mapbar">
+        <div className="cty-modes" role="group" aria-label="Map">
+          {(['states', 'counties', 'live'] as const).map((v) => (
+            <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+              {v === 'states' ? 'States' : v === 'counties' ? 'Counties' : 'Live Map'}
+            </button>
+          ))}
+        </div>
+        {view !== 'states' && <CountyModes mode={mode} setMode={setMode} />}
+        {view !== 'states' && <CountyKey g={g} mode={mode} dark={false} />}
+      </div>
+      {view === 'counties' && (
+        <div className="ust-cmap">
+          <UsCountyMap g={g} races={races} night={night} mode={mode} onState={(st) => byState.get(st) && setOpen(byState.get(st)!.id)} />
+        </div>
+      )}
+      {view === 'live' && <UsCountyLive g={g} races={races} night={night} mode={mode} height={480} />}
+      {view === 'states' && <div className="ust-map">
         <svg viewBox={`0 0 ${GEO.width} ${GEO.height}`} preserveAspectRatio="xMidYMid meet">
           {Object.entries(GEO.states ?? {}).map(([st, v]) => (
-            <path key={st} d={v.d} fill={fill(st)} stroke="#fff" strokeWidth={1.2} vectorEffect="non-scaling-stroke" className={byState.has(st) ? 'ust-st live' : 'ust-st'} onClick={() => byState.get(st) && night && setOpen(byState.get(st)!.id)} />
+            <path key={st} d={v.d} fill={fill(st)} stroke="#fff" strokeWidth={1.2} vectorEffect="non-scaling-stroke" className={byState.has(st) ? 'ust-st live' : 'ust-st'} onClick={() => byState.get(st) && setOpen(byState.get(st)!.id)} />
           ))}
           {Object.entries(GEO.states ?? {}).map(([st, v]) => (
             <text key={st + 't'} x={v.label[0]} y={v.label[1]} textAnchor="middle" dominantBaseline="middle" className="ust-lab" fill={byState.has(st) && figures(night, byState.get(st)!).closed ? '#fff' : '#777'}>
@@ -146,7 +168,8 @@ export function UsWebRaces({ g, office, night, year }: { g: GameState; office: U
           <span><i style={{ background: mix('#ffffff', partyColor(g, D), 0.4) }} /> Leading</span>
           {office !== 'president' && <span><i style={{ background: '#d9d9d9' }} /> No race</span>}
         </div>
-      </div>
+      </div>}
+      {open && races.find((x) => x.id === open) && <UsRacePage g={g} r={races.find((x) => x.id === open)!} night={night} onClose={() => setOpen(null)} />}
       <div className="ust-filters" role="group">
         {(['all', 'called', 'close', 'flips'] as const).map((f) => (
           <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
@@ -160,7 +183,7 @@ export function UsWebRaces({ g, office, night, year }: { g: GameState; office: U
           const order = Object.keys(r.cands).sort((a, b) => (f.pct[b] ?? 0) - (f.pct[a] ?? 0));
           const flip = flipOf(r);
           return (
-            <button key={r.id} className="ust-race" onClick={() => night && setOpen(r.id)}>
+            <button key={r.id} className="ust-race" onClick={() => { setOpen(r.id); document.querySelector('.ust-racepage')?.scrollIntoView({ block: 'nearest' }); }}>
               <div className="ust-race-h">
                 <b>{US_STATE_NAMES[r.st] ?? r.st}</b>
                 <span>{office === 'president' ? `${evOf(r.st)} electoral votes` : r.special ? 'Special election' : office === 'senate' ? `Class ${r.cls}` : 'Governor'}</span>
@@ -190,7 +213,69 @@ export function UsWebRaces({ g, office, night, year }: { g: GameState; office: U
           );
         })}
       </div>
-      {open && night && <UsRaceCard g={g} night={night} id={open} onClose={() => setOpen(null)} />}
     </section>
+  );
+}
+
+/** One race's page: the candidates, then the counties on a map, on the Live Map, or in a table. */
+function UsRacePage({ g, r, night, onClose }: { g: GameState; r: UsRace; night?: ElectionNight; onClose: () => void }) {
+  const f = figures(night, r);
+  const [mode, setMode] = useSticky<CountyMode>('us.countyMode', 'result');
+  const [cv, setCv] = useState<'map' | 'live' | 'table'>('map');
+  const order = Object.keys(r.cands).sort((a, b) => (f.pct[b] ?? 0) - (f.pct[a] ?? 0));
+  return (
+    <div className="ust-racepage">
+      <div className="ust-racepage-h">
+        <h3>{US_STATE_NAMES[r.st] ?? r.st}</h3>
+        <span className="tt-muted">{r.office === 'president' ? `President · ${evOf(r.st)} electoral votes` : r.office === 'senate' ? `U.S. Senate${r.special ? ' · Special Election' : ''}` : 'Governor'}</span>
+        <span className="grow" style={{ flex: 1 }} />
+        <span className="tt-muted">{f.counted >= 1 ? 'All votes counted' : `${Math.round(f.counted * 100)}% of the expected vote in`}</span>
+        <button className="tt-btn" onClick={onClose}>Close ✕</button>
+      </div>
+      <div className="ust-racepage-grid">
+        <div>
+          {order.map((p) => {
+            const person = g.people[r.cands[p]];
+            const col = partyColor(g, p);
+            const won = f.winner === p;
+            return (
+              <div key={p} className={`ust-cand big ${won ? 'won' : ''}`}>
+                <span className="ust-av">{person && <Avatar spec={person.avatar} party={col} size={44} rounded="circle" />}</span>
+                <span className="ust-nm">
+                  {person ? `${person.first} ${person.last}` : g.parties[p]?.short ?? p}
+                  <small style={{ color: col }}>{g.parties[p]?.name ?? p}</small>
+                </span>
+                <b className="num">{f.closed && f.counted > 0 ? `${(f.pct[p] ?? 0).toFixed(1)}%` : '—'}</b>
+                {won ? <span className="ust-tick" style={{ background: col }}>✓</span> : <span className="ust-tick none" />}
+                <i className="ust-cbar" style={{ width: `${f.closed && f.counted > 0 ? f.pct[p] ?? 0 : 0}%`, background: col }} />
+              </div>
+            );
+          })}
+          {r.st !== 'DC' && <CountyTable g={g} r={r} night={night} limit={10} />}
+        </div>
+        {r.st !== 'DC' && (
+          <div>
+            <div className="ust-mapbar">
+              <div className="cty-modes" role="group" aria-label="County view">
+                {(['map', 'live'] as const).map((v) => (
+                  <button key={v} className={cv === v ? 'on' : ''} onClick={() => setCv(v)}>
+                    {v === 'map' ? 'County Map' : 'Live Map'}
+                  </button>
+                ))}
+              </div>
+              <CountyModes mode={mode} setMode={setMode} />
+            </div>
+            {cv === 'map' ? (
+              <div style={{ height: 380 }}>
+                <UsCountyMap g={g} races={[r]} night={night} st={r.st} mode={mode} />
+              </div>
+            ) : (
+              <UsCountyLive g={g} races={[r]} night={night} st={r.st} mode={mode} height={380} />
+            )}
+            <CountyKey g={g} mode={mode} dark={false} left={Object.keys(r.cands).find((p) => p !== 'LIB')} />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
