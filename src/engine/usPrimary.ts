@@ -1228,32 +1228,39 @@ export function usPrimaryWeekly(s: GameState, rng: Rng) {
     }
   }
   if (myR && !myR.winner) campaignEvent(s, rng, myR);
-  // primary day
+  // primary day: every race decided today, in every state that votes today; the night is shown
+  // when the player's state votes, the player is on a ballot, or it is a big presidential night
   const nightRaces: string[] = [];
   const nightPres: string[] = [];
+  let watch = false;
   for (const r of pr.races) {
     if (r.office === 'president') {
       for (const k of r.contests ?? []) {
         if (k.done || k.date > s.date || r.winner) continue;
         countContest(s, rng, r, k);
-        if (r.cands.some((c) => c.player) || k.label === 'Super Tuesday' || k.states.includes(st)) {
-          nightRaces.push(r.id);
-          nightPres.push(k.label);
-        }
+        nightRaces.push(r.id);
+        nightPres.push(k.label);
+        if (r.cands.some((c) => c.player) || k.label === 'Super Tuesday' || k.states.includes(st)) watch = true;
       }
       continue;
     }
     if (!r.result && r.date <= s.date) {
       countStatewide(s, rng, r);
-      if (r === myR || r.st === st) nightRaces.push(r.id);
+      nightRaces.push(r.id);
+      if (r === myR || r.st === st) watch = true;
     } else if (r.runoff && !r.runoff.result && r.runoff.date <= s.date) {
       countRunoff(s, rng, r);
-      if (r === myR || r.st === st) nightRaces.push(r.id);
+      nightRaces.push(r.id);
+      if (r === myR || r.st === st) watch = true;
     }
   }
-  if (nightRaces.length) {
-    const houseIds = (s.primary?.races ?? []).filter((x) => x.kind === 'seat' && x.state === st && x.date && x.date <= s.date && x.date > addDays(s.date, -7) && x.cands.length > 1).map((x) => x.id);
-    const title = nightPres.length ? [...new Set(nightPres)].join(' · ') : `${stName(st)} primary night`;
+  // the district primaries (and, in a state game, the legislature's) the parties hold this week
+  const houseIds = (s.primary?.races ?? []).filter((x) => x.kind === 'seat' && x.date && x.date <= s.date && x.date > addDays(s.date, -7)).map((x) => x.id);
+  if (houseIds.some((id) => s.primary!.races.find((x) => x.id === id)!.state === st)) watch = true;
+  if (watch && (nightRaces.length || houseIds.length)) {
+    const states = [...new Set([...pr.races.filter((r) => nightRaces.includes(r.id) && r.office !== 'president').map((r) => r.st), ...(s.primary?.races ?? []).filter((x) => houseIds.includes(x.id)).map((x) => x.state)])];
+    const named = [st, ...states.filter((x) => x !== st)].filter((x) => states.includes(x));
+    const title = nightPres.length ? [...new Set(nightPres)].join(' · ') : named.length > 1 ? `Primary night: ${named.slice(0, 3).map(stName).join(', ')}${named.length > 3 ? ` and ${named.length - 3} more` : ''}` : `${stName(named[0] ?? st)} primary night`;
     const call: UsNightCall = { date: s.date, title, st, raceIds: [...new Set(nightRaces)], houseIds, pres: nightPres.length ? [...new Set(nightPres)] : undefined };
     pr.night = call;
     (pr.nights = pr.nights ?? []).push(call);

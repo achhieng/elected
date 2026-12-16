@@ -835,7 +835,7 @@ export function countSeason(s: GameState, rng: Rng, season: PrimarySeason) {
   const beaten = contested.filter((r) => r.kind === 'seat' && r.cands.some((c) => c.inc) && !r.cands.find((c) => c.id === r.order?.[0])?.inc);
   log(s, { kind: 'election', text: `Pre-selection night: ${contested.length} contested ballots, ${beaten.length} sitting member${beaten.length === 1 ? '' : 's'} defeated` });
   if (isBackground(s)) {
-    if (season.kind === 'general') s.primaryWatch = season.id;
+    if (season.kind === 'general' && !JUR.presidential) s.primaryWatch = season.id;
     return;
   }
   for (const r of beaten.slice(0, 3)) news(s, { outlet: 'The Elected Times', headline: resultLine(s, r).replace(/\.$/, ''), tone: 'bad', about: [r.order![0]] });
@@ -843,7 +843,8 @@ export function countSeason(s: GameState, rng: Rng, season: PrimarySeason) {
   const me = player(s);
   const ids = [me.id, ...protegeIds(s)];
   const mine = season.races.filter((r) => r.cands.length > 1 && (r.cands.some((c) => ids.includes(c.id)) || season.backing?.[r.id]));
-  if (season.kind === 'general') s.primaryWatch = season.id;
+  // in America each primary night is shown as it happens (UsPrimaryNight)
+  if (season.kind === 'general' && !JUR.presidential) s.primaryWatch = season.id;
   if (mine.length) {
     const lines = mine.map((r) => {
       const won = (r.order ?? []).slice(0, r.places).filter((id) => ids.includes(id) || season.backing?.[r.id] === id);
