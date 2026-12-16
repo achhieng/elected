@@ -547,6 +547,7 @@ export const game = () => useStore.getState().game!;
   });
 // test hook: one week exactly as the game plays it, keeping any reports it raises
 (globalThis as unknown as { __electedWeekRaw?: unknown }).__electedWeekRaw = () => useStore.getState().act((g) => nextWeek(g));
+(globalThis as unknown as { __electedFinish?: unknown }).__electedFinish = () => useStore.getState().act((g) => { if (g.night) (g.phase === 'byElectionNight' ? finishByElection(g) : finishElection(g)); });
 /** Test hook: run one of the player's actions. */
 (globalThis as unknown as { __electedAction?: unknown }).__electedAction = (id: string, params: Record<string, unknown> = {}) =>
   useStore.getState().act((g) => performAction(g, id, params as never));
