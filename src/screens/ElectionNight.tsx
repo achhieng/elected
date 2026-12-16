@@ -31,7 +31,7 @@ import { milestoneNotes } from '../ui/timesNotes';
 import { liveData } from '../ui/timesData';
 import { LiveButtons, LiveMap, type BoothColour, type Layer } from '../ui/LiveMap';
 import { US_STATE } from '../data/us';
-import { UsStateMap, UsRaceBoard, UsRaceCard, UsTally, usOffices, type UsOffice } from './UsNight';
+import { UsNightMap, UsRaceBoard, UsRaceCard, UsTally, usOffices, type UsOffice } from './UsNight';
 
 /** The seats counted on the night (an MMP list place is filled from the party vote, not counted). */
 const NSEATS = () => SEATS.filter((d) => !d.list);
@@ -408,7 +408,7 @@ export function ElectionNightScreen() {
             overlay={arrowTip ? <ArrowTip g={g} id={arrowTip.id} x={arrowTip.x} y={arrowTip.y} dark={theme === 'dark'} /> : hover ? <NightHover g={g} id={hover.id} x={hover.x} y={hover.y} dark={theme === 'dark'} /> : null}
           />
         ) : usOff ? (
-          <UsStateMap g={g} night={night} office={usOff} theme={theme} onOpen={setUsCard} />
+          <UsNightMap g={g} night={night} office={usOff} theme={theme} onOpen={setUsCard} />
         ) : (
           <SenateStatesMap g={g} view={senate} theme={theme} onOpen={setOpenState} />
         )}

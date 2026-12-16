@@ -2,6 +2,9 @@
 // Electoral College, each on a map of the states, with the race board and the race cards the
 // networks show. The statewide vote comes in with each state's House count (engine/usa.ts).
 import { useState } from 'react';
+import { UsCountyMap, CountyModes, CountyKey, CountyTable, type CountyMode } from '../ui/UsCountyMap';
+import { UsCountyLive } from '../ui/UsCountyLive';
+import { useSticky } from '../ui/useSticky';
 import { GEO } from '../data/geo';
 import { US_STATE, US_STATE_NAMES, DC } from '../data/us';
 import { raceCount, electoralVotes, type UsRace } from '../engine/usa';
@@ -68,6 +71,42 @@ export function governorsTonight(g: GameState, night: ElectionNight) {
     else if (c.counted > 0) lead[c.winner] = (lead[c.winner] ?? 0) + 1;
   }
   return { notUp, won, lead, up: races.length };
+}
+
+export type UsMapView = 'states' | 'counties' | 'live';
+/** The night's map of one office, three ways: the states, every county, or the Live Map of the
+ *  counties on the streets, with the county map modes. */
+export function UsNightMap({ g, night, office, theme, onOpen }: { g: GameState; night: ElectionNight; office: UsOffice; theme: 'light' | 'dark'; onOpen: (id: string) => void }) {
+  const [view, setView] = useSticky<UsMapView>('us.mapView', 'states');
+  const [mode, setMode] = useSticky<CountyMode>('us.countyMode', 'result');
+  const races = racesOf(night, office);
+  const dark = theme === 'dark';
+  return (
+    <>
+      {view === 'states' ? (
+        <UsStateMap g={g} night={night} office={office} theme={theme} onOpen={onOpen} />
+      ) : view === 'counties' ? (
+        <div className="us-map us-cmap">
+          <UsCountyMap g={g} races={races} night={night} mode={mode} dark={dark} onState={(st) => { const r = races.find((x) => x.st === st); if (r) onOpen(r.id); }} />
+        </div>
+      ) : (
+        <div className="us-map us-lmap">
+          <UsCountyLive g={g} races={races} night={night} mode={mode} theme={dark ? 'dark' : 'light'} height={9999} />
+        </div>
+      )}
+      <div className={`us-mapbar ${dark ? 'dark' : ''}`}>
+        <div className="cty-modes" role="group" aria-label="Map">
+          {(['states', 'counties', 'live'] as const).map((v) => (
+            <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+              {v === 'states' ? 'States' : v === 'counties' ? 'Counties' : 'Live Map'}
+            </button>
+          ))}
+        </div>
+        {view !== 'states' && <CountyModes mode={mode} setMode={setMode} />}
+        {view !== 'states' && <CountyKey g={g} mode={mode} dark={dark} />}
+      </div>
+    </>
+  );
 }
 
 /** The map of the states for one office. */
@@ -168,6 +207,8 @@ function RaceMini({ g, night, r }: { g: GameState; night: ElectionNight; r: UsRa
 /** A race's full card: the network graphic with the candidates, their votes and the call. */
 export function UsRaceCard({ g, night, id, onClose }: { g: GameState; night: ElectionNight; id: string; onClose: () => void }) {
   const r = (night.us?.races ?? []).find((x) => x.id === id);
+  const [mode, setMode] = useSticky<CountyMode>('us.countyMode', 'result');
+  const [cview, setCview] = useState<'map' | 'live' | 'table'>('map');
   if (!r) return null;
   const c = raceCount(night, r);
   const votes = Math.round((r.st === 'DC' ? 320000 : Object.entries(night.seats).filter(([sid]) => sid.startsWith(r.st.toLowerCase() + '-')).reduce((a, [, ns]) => a + ns.countedTotal, 0)) * (r.st === 'DC' ? c.counted : 1));
@@ -175,7 +216,7 @@ export function UsRaceCard({ g, night, id, onClose }: { g: GameState; night: Ele
   const inc = r.incParty;
   return (
     <div className="us-card-scrim" onClick={onClose}>
-      <div className="us-card" onClick={(e) => e.stopPropagation()}>
+      <div className={`us-card ${r.st !== 'DC' ? 'wide' : ''}`} onClick={(e) => e.stopPropagation()}>
         <button className="us-card-x" onClick={onClose} aria-label="Close">
           ✕
         </button>
@@ -192,6 +233,8 @@ export function UsRaceCard({ g, night, id, onClose }: { g: GameState; night: Ele
         <i className="us-card-prog">
           <i style={{ width: `${Math.round(c.counted * 100)}%` }} />
         </i>
+        <div className="us-card-body">
+        <div className="us-card-rows">
         {order.map((p) => {
           const person = g.people[r.cands[p]];
           const col = partyColor(g, p);
@@ -214,6 +257,30 @@ export function UsRaceCard({ g, night, id, onClose }: { g: GameState; night: Ele
             </div>
           );
         })}
+        </div>
+        {r.st !== 'DC' && (
+          <div className="us-card-cty">
+            <div className="us-card-cbar">
+              <div className="cty-modes" role="group" aria-label="County view">
+                {(['map', 'live', 'table'] as const).map((v) => (
+                  <button key={v} className={cview === v ? 'on' : ''} onClick={() => setCview(v)}>
+                    {v === 'map' ? 'County Map' : v === 'live' ? 'Live Map' : 'Counties'}
+                  </button>
+                ))}
+              </div>
+              {cview !== 'table' && <CountyModes mode={mode} setMode={setMode} />}
+            </div>
+            {cview === 'map' ? (
+              <UsCountyMap g={g} races={[r]} night={night} st={r.st} mode={mode} height={300} />
+            ) : cview === 'live' ? (
+              <UsCountyLive g={g} races={[r]} night={night} st={r.st} mode={mode} height={300} />
+            ) : (
+              <CountyTable g={g} r={r} night={night} limit={8} />
+            )}
+            {cview !== 'table' && <CountyKey g={g} mode={mode} dark={false} left={Object.keys(r.cands).find((p) => p !== 'LIB')} />}
+          </div>
+        )}
+        </div>
         <div className="us-card-foot">
           {r.calledAt && r.winner ? (
             <span>
