@@ -1,4 +1,6 @@
-import { setUsStateCode } from './engine/jur';
+import { setUsStateCode, setCaProvCode } from './engine/jur';
+import { CA_PROVS } from './data/canada';
+const CA_LEGIS_CODES: string[] = CA_PROVS;
 import { UNIS_BY_STATE, TAFE_BY_STATE, NZ_UNIS, NZ_POLYTECHS } from './data/names';
 import { callByElection } from './engine/byelection';
 import { startSupplyCrisis, supplyWeekly } from './engine/supply';
@@ -103,8 +105,8 @@ export interface Toast {
 interface Store {
   screen: Screen;
   /** the country chosen on the title screen (Australia, New Zealand) */
-  scenario: 'au' | 'nz' | 'us';
-  setScenario: (s: 'au' | 'nz' | 'us') => void;
+  scenario: 'au' | 'nz' | 'us' | 'ca';
+  setScenario: (s: 'au' | 'nz' | 'us' | 'ca') => void;
   game: GameState | null;
   modal: Modal;
   /** another parliament's election result open in the archive: the whole screen switches to that parliament's tables while it is open */
@@ -268,7 +270,7 @@ export const useStore = create<Store>((set, get) => ({
     if (screen === 'creator') {
       registerSystems(null);
       const sc = get().scenario;
-      applyJurisdiction(sc === 'nz' ? 'nz' : sc === 'us' ? 'us' : 'federal');
+      applyJurisdiction(sc === 'nz' ? 'nz' : sc === 'us' ? 'us' : sc === 'ca' ? 'ca' : 'federal');
     }
     set({ screen });
   },
@@ -277,6 +279,12 @@ export const useStore = create<Store>((set, get) => ({
     if (cfg.settings.jurisdiction === 'us' || cfg.settings.jurisdiction === 'usst') {
       cfg.settings.usState = cfg.settings.usState ?? cfg.state;
       setUsStateCode(cfg.settings.usState);
+    }
+    // Canada: the province played (or the province the player lives in, beside the House of Commons)
+    if (cfg.settings.jurisdiction === 'ca' || cfg.settings.jurisdiction === 'caprov') {
+      const home = cfg.settings.caProv ?? (CA_LEGIS_CODES.includes(cfg.state) ? cfg.state : 'ON');
+      cfg.settings.caProv = home;
+      setCaProvCode(home);
     }
     applyJurisdiction(cfg.settings.jurisdiction);
     const g = newGame(cfg);
@@ -464,6 +472,7 @@ export const useStore = create<Store>((set, get) => ({
     let g = gIn;
     registerSystems(g);
     if (g.settings?.usState) setUsStateCode(g.settings.usState);
+    if (g.settings?.caProv) setCaProvCode(g.settings.caProv);
     applyJurisdiction(g.settings?.jurisdiction ?? 'federal');
     syncListPlaces(g);
     migrateNzMinor(g);
