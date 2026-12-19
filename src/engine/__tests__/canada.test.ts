@@ -21,7 +21,7 @@ const cfg = (jur: 'ca' | 'caprov', code: string, seatId: string): CreatorConfig 
   backgrounds: ['battler'], skills: Object.fromEntries(SKILLS.map((s) => [s.id, 5])) as CreatorConfig['skills'],
   party: 'ALP', faction: '', role: 'candidate', beliefs: [{ id: 'medicare', strength: 6 }],
   values: { pragmatism: 5, ambition: 5, boldness: 5, spin: 5 },
-  settings: { difficulty: 'normal', events: 'normal', scandals: 'normal', pollAccuracy: 'normal', aiAggression: 'normal', ironman: false, start: 'jan2025', jurisdiction: jur, caProv: code, seed: 'ca-seed' },
+  settings: { difficulty: 'normal', events: 'normal', scandals: 'normal', pollAccuracy: 'normal', aiAggression: 'normal', ironman: false, start: jur === 'ca' ? 'term' : 'jan2025', jurisdiction: jur, caProv: code, seed: 'ca-seed' },
 });
 const count = (s: GameState) => {
   const c: Record<string, number> = {};
