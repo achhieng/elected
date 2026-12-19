@@ -6,8 +6,16 @@
 const won = (party: string, ids: string) => Object.fromEntries(ids.split(/\s+/).filter(Boolean).map((id) => [id, party]));
 
 import usSeats from './usSeats.json';
+import { CA_2025_WINNERS } from './caPre';
 
 export const REAL_2026: Record<string, { date: string; primary: Record<string, number>; winners: Record<string, string> }> = {
+  // Canada, 28 April 2025: the Liberals 169, the Conservatives 144, the Bloc 22, the NDP 7, the Greens 1
+  // (each riding's winner from the Elections Canada count); for a game that began before the election
+  ca: {
+    date: '2025-04-28',
+    primary: { ALP: 43.88, COAL: 41.42, NDP: 6.3, BQ: 6.31, GRN: 1.22, PPC: 0.67, IND: 0.11, OTH: 0.1 },
+    winners: CA_2025_WINNERS,
+  },
   // the United States midterms, 3 November 2026: Democrats about 56% of the House vote to 42%, and 260
   // districts to 175 (each district's winner from the results map)
   us: {

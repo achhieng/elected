@@ -405,8 +405,22 @@ export function caProvPack(code: CaProv) {
 
 /** The federal pack (the House of Commons). */
 const FED_BOOK = bookFor('ca', 'Ottawa', 'Canada', 'CA', 'Rural Canada', 2.4, [[/the provincial/g, 'the federal'], [/provincial/g, 'federal']]);
+/** The House going into 2025 (elected 20 September 2021), on the 2025 ridings, for a game that
+ *  starts before the 28 April 2025 election. */
+import { CA_PRE_HOLDERS } from './caPre';
+const CA_PRE_2021 = {
+  electionDate: '2025-04-28',
+  base: { baseYear: 2021, baseElection: '2021-09-20', baseLabel: '2021 federal election', govSince: '2015-11-04', upperSince: ['2021-09-20', '2021-09-20'] as [string, string] },
+  statewide: { ALP: 32.62, LIB: 33.74, NDP: 17.82, BQ: 7.64, GRN: 2.33, PPC: 4.94 },
+  primary: { ALP: 32.62, COAL: 33.74, GRN: 2.33, ONP: 0, IND: 0.2, OTH: 0.4, BQ: 7.64, NDP: 17.82, PPC: 4.94 },
+  tpp: 49.15,
+  holders: CA_PRE_HOLDERS,
+  lc: {},
+  turnout: 62.6,
+};
 export const CA_PACK = {
   ...FED_BOOK,
+  pre: CA_PRE_2021,
   fundingTax: [
     { id: 'tax.top', label: 'Top income tax rate (33%)', min: 0, max: 6, step: 1, default: 0, unit: 'pts', left: 2, right: 0, help: 'About C$1.2bn a year per point', perUnit: { a: 1.2, g: -0.01, j: -0.4, e: -0.25, grp: { biz: -0.4, wk: -0.2 }, ln: 'tax:income' } },
     { id: 'tax.gst', label: 'GST (5%)', min: 0, max: 2, step: 1, default: 0, unit: 'pts', left: 0, right: 1, help: 'About C$9bn a year per point', perUnit: { a: 9, g: -0.05, j: -1, i: 0.3, e: 0.1, grp: { low: -0.8, ret: -0.5, fam: -0.4 }, ln: 'tax:gst' } },
