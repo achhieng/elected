@@ -12,6 +12,7 @@ import act from './actGeo.json';
 import nt from './ntGeo.json';
 import nz from './nzGeo.json';
 import us from './usGeo.json';
+import ca from './caGeo.json';
 
 export interface GeoPanel {
   id: string;
@@ -47,10 +48,17 @@ const ALL: Record<JurId, GeoData> = {
   wa: wa as unknown as GeoData, sa: sa as unknown as GeoData, tas: tas as unknown as GeoData, act: act as unknown as GeoData, nt: nt as unknown as GeoData, nz: nz as unknown as GeoData, us: us as unknown as GeoData,
   // filled in for the state being played (data/usState.ts)
   usst: { width: 1000, height: 700, panels: [], seats: {}, source: '' },
+  ca: ca as unknown as GeoData,
+  // filled in for the province being played (data/canada.ts)
+  caprov: { width: 1000, height: 700, panels: [], seats: {}, source: '' },
 };
 /** Replace the US State map with a state's. */
 export function setUsStateGeo(g: GeoData) {
   ALL.usst = g;
+}
+/** Replace the Canadian province map with a province's. */
+export function setCaProvGeo(g: GeoData) {
+  ALL.caprov = g;
 }
 export const GEO: GeoData = { ...FED };
 export function setGeo(id: JurId) {

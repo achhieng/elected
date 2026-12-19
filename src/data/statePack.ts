@@ -8,6 +8,7 @@ import { JUR, type JurId, type StateJur } from '../engine/jur';
 import type { Party } from './parties';
 import { NZ_PACK } from './nz';
 import { US_PACK } from './us';
+import { CA_PACK, caProvPack } from './canada';
 
 export interface StatePack {
   primary: Record<string, number>;
@@ -51,6 +52,8 @@ export interface StatePack {
   inPlay: string[];
   economy: { unemployment: number; inflation: number; cashRate: number; growth: number; wages: number; budget: number };
   turnout: number;
+  /** Canada: the leaders in office, by party (the member's name as the member list has it) */
+  leaders?: Record<string, string>;
 }
 
 const NSW_BRANCH: Record<string, { name: string; blurb: string; short?: string }> = {
@@ -99,6 +102,9 @@ export const PACKS: Record<StateJur, StatePack> = {
   us: { ...US_PACK, extraParties: [] } as unknown as StatePack,
   // replaced with the state being played (data/usState.ts)
   usst: { ...US_PACK, extraParties: [] } as unknown as StatePack,
+  ca: { ...CA_PACK, extraParties: [] } as unknown as StatePack,
+  // replaced with the province being played (engine/jurisdiction.ts)
+  caprov: { ...caProvPack('ON'), extraParties: [] } as unknown as StatePack,
 };
 
 /** The current state's data (New South Wales outside a state game, so lookups never fail). */

@@ -127,6 +127,20 @@ export const HERITAGE_NAMES: Record<string, NamePool> = {
     last: ['Smith', 'Miller', 'Wilson', 'Anderson', 'Taylor', 'Thomas', 'Moore', 'Martin', 'Thompson', 'White', 'Clark', 'Lewis', 'Walker', 'Hall', 'Allen', 'Young', 'King', 'Wright', 'Hill', 'Scott', 'Green', 'Adams', 'Baker', 'Nelson', 'Campbell', 'Parker', 'Evans', 'Edwards', 'Collins', 'Stewart', 'Morris', 'Rogers', 'Cook', 'Morgan', 'Bell', 'Cooper', 'Peterson', 'Bailey', 'Reed', 'Kelly', 'Howard', 'Cox', 'Ward', 'Richardson', 'Watson', 'Brooks', 'Wood', 'James', 'Bennett', 'Gray', 'Hughes', 'Price', 'Sanders', 'Myers', 'Long', 'Ross', 'Foster', 'Powell', 'Jenkins', 'Perry', 'Russell', 'Sullivan', 'Fisher', 'Henderson', 'Coleman', 'Patterson', 'Hamilton', 'Graham', 'Reynolds', 'Wallace', 'Cole', 'West', 'Jordan', 'Owens', 'Ellis', 'Harrison', 'Gibson', 'McDonald', 'Marshall', 'Wells', 'Simpson', 'Stone', 'Tucker', 'Hunt', 'Crawford', 'Boyd', 'Mason', 'Warren', 'Dixon', 'Burns', 'Gordon', 'Shaw', 'Holmes', 'Rice', 'Hunter', 'Black', 'Daniels', 'Palmer', 'Mills', 'Hicks', 'Ferguson', 'Snyder', 'Hoffman', 'Schmidt', 'Becker', 'Wagner', 'Kowalski', 'Novak', 'Larson', 'Olson', 'Hansen'],
     weight: 0,
   },
+  'French-Canadian': {
+    f: ['Isabelle', 'Geneviève', 'Mélanie', 'Nathalie', 'Julie', 'Marie-Ève', 'Catherine', 'Sophie', 'Valérie', 'Annie', 'Caroline', 'Émilie', 'Josée', 'Chantal', 'Sylvie', 'Véronique', 'Stéphanie', 'Audrey', 'Karine', 'Marie-Claude'],
+    m: ['Jean-François', 'Mathieu', 'Martin', 'François', 'Sébastien', 'Éric', 'Patrick', 'Stéphane', 'Simon', 'Alexandre', 'Philippe', 'Louis', 'Pierre-Luc', 'Guillaume', 'Marc-André', 'Yves', 'Benoît', 'Jean', 'Denis', 'Gabriel'],
+    last: ['Tremblay', 'Gagnon', 'Roy', 'Côté', 'Bouchard', 'Gauthier', 'Morin', 'Lavoie', 'Fortin', 'Gagné', 'Ouellet', 'Pelletier', 'Bélanger', 'Lévesque', 'Bergeron', 'Leblanc', 'Paquette', 'Girard', 'Simard', 'Boucher', 'Caron', 'Beaulieu', 'Cloutier', 'Dubé', 'Poirier', 'Fournier', 'Lapointe', 'Leclerc', 'Lefebvre', 'Poulin', 'Thibault', 'St-Pierre', 'Nadeau', 'Martel', 'Gilbert', 'Hébert', 'Desjardins', 'Vachon', 'Labelle', 'Dufour'],
+    languages: ['French (native)'],
+    weight: 0,
+  },
+  'First Nations': {
+    f: ['Wanda', 'Mary', 'Cheryl', 'Angela', 'Carol', 'Ashley', 'Kayla', 'Shannon', 'Nicole', 'Dawn'],
+    m: ['Wab', 'Joseph', 'Cody', 'Wayne', 'Robert', 'Darren', 'Ryan', 'Clayton', 'Ernie', 'Kevin'],
+    last: ['Bellegarde', 'Kinew', 'Fontaine', 'Littlechild', 'Desjarlais', 'Cardinal', 'Thunder', 'Bear', 'Sinclair', 'Courchene', 'Starblanket', 'Morin', 'Grey Eyes', 'Okemaw', 'Ross'],
+    languages: ['Cree (conversational)', 'Ojibwe (conversational)'],
+    weight: 0,
+  },
   Other: { f: A_F, m: A_M, last: A_LAST, weight: 0.3 },
 };
 

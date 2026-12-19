@@ -12,6 +12,7 @@ import act from './actSeats.json';
 import nt from './ntSeats.json';
 import nz from './nzSeats.json';
 import us from './usSeats.json';
+import ca from './caSeats.json';
 
 export const SEAT_LISTS: Record<JurId, SeatData[]> = {
   federal: fed as unknown as SeatData[],
@@ -27,14 +28,17 @@ export const SEAT_LISTS: Record<JurId, SeatData[]> = {
   us: us as unknown as SeatData[],
   // filled in for the state being played (data/usState.ts)
   usst: [],
+  ca: ca as unknown as SeatData[],
+  // filled in for the province being played (data/canada.ts)
+  caprov: [],
 };
 /** The state code of each state parliament ('WA'), and the parliament of each state code. */
-export const STATE_CODE: Record<Exclude<JurId, 'federal'>, string> = { nsw: 'NSW', vic: 'VIC', qld: 'QLD', wa: 'WA', sa: 'SA', tas: 'TAS', act: 'ACT', nt: 'NT', nz: 'NZ', us: 'US', usst: 'US-STATE' };
+export const STATE_CODE: Record<Exclude<JurId, 'federal'>, string> = { nsw: 'NSW', vic: 'VIC', qld: 'QLD', wa: 'WA', sa: 'SA', tas: 'TAS', act: 'ACT', nt: 'NT', nz: 'NZ', us: 'US', usst: 'US-STATE', ca: 'CA', caprov: 'CA-PROV' };
 export const JUR_OF_STATE: Record<string, Exclude<JurId, 'federal'>> = Object.fromEntries(Object.entries(STATE_CODE).map(([j, c]) => [c, j])) as Record<string, Exclude<JurId, 'federal'>>;
 /** A sensible home seat in each parliament when nothing better is known (the capital's centre). */
-export const DEFAULT_SEAT: Record<JurId, string> = { federal: 'parramatta', nsw: 'parramatta', vic: 'melbourne', qld: 'south-brisbane', wa: 'perth', sa: 'adelaide', tas: 'clark-1', act: 'kurrajong-1', nt: 'port-darwin', nz: 'wellington-central', us: 'ny-12', usst: 'pa-h1' };
+export const DEFAULT_SEAT: Record<JurId, string> = { federal: 'parramatta', nsw: 'parramatta', vic: 'melbourne', qld: 'south-brisbane', wa: 'perth', sa: 'adelaide', tas: 'clark-1', act: 'kurrajong-1', nt: 'port-darwin', nz: 'wellington-central', us: 'ny-12', usst: 'pa-h1', ca: 'ottawa-centre', caprov: 'on-toronto-centre' };
 /** The federal division for a capital-city default, per parliament. */
-export const DEFAULT_FED: Record<JurId, string> = { federal: 'parramatta', nsw: 'parramatta', vic: 'melbourne', qld: 'brisbane', wa: 'perth', sa: 'adelaide', tas: 'clark', act: 'canberra', nt: 'solomon', nz: '', us: '', usst: '' };
+export const DEFAULT_FED: Record<JurId, string> = { federal: 'parramatta', nsw: 'parramatta', vic: 'melbourne', qld: 'brisbane', wa: 'perth', sa: 'adelaide', tas: 'clark', act: 'canberra', nt: 'solomon', nz: '', us: '', usst: '', ca: 'ottawa-centre', caprov: 'ottawa-centre' };
 
 /**
  * Te Pāti Māori stands electorate candidates only in the seven Māori electorates (voters anywhere can

@@ -44,6 +44,22 @@ export const BIRTHPLACES: Record<string, string[]> = {
   NT: ['Darwin', 'Alice Springs', 'Katherine', 'Palmerston'],
 };
 /** Where Americans are born: a few cities in each state. */
+/** Canadian towns by province, for members' birthplaces. */
+export const CA_BIRTHPLACES: Record<string, string[]> = {
+  ON: ['Toronto', 'Ottawa', 'Hamilton', 'London', 'Kitchener', 'Windsor', 'Sudbury', 'Thunder Bay', 'Kingston', 'Barrie', 'Oshawa', 'Sault Ste. Marie', 'Peterborough', 'Mississauga', 'Brampton'],
+  QC: ['Montréal', 'Québec City', 'Laval', 'Gatineau', 'Sherbrooke', 'Trois-Rivières', 'Saguenay', 'Rimouski', 'Lévis', 'Drummondville', 'Rouyn-Noranda', 'Granby'],
+  BC: ['Vancouver', 'Victoria', 'Surrey', 'Burnaby', 'Kelowna', 'Kamloops', 'Nanaimo', 'Prince George', 'Abbotsford', 'Chilliwack'],
+  AB: ['Calgary', 'Edmonton', 'Red Deer', 'Lethbridge', 'Medicine Hat', 'Grande Prairie', 'Fort McMurray', 'Camrose'],
+  SK: ['Regina', 'Saskatoon', 'Prince Albert', 'Moose Jaw', 'Swift Current', 'Yorkton', 'North Battleford'],
+  MB: ['Winnipeg', 'Brandon', 'Steinbach', 'Thompson', 'Portage la Prairie', 'Selkirk', 'Dauphin'],
+  NB: ['Moncton', 'Saint John', 'Fredericton', 'Bathurst', 'Edmundston', 'Miramichi', 'Dieppe'],
+  NS: ['Halifax', 'Dartmouth', 'Sydney', 'Truro', 'New Glasgow', 'Yarmouth', 'Antigonish', 'Kentville'],
+  PE: ['Charlottetown', 'Summerside', 'Montague', 'Souris', 'Alberton'],
+  NL: ["St. John's", 'Corner Brook', 'Gander', 'Grand Falls-Windsor', 'Mount Pearl', 'Labrador City', 'Happy Valley-Goose Bay'],
+  YT: ['Whitehorse', 'Dawson City'],
+  NT: ['Yellowknife', 'Inuvik', 'Hay River'],
+  NU: ['Iqaluit', 'Rankin Inlet', 'Cambridge Bay'],
+};
 export const US_BIRTHPLACES: Record<string, string[]> = {
   AL: ['Birmingham', 'Montgomery', 'Mobile', 'Huntsville'], AK: ['Anchorage', 'Fairbanks', 'Juneau'], AZ: ['Phoenix', 'Tucson', 'Mesa', 'Flagstaff'], AR: ['Little Rock', 'Fayetteville', 'Fort Smith'],
   CA: ['Los Angeles', 'San Diego', 'San Jose', 'San Francisco', 'Fresno', 'Sacramento', 'Oakland', 'Bakersfield', 'Long Beach', 'Riverside'], CO: ['Denver', 'Colorado Springs', 'Aurora', 'Pueblo'],

@@ -153,7 +153,8 @@ const STATE_SURGE: Record<string, number> = { nsw: 0.85, qld: 1.05, wa: 0.85, sa
  * New Zealand has no One Nation and is left alone.
  */
 export function realMood(jur: string, baseDate: string, date: string): Partial<Mood> | null {
-  if (jur === 'nz') return null;
+  // One Nation's surge is Australian: New Zealand and Canada have their own polls
+  if (jur === 'nz' || jur === 'ca' || jur === 'caprov') return null;
   if (jur === 'federal' || jur === 'vic') {
     const t = jur === 'vic' ? REAL_VIC_TRACK : REAL_FED_TRACK;
     const from = baseDate < t[0].date ? t[0].date : baseDate;
