@@ -15580,3 +15580,14 @@ input[type="range"] { accent-color: var(--ink, #121212); }
 
 /* the game's version, at the foot of the start screen */
 .em-version { margin: 10px 0 0; font-size: 11px; letter-spacing: .06em; color: rgba(238, 243, 238, .42); text-align: center; font-variant-numeric: tabular-nums; }
+
+/* 2.4: the Parliament view keeps clear of the floating panels, so the far ends of the chamber are not hidden */
+.game.map-first:has(.right.drawer) .parliament-view { padding-right: 386px; }
+.game.map-first:has(.left.drawer) .parliament-view { padding-left: 340px; }
+.parliament-view .hemicycle.westminster { max-height: 62vh; }
+
+/* 2.4: the state / province pickers in the character creator stay inside the Play In box (a long
+   option no longer widens the select over the name fields) */
+.jur-pick { min-width: 0; max-width: 100%; }
+.jur-pick .us-statepick { display: flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 100%; margin-top: 6px; }
+.jur-pick .us-statepick select { display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
