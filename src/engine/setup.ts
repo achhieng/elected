@@ -11,7 +11,7 @@ import { OUTLETS, UNIONS, LOBBIES } from '../data/names';
 import { Rng, seedFrom } from './rng';
 import { runIrv } from './preferential';
 import { SEATS, SEAT_BY_ID, STATES, calibrate, seatStateDefaults, seatOutcome, flowFor, STATE_NAMES, heldMargin, normalise } from './model';
-import { generatePerson, addHistory, newId, fullName } from './people';
+import { generatePerson, addHistory, newId, fullName, randomAvatar } from './people';
 import { ensureSenators, syncSenate } from './senate';
 import { ideologyOf, ideologyLabel } from './ideology';
 import type { AvatarSpec, BeliefPick, ElectionRecord, GameState, Person, Settings, SkillId, Stats } from './types';
@@ -65,6 +65,22 @@ export const START_DATES: Record<Settings['start'], string> = {
 };
 export let FIRST_ELECTION = '2028-05-20';
 /** Start dates for each state parliament: an election-year start and a campaign start. */
+/** Give a generated person a real name (Canada's members): the given name decides the gender. */
+const FEMALE_FIRST = new Set('Abby Adriana Alana Alexandra Aliya Alison Amanda Amy Andrea Angela Anita Ann Anna Anne Annie Arielle Barbara Becky Bonnie Brenda Brianne Bridget Camille Carla Carmen Caroline Catherine Chantal Chloe Christine Chrystia Cindy Claire Claudia Colleen Corey-Ann Dana Danielle Darlene Dawn Deborah Debbie Diane Donna Doris Elisabeth Elizabeth Ellen Ellis Emily Emma Erin Eve Fiona France Francine Gabrielle Geneviève Ginette Hannah Heather Helena Iqra Isabelle Jacqueline Jagrup Jane Janet Jenna Jennifer Jessica Jill Jo-Ann Joanne Jodie Joëlle Josée Joy Julie Karen Karina Kate Kathleen Kathy Katie Kelly Kendra Kerry Kim Kirsty Kristina Laila Laura Lauren Laurie Leah Lena Lianne Linda Lindsay Lisa Lori Louise Lucie Lydia Lyne Mandy Marie Marie-Claude Marie-France Marilyn Marit Martine Mary Maryam Megan Melanie Mélanie Melissa Michelle Mona Monique Nancy Natalie Nathalie Natilien Nicole Niki Pam Pamela Patricia Patty Paula Rachel Rachael Rebecca Rechie Ruba Ruby Sandra Sara Sarah Shannon Sharon Sherry Shelby Sonia Sophie Stephanie Stéphanie Susan Suzanne Sylvie Tamara Tanya Teresa Tracy Valérie Vanessa Véronique Victoria Wendy Yasmin Zoe'.split(' '));
+function nameAs(p: Person, name: string, rng: Rng) {
+  const parts = name.trim().split(/\s+/);
+  const particles = new Set(['de', 'du', 'des', 'van', 'von', 'la', 'le', 'St.', 'Mac']);
+  let cut = parts.length - 1;
+  while (cut > 1 && particles.has(parts[cut - 1])) cut--;
+  p.first = parts.slice(0, Math.max(1, cut)).join(' ');
+  p.last = parts.slice(Math.max(1, cut)).join(' ') || p.last;
+  const given = p.first.split(/[\s-]/)[0];
+  const g = FEMALE_FIRST.has(given) || FEMALE_FIRST.has(p.first) ? 'Female' : 'Male';
+  if (g !== p.gender) {
+    p.gender = g;
+    p.avatar = randomAvatar(rng, g, 2026 - p.born, p.heritage);
+  }
+}
 export const STATE_STARTS: Partial<Record<JurId, { year: string; campaign: string }>> = {
   nsw: { year: '2026-07-06', campaign: '2027-01-25' },
   vic: { year: '2026-01-05', campaign: '2026-10-12' },
@@ -76,11 +92,14 @@ export const STATE_STARTS: Partial<Record<JurId, { year: string; campaign: strin
   nt: { year: '2028-01-03', campaign: '2028-07-10' },
   nz: { year: '2026-01-05', campaign: '2026-09-21' },
   us: { year: '2026-01-05', campaign: '2026-09-01' },
+  ca: { year: '2029-01-01', campaign: '2029-08-20' },
 };
 /** Start dates and polling day for each parliament: NSW votes on 27 March 2027, Victoria on 28 November 2026. */
 export function setStartDates(id: JurId) {
   const st = STATE_STARTS[id];
-  if (st) Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', ...st });
+  // Canada starts now: the parliaments as they stand in December 2026
+  if (id === 'ca' || id === 'caprov') Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
+  else if (st) Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', ...st });
   else Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', year: '2028-01-03', campaign: '2028-04-10' });
   FIRST_ELECTION = id === 'federal' ? '2028-05-20' : statePollingDay(id, FIRST_STATE_ELECTION[id] ?? 2027);
 }
@@ -187,8 +206,9 @@ function baseline2025(state: GameState, pre2025 = false, statePre?: ReturnType<t
   const partySeats: Record<string, number> = {};
   for (const d of SEATS) {
     const s = state.seats[d.id];
-    const turnout = 0.9;
-    const formal = Math.round(d.enrolment * turnout * 0.95);
+    // Canada: voting is voluntary (68.7% in the 2025 federal election); rejected ballots are under 1%
+    const turnout = JUR.canada ? Math.max(0.3, Math.min(0.85, (pack().turnout + ((d.demo.medianAge - 41) * 0.6 + (d.demo.income - 100) * 0.08)) / 100)) : 0.9;
+    const formal = Math.round(d.enrolment * turnout * (JUR.canada ? 0.993 : 0.95));
     // before the 2025 election the record is the 2022 result on the new boundaries
     const n = pre2025 ? NOTIONAL_2022[d.id] : stateNotionals?.[d.id];
     const prim = n?.primaries ?? d.primaries;
@@ -209,7 +229,7 @@ function baseline2025(state: GameState, pre2025 = false, statePre?: ReturnType<t
       tppAlp: n?.tppAlp ?? d.tppAlp,
       enrolment: d.enrolment,
       turnout: turnout * 100,
-      informal: 5,
+      informal: JUR.canada ? 0.7 : 5,
       formal,
       prevHolder: holder,
       estimated: d.estimated,
@@ -404,6 +424,9 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     if (rng.chance(0.18)) m.firstElected = by;
     const byElection = (d as { byElection?: string }).byElection;
     if (byElection) m.firstElected = +byElection.slice(0, 4);
+    // Canada: the real member for the riding (as the House or the legislature lists them)
+    const real = (d as { member?: string }).member;
+    if (JUR.canada && real) nameAs(m, real, rng);
     s.memberId = m.id;
     s.firstTermHolder = m.firstElected >= by;
     if (d.list) addHistory(m, JUR.baseElection, `Elected as a ${parties[s.holder]?.name ?? s.holder} list MP at the ${JUR.baseLabel}`);
@@ -431,6 +454,19 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     addHistory(p, JUR.upperSince[1], JUR.state ? 'Elected to the Legislative Council' : `Senator for ${st}`);
     return p;
   };
+  // Canada: the real leaders, by name (a leader without a seat leads from outside the House)
+  const caLead = JUR.canada ? pack().leaders ?? {} : undefined;
+  const caLeader = (party: string, fallback: () => Person) => {
+    const name = caLead?.[party];
+    if (!name) return fallback();
+    const found = Object.values(state.people).find((p) => p.seatId && p.party === party && fullName(p) === name);
+    if (found) return found;
+    const anyone = Object.values(state.people).find((p) => p.seatId && fullName(p) === name);
+    if (anyone) return anyone;
+    const p = generatePerson(state, rng, { party, state: JUR.code, year, minAge: 40, maxAge: 66, quality: rng.range(6, 8) });
+    nameAs(p, name, rng);
+    return p;
+  };
   const alpMps = mpsOf('ALP');
   const coalMps = mpsOf(['LIB', 'LNP', 'CLP']);
   // a state that starts with a Coalition government (Queensland: the LNP since October 2024)
@@ -439,17 +475,26 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   const oppMps = coalGov ? alpMps : coalMps;
   const safe = alpMps.filter((p) => SEAT_BY_ID[p.seatId!].tppAlp > 58);
   // the Prime Minister leads the largest governing party (a coalition partner's MPs serve under them)
-  const pm = best(coalGov ? coalMps : safe.length ? safe : alpMps);
+  const pm = caLeader(coalGov ? 'LIB' : 'ALP', () => best(coalGov ? coalMps : safe.length ? safe : alpMps));
   pm.quality = Math.max(pm.quality, 7);
   setLeader(coalGov ? 'LIB' : 'ALP', pm, 'Prime Minister');
-  const opp = best(oppMps);
+  const opp = caLeader(coalGov ? 'ALP' : 'LIB', () => best(oppMps));
   opp.quality = Math.max(opp.quality, 6);
   setLeader(coalGov ? 'ALP' : 'LIB', opp, 'Leader of the Opposition');
   if (coalGov && pm.party !== 'LIB') state.leaders[pm.party] = pm.id;
   if (!coalGov && opp.party !== 'LIB') state.leaders[opp.party] = opp.id;
   const natMps = mpsOf('NAT');
   if (natMps.length) setLeader('NAT', best(natMps), 'Leader of The Nationals');
-  if (JUR.state) {
+  if (JUR.canada) {
+    // the other parties' leaders: their member who leads, or the leader outside the House
+    for (const party of pack().inPlay) {
+      if (party === 'ALP' || party === 'LIB' || party === 'IND' || !state.parties[party]) continue;
+      const mps = mpsOf(party);
+      if (!caLead?.[party] && !mps.length) continue;
+      const p = caLeader(party, () => best(mps));
+      setLeader(party, p, `Leader of the ${state.parties[party]?.name ?? party}`);
+    }
+  } else if (JUR.state) {
     // the Greens' parliamentary leader sits in the Assembly; One Nation leads from the Council
     // (Queensland has no Council: its One Nation leader is the party's state leader, outside Parliament)
     const home = JUR.vic ? 'NVR' : JUR.code;

@@ -194,14 +194,16 @@ export function preferredAllLeaders(w: GameState): { undecided: number; rows: { 
   const base = currentPreferred(w);
   const prim = w.national.primary as Record<string, number>;
   const minors: { id: string; party: string; share: number; role: 'minor' }[] = [];
-  const nz = w.settings?.jurisdiction === 'nz';
+  const nzOnly = w.settings?.jurisdiction === 'nz';
+  const ca = w.settings?.jurisdiction === 'ca' || w.settings?.jurisdiction === 'caprov';
+  const nz = nzOnly || ca;
   // New Zealand's polls name every party leader (ACT's, New Zealand First's, Te Pāti Māori's ...)
   const pairs: [string, string][] = nz ? Object.keys(prim).filter((b) => !['ALP', 'COAL', 'IND', 'OTH'].includes(b)).map((b) => [b, b]) : [['GRN', 'GRN'], ['ONP', 'ONP']];
   for (const [bloc, party] of pairs) {
     const v = prim[bloc] ?? 0;
     const id = w.leaders[party];
     const p = w.people[id ?? ''];
-    if (v < (nz ? 2.5 : 10) || !p || p.id === w.government.pmId || p.id === w.government.oppLeaderId) continue;
+    if (v < (nzOnly ? 2.5 : ca ? 6 : 10) || !p || p.id === w.government.pmId || p.id === w.government.oppLeaderId) continue;
     const appr = Math.max(12, Math.min(62, 30 + (v - 10) * 1.1 + (p.quality - 5) * 2));
     minors.push({ id: p.id, party, share: nz ? Math.max(1, Math.min(12, v * 0.45 + (p.quality - 5) * 0.5)) : Math.max(2, appr * 0.16), role: 'minor' });
   }

@@ -2,7 +2,7 @@ import { US_STATE, US_STATE_NAMES } from '../data/us';
 import { usNight, callRaces } from './usa';
 import { nationalLocalBoost } from './seatPartyVote';
 import { partyVoteOf } from './mmp';
-import { JUR } from './jur';
+import { JUR, localZone } from './jur';
 // Election-night count simulation: booths report in time order (ordinary
 // polling places, then pre-poll centres, then postals), the 2CP count follows
 // the primaries, and seats are projected with booth-matched swings.
@@ -526,7 +526,7 @@ export function clockLabel(clock: number) {
   const ampm = h >= 12 ? 'pm' : 'am';
   const hh = h % 12 === 0 ? 12 : h % 12;
   const t = `${hh}:${String(mm).padStart(2, '0')}${ampm}`;
-  if (day === 0 || (day === 1 && m < 360)) return t + (JUR.presidential ? ' ET' : ' AEST');
+  if (day === 0 || (day === 1 && m < 360)) return t + (JUR.presidential ? ' ET' : JUR.canada ? ` ${localZone(JUR.id, '2029-10-15')}` : ' AEST');
   return `Day ${day} after polling day · ${t}`;
 }
 

@@ -650,6 +650,8 @@ export interface Settings {
   jurisdiction: JurId;
   /** the United States: the state whose legislature is played (or runs beside Congress) */
   usState?: string;
+  /** Canada: the province whose legislature is played (or runs beside the House of Commons) */
+  caProv?: string;
   seed: string;
   /** MP deaths, resignations, retirements and lost whips during the term */
   lifeEvents?: 'off' | 'low' | 'normal' | 'high';

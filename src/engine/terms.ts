@@ -1,3 +1,5 @@
+import { JURISDICTIONS } from './jur';
+import { DEFAULT_PARTIES } from '../data/parties';
 // The vocabulary of a NSW game. The engine writes federal terms internally (offices such as
 // "Prime Minister" double as keys); these rules turn them into the state's terms for display,
 // and bake them into a career history when a player leaves NSW for federal politics.
@@ -654,6 +656,7 @@ export const USST_TERMS: [RegExp, string][] = [
 
 /** The rules for a parliament (empty for the federal Parliament). */
 export function termsFor(jur: string): [RegExp, string][] {
+  if (jur === 'ca' || jur === 'caprov') return caTerms(jur).filter(([, to]) => to !== '\uE200$&\uE201');
   return jur === 'nsw' ? NSW_TERMS : jur === 'vic' ? VIC_TERMS : jur === 'qld' ? QLD_TERMS : jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : jur === 'usst' ? USST_TERMS : PLACE_TERMS[jur] ?? [];
 }
 
@@ -681,6 +684,7 @@ function rawTerms(jur: string, t: string) {
   if (jur === 'nsw') return nswText(t);
   if (jur === 'vic') return vicText(t);
   if (jur === 'qld') return qldText(t);
+  if (jur === 'ca' || jur === 'caprov') return caText(jur, t);
   let out = t;
   for (const [re, to] of jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : jur === 'usst' ? USST_TERMS : PLACE_TERMS[jur] ?? []) out = out.replace(re, to);
   return out;
@@ -693,4 +697,216 @@ export function termsText(jur: string, t: string) {
   const masked = t.replace(protectRe, (m) => `\uE000${kept.push(m) - 1}\uE001`);
   if (!kept.length) return rawTerms(jur, t);
   return rawTerms(jur, masked).replace(/\uE000(\d+)\uE001/g, (_, i) => kept[+i]);
+}
+
+// ================================================================ Canada
+/** Canada: the House of Commons or a provincial legislature. The engine's Labor and Coalition are the
+ *  parliament's two main parties (the Liberals and the Conservatives in Ottawa, the NDP and the PCs in
+ *  Ontario, the PQ and the Liberals in Québec ...), so the rules are built from the party roster in
+ *  play. Electorates are ridings, pre-selection is the nomination, shadow ministers are critics, and
+ *  there is no two-party-preferred count. */
+const CA_CACHE = new Map<string, [RegExp, string][]>();
+function caTerms(jur: string): [RegExp, string][] {
+  const J = JURISDICTIONS[jur as 'ca'];
+  const alp = DEFAULT_PARTIES.find((p) => p.id === 'ALP');
+  const lib = DEFAULT_PARTIES.find((p) => p.id === 'LIB');
+  const key = `${jur}|${J.code}|${alp?.name}|${lib?.name}`;
+  const hit = CA_CACHE.get(key);
+  if (hit) return hit;
+  const prov = jur === 'caprov';
+  const place = prov ? J.name : 'Canada';
+  const title = J.memberTitle ?? 'MP';
+  const house = prov ? J.house : 'House of Commons';
+  const aShort = alp?.short ?? 'Liberals';
+  const lShort = lib?.short ?? 'Conservatives';
+  const aName = alp?.name ?? 'Liberal Party';
+  const lName = lib?.name ?? 'Conservative Party';
+  const aAbbr = alp?.abbr ?? aShort;
+  const lAbbr = lib?.abbr ?? lShort;
+  const ppc = DEFAULT_PARTIES.find((p) => p.id === 'PPC' || p.id === 'PCQ' || p.id === 'ONEBC' || p.id === 'SKU');
+  const rules: [RegExp, string][] = [
+    // offices
+    [/Prime Minister of Australia/g, prov ? `Premier of ${place}` : 'Prime Minister of Canada'],
+    ...(prov ? ([[/Deputy Prime Minister/g, 'Deputy Premier'], [/Prime Ministership/g, 'Premiership'], [/Prime Minister(?! of Canada)/g, 'Premier']] as [RegExp, string][]) : []),
+    [/Shadow Treasurer/g, 'Finance Critic'],
+    [/Shadow Minister for /g, 'Critic for '],
+    [/Shadow Minister/g, 'Critic'],
+    [/Shadow Cabinet/g, 'Shadow Cabinet'],
+    [/\bTreasurer\b/g, 'Minister of Finance'],
+    [/Opposition Leader/g, 'Leader of the Opposition'],
+    [/Governor-General/g, 'Governor General'],
+    ...(prov ? ([[/\bGovernor\b(?! General)/g, 'Lieutenant Governor']] as [RegExp, string][]) : []),
+    [/Question Time/g, 'Question Period'],
+    [/Senate [Ee]stimates/g, 'committee hearings'],
+    [/\bMinister for /g, 'Minister of '],
+    // the members and the house
+    [/\b[Ss]tate (?=MPs?\b)/g, ''],
+    [/\bMPs\b/g, `${title}s`],
+    [/\bMP\b/g, title],
+    [/\bMLAs\b/g, `${title}s`],
+    [/\bMLA\b/g, title],
+    [/House of Representatives and the Senate/g, house],
+    [/House of Representatives/g, house],
+    [/\bthe House of Reps\b/g, `the ${house}`],
+    ...(!prov ? ([[/Legislative Assembly/g, 'House of Commons']] as [RegExp, string][]) : []),
+    [/Legislative Council/g, 'Senate'],
+    [/[Hh]ung parliament/g, 'minority parliament'],
+    [/[Hh]ung Parliament/g, 'Minority Parliament'],
+    // ridings and nominations
+    [/Electoral [Dd]ivisions/g, 'Ridings'],
+    [/[Ee]lectoral divisions/g, 'ridings'],
+    [/Electoral [Dd]ivision\b/g, 'Riding'],
+    [/electoral division\b/g, 'riding'],
+    [/Electoral [Dd]istricts/g, 'Ridings'],
+    [/electoral districts/g, 'ridings'],
+    [/Electoral [Dd]istrict\b/g, 'Riding'],
+    [/electoral district\b/g, 'riding'],
+    [/\bElectorates\b/g, 'Ridings'],
+    [/\belectorates\b/g, 'ridings'],
+    [/\bElectorate\b/g, 'Riding'],
+    [/\belectorate\b/g, 'riding'],
+    [/\bDivisions\b(?= \(|$)/g, 'Ridings'],
+    [/\bPRE-?SELECTIONS?\b/g, (m: string) => (m.endsWith('S') ? 'NOMINATIONS' : 'NOMINATION')] as unknown as [RegExp, string],
+    [/\bPre-Selection\b/g, 'Nomination'],
+    [/\bPreselected\b/g, 'Nominated'],
+    [/\bpreselected\b/g, 'nominated'],
+    [/\bPreselections\b/g, 'Nominations'],
+    [/\bpreselections\b/g, 'nominations'],
+    [/\bPreselection\b/g, 'Nomination'],
+    [/\bpreselection\b/g, 'nomination'],
+    [/\bPre-selection\b/g, 'Nomination'],
+    [/\bpre-selection\b/g, 'nomination'],
+    [/how-to-vote cards?/g, (m: string) => (m.endsWith('s') ? 'campaign flyers' : 'campaign flyer')] as unknown as [RegExp, string],
+    [/polling booths/g, 'polling stations'],
+    [/polling booth/g, 'polling station'],
+    [/Polling [Bb]ooths/g, 'Polling Stations'],
+    // the vote: first past the post, no preferences counted
+    [/[Tt]wo-party[- ]preferred/g, (m: string) => (m[0] === 'T' ? 'Two-Party Share' : 'two-party share')] as unknown as [RegExp, string],
+    [/Two-Party Preferred/g, 'Two-Party Share'],
+    [/two-candidate[- ]preferred/gi, 'head-to-head'],
+    [/Primary Vote/g, 'Popular Vote'],
+    [/Primary vote/g, 'Popular vote'],
+    [/primary vote/g, 'popular vote'],
+    [/after preferences/g, 'head to head'],
+    // the commission, the capital and the country
+    [/Australian Electoral Commission/g, J.commission],
+    [/\bthe AEC\b/g, J.commission],
+    [/\bAEC\b/g, J.commission],
+    [/Parliament House, Canberra/g, prov ? `${J.street}, ${place}` : 'Parliament Hill, Ottawa'],
+    [/Parliament House/g, prov ? J.street.replace(/^the /, '') : 'Parliament Hill'],
+    [/Canberra [Pp]ress [Gg]allery/g, 'Parliamentary Press Gallery'],
+    [/\bCanberra\b/g, 'Ottawa'],
+    [/Cabinet of Australia/g, prov ? `Executive Council of ${place}` : 'Cabinet of Canada'],
+    [/Government of Australia/g, 'Government of Canada'],
+    [/the Australian Government/g, prov ? 'the federal government' : 'the Government of Canada'],
+    [/Australian Government/g, prov ? 'Federal Government' : 'Government of Canada'],
+    [/Reserve Bank of Australia/g, 'Bank of Canada'],
+    [/Reserve Bank\b/g, 'Bank of Canada'],
+    [/\bRBA\b/g, 'Bank of Canada'],
+    [/Australian Taxation Office/g, 'Canada Revenue Agency'],
+    [/\bATO\b/g, 'CRA'],
+    [/Centrelink/g, 'Service Canada'],
+    [/\bNDIS\b/g, 'disability supports'],
+    [/\bHECS(?:-HELP)?\b/g, 'student loans'],
+    [/\bTAFEs\b/g, 'colleges'],
+    [/(^|[A-Z][\w’']* |[.:!?] )TAFE\b/g, '$1College'],
+    [/\bTAFE\b/g, 'college'],
+    [/stamp duty/g, 'land transfer tax'],
+    [/Stamp [Dd]uty/g, 'Land Transfer Tax'],
+    [/\bpokies\b/g, 'VLTs'],
+    [/Aboriginal and Torres Strait Islander/g, 'First Nations, Inuit and Métis'],
+    [/Aboriginal/g, 'Indigenous'],
+    [/Closing the Gap/g, 'Reconciliation'],
+    [/the Commonwealth Government/g, 'the federal government'],
+    [/Commonwealth Broadcasting Service/g, 'Dominion Broadcasting Service'],
+    [/\bthe Commonwealth\b/g, prov ? 'Ottawa' : 'the federal government'],
+    [/sausage sizzle/g, 'pancake breakfast'],
+    [/\btalkback radio\b/g, 'talk radio'],
+    [/\btalkback\b/g, 'talk radio'],
+    [/the footy final/g, 'the Stanley Cup final'],
+    [/\bfooty\b/g, 'hockey'],
+    [/\bute\b/g, 'pickup truck'],
+    // states and provinces
+    [/\bState Vote\b/g, 'Provincial Vote'],
+    [/\b[Bb]y State\b/g, (m: string) => (m[0] === 'B' ? 'By Province' : 'by province')] as unknown as [RegExp, string],
+    ...((prov
+      ? [
+          [/\bStatewide\b/g, 'Province-wide'],
+          [/\bstatewide\b/g, 'province-wide'],
+          [/\b[Ss]tate [Bb]udget\b/g, (m: string) => (m[0] === 'S' ? 'Provincial Budget' : 'provincial budget')],
+          [/\bState [Gg]overnment\b/g, 'Provincial Government'],
+          [/\bstate government\b/g, 'provincial government'],
+          [/\bState election\b/g, 'Provincial election'],
+          [/\bState Election\b/g, 'Provincial Election'],
+          [/\bstate election\b/g, 'provincial election'],
+          [/\bstate seats\b/g, 'ridings'],
+          [/\bstate MPs\b/g, `${title}s`],
+          [/\bthe state's\b/g, "the province's"],
+          [/\bthe state’s\b/g, 'the province’s'],
+          [/\bacross the state\b/g, 'across the province'],
+          [/\bin the state\b/g, 'in the province'],
+          [/\bState Polls\b/g, 'Provincial Polls'],
+          [/\bgross state product\b/gi, 'provincial GDP'],
+          [/\bGSP\b/g, 'GDP'],
+        ]
+      : [
+          [/\bStatewide\b/g, 'Nationwide'],
+          [/\bstatewide\b/g, 'nationwide'],
+          [/\bState [Ee]lection\b/g, 'Federal Election'],
+          [/\bstate election\b/g, 'federal election'],
+          [/\bstates and territories\b/g, 'provinces and territories'],
+          [/\bState and Territory\b/g, 'Province and Territory'],
+          [/\bgross state product\b/gi, 'gross domestic product'],
+          [/\bGSP\b/g, 'GDP'],
+        ]) as unknown as [RegExp, string][]),
+    // the parties
+    [/Pauline Hanson's One Nation/g, ppc?.name ?? 'the populist right'],
+    [/One Nation/g, ppc?.short ?? 'the populist right'],
+    [/Australian Labor Party/g, '\uE100'],
+    [/Labor Party/g, '\uE100'],
+    [/\bLabor\b/g, '\uE101'],
+    [/\bALP\b/g, '\uE102'],
+    [/Liberal(?:-National)? Coalition/g, '\uE104'],
+    [/\bthe Coalition\b(?! (?:agreement|partners?|talks|deal|negotiations)\b)/g, 'the \uE104'],
+    [/\bThe Coalition\b(?! (?:agreement|partners?|talks|deal|negotiations)\b)/g, 'The \uE104'],
+    [/\bCoalition\b(?! (?:agreement|partners?|talks|deal|negotiations|Avenir)\b)/g, '\uE104'],
+    [/\bL\/NP\b/g, '\uE105'],
+    [/\bLNP\b/g, '\uE105'],
+    [/\uE100/g, aName],
+    [/\uE101/g, aShort],
+    [/\uE102/g, aAbbr],
+    [/\uE104/g, lShort],
+    [/\uE105/g, lAbbr],
+    [/\bthe the\b/g, 'the'],
+    // plural party names take plural verbs ("Liberals retain", "PCs lead")
+    [/\b(Liberals|Conservatives|PCs|Greens|New Democrats) (retains|gains|wins|holds|leads|trails|takes|loses)\b/g, (_m: string, p: string, v: string) => `${p} ${v === 'loses' ? 'lose' : v.slice(0, -1)}`] as unknown as [RegExp, string],
+    [/\bThe the\b/g, 'The'],
+    // backgrounds
+    [/Anglo-(?:American|Australian)/g, 'English Canadian'],
+    [/Irish-Australian/g, 'Irish Canadian'],
+    [/Scottish-Australian/g, 'Scottish Canadian'],
+    [/French-Canadian/g, 'French Canadian'],
+    // the country
+    [/Australians\b/g, 'Canadians'],
+    [/(?<![-\w])Australian\b(?! National University)/g, 'Canadian'],
+    [/\bAustralia\b/g, 'Canada'],
+    [/\bA\$/g, 'C$'],
+  ];
+  const out = idempotent(rules);
+  // the parliament's own party names are never rewritten
+  const names = DEFAULT_PARTIES.flatMap((p) => [p.name, p.abbr]).filter((x): x is string => !!x && x.length > 2);
+  const alt = names.sort((x, y) => y.length - x.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const keep = alt ? new RegExp(`(?<![\\w])(?:${alt})(?![\\w])`, 'g') : null;
+  const wrapped: [RegExp, string][] = keep ? [[keep, '\uE200$&\uE201'] as [RegExp, string], ...out] : out;
+  CA_CACHE.set(key, wrapped);
+  return wrapped;
+}
+function caText(jur: string, t: string) {
+  let out = t;
+  const rules = caTerms(jur);
+  const kept: string[] = [];
+  const [first, ...rest] = rules;
+  if (first && first[1] === '\uE200$&\uE201') out = out.replace(first[0], (m) => `\uE200${kept.push(m) - 1}\uE201`);
+  for (const [re, to] of first && first[1] === '\uE200$&\uE201' ? rest : rules) out = out.replace(re, to);
+  return out.replace(/\uE200(\d+)\uE201/g, (_, i) => kept[+i]);
 }

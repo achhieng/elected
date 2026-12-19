@@ -1,4 +1,4 @@
-import { usWeekly } from './usa';
+import { usWeekly, usNoOneNation } from './usa';
 import { usPrimaryWeekly } from './usPrimary';
 import { steerToReal } from './realSteer';
 import { factionWeekly } from './subfaction';
@@ -182,6 +182,8 @@ function weekly(s: GameState, rng: Rng) {
   if (JUR.presidential) usPrimaryWeekly(s, rng);
   primaryWeekly(s, rng);
   if (JUR.presidential) usWeekly(s, rng);
+  // Canada has no One Nation: its weekly share goes back to the Canadian parties
+  if (JUR.canada) usNoOneNation(s);
   fillCandidacies(s, rng);
   breakingTick(s, rng);
   unrestWeekly(s, rng);

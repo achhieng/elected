@@ -1,3 +1,4 @@
+import { CA_PROV_NAMES } from '../data/canada';
 // Seat-level vote model: previous result + national swing + state swing +
 // seat-specific effects (campaigning, candidates, incumbency, personal vote).
 import { US_STATE_NAMES } from '../data/us';
@@ -61,6 +62,7 @@ for (const d of SEATS) {
   if (d.estimated.includes('OTH')) d.estimated.push(...Object.keys(w));
 }
 export const SEAT_BY_ID: Record<string, SeatData> = Object.fromEntries(SEATS.map((s) => [s.id, s]));
+const CA_ORDER = ['BC', 'AB', 'SK', 'MB', 'ON', 'QC', 'NB', 'NS', 'PE', 'NL', 'YT', 'NT', 'NU'];
 export const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
 const FED_ALL = [...FED_SEATS];
 const FED_STATES = [...STATES];
@@ -69,7 +71,7 @@ export const STATE_NAMES: Record<string, string> = {
   NI: 'North Island', SI: 'South Island', MAO: 'Māori Electorates', LIST: 'Party List',
   NMR: 'Northern Metropolitan', NEMR: 'North-Eastern Metropolitan', SMR: 'Southern Metropolitan', SEMR: 'South-Eastern Metropolitan', WMR: 'Western Metropolitan', EVR: 'Eastern Victoria', NVR: 'Northern Victoria', WVR: 'Western Victoria',
 };
-const AU_STATE_NAMES = { WA: 'Western Australia', SA: 'South Australia' };
+const AU_STATE_NAMES = { WA: 'Western Australia', SA: 'South Australia', NT: 'Northern Territory' };
 export let MAJORITY = 76;
 
 /** Swap the lower house between the House of Representatives and the NSW Legislative Assembly. */
@@ -79,9 +81,9 @@ export function setSeatsFor(id: JurId) {
   for (const k of Object.keys(SEAT_BY_ID)) delete SEAT_BY_ID[k];
   for (const d of list) SEAT_BY_ID[d.id] = d;
   if (id === 'nz') for (let i = 1; i <= 70; i++) SEAT_BY_ID[`list-${i}`] ??= listPlace(i);
-  STATES.splice(0, STATES.length, ...(id === 'nz' ? ['NI', 'SI', 'MAO'] : id === 'us' ? Object.keys(US_STATE_NAMES).filter((c) => c !== 'DC') : id === 'usst' ? [...new Set(list.map((d) => d.state))] : id === 'vic' ? VIC_REGION_IDS : id === 'federal' ? FED_STATES : [STATE_CODE[id]]));
+  STATES.splice(0, STATES.length, ...(id === 'ca' ? CA_ORDER.filter((c) => list.some((d) => d.state === c)) : id === 'caprov' ? [...new Set(list.map((d) => d.state))] : id === 'nz' ? ['NI', 'SI', 'MAO'] : id === 'us' ? Object.keys(US_STATE_NAMES).filter((c) => c !== 'DC') : id === 'usst' ? [...new Set(list.map((d) => d.state))] : id === 'vic' ? VIC_REGION_IDS : id === 'federal' ? FED_STATES : [STATE_CODE[id]]));
   // the United States shares some two-letter codes with Australia (WA, SA? no: WA is Washington)
-  Object.assign(STATE_NAMES, id === 'us' || id === 'usst' ? US_STATE_NAMES : AU_STATE_NAMES);
+  Object.assign(STATE_NAMES, id === 'us' || id === 'usst' ? US_STATE_NAMES : id === 'ca' || id === 'caprov' ? CA_PROV_NAMES : AU_STATE_NAMES);
   MAJORITY = Math.floor(list.length / 2) + 1;
 }
 

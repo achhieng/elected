@@ -446,7 +446,7 @@ export const focusProgress = (s: GameState) => {
 };
 
 /** "National Focus" in a nation, "State Focus" in a state or territory. */
-export const FOCUS_WORD = () => (JUR.state && !JUR.nation ? 'State' : 'National');
+export const FOCUS_WORD = () => (JUR.id === 'caprov' ? 'Provincial' : JUR.state && !JUR.nation ? 'State' : 'National');
 
 /** The tree as it reads in this jurisdiction: states run hospitals and land tax, not borders or company tax. */
 const STATE_TEXT: Record<string, { name?: string; desc?: string }> = {

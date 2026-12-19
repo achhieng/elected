@@ -21,6 +21,35 @@ import { SEAT_LISTS } from '../data/allSeats';
 import { setUsStateGeo } from '../data/geo';
 import { JURISDICTIONS, FIRST_STATE_ELECTION, US_STATE_CODE } from './jur';
 import { STATE_STARTS } from './setup';
+import { CA_FED_PARTIES, CA_LEGIS, CA_PROV_SEATS, CA_PROV_GEO, caProvJur, caProvPack, type CaProv } from '../data/canada';
+import { CA_PROV_CODE, CA_NEXT, COAL_NAME, COAL_SHORT } from './jur';
+import { setCaProvGeo } from '../data/geo';
+
+/** The Canada Province scenario: set the tables to the province being played (once per province). */
+let CA_CONFIGURED = '';
+export function configureCaProv(code: string) {
+  if (CA_CONFIGURED === code || !CA_LEGIS[code as CaProv]) return;
+  CA_CONFIGURED = code;
+  const c = code as CaProv;
+  Object.assign(JURISDICTIONS.caprov, caProvJur(c));
+  JURISDICTIONS.caprov.memberTitle = CA_LEGIS[c].member;
+  // the main party of the right in this legislature (the PCs, the UCP, the Sask Party, the Quebec Liberals ...)
+  const right = CA_LEGIS[c].parties.find((p) => p.id === 'LIB')!;
+  COAL_NAME.caprov = right.short;
+  COAL_SHORT.caprov = right.short.length <= 4 ? right.short.toUpperCase() : (right.abbr ?? right.short.slice(0, 3).toUpperCase());
+  SEAT_LISTS.caprov = CA_PROV_SEATS[c];
+  setCaProvGeo(CA_PROV_GEO[c]);
+  PACKS.caprov = { ...caProvPack(c), extraParties: [] } as unknown as (typeof PACKS)['caprov'];
+  const next = CA_LEGIS[c].next;
+  CA_NEXT[c] = next;
+  FIRST_STATE_ELECTION.caprov = +next.slice(0, 4);
+  STATE_STARTS.caprov = { year: `${+next.slice(0, 4) - 1}-01-04`, campaign: addDaysIso(next, -60) };
+}
+const addDaysIso = (iso: string, d: number) => {
+  const x = new Date(iso + 'T00:00:00Z');
+  x.setUTCDate(x.getUTCDate() + d);
+  return x.toISOString().slice(0, 10);
+};
 
 /** The US State scenario: set the tables to the state being played (once per state). */
 let CONFIGURED = '';
@@ -48,8 +77,8 @@ let FED_NAMES: Record<string, { name: string; blurb: string; short: string }> | 
 let AU_PARTIES: typeof DEFAULT_PARTIES | undefined;
 let AU_MINORS: string[] | undefined;
 /** The parties of the country being played: Australia's, New Zealand's or the United States'. */
-let ROSTER: 'au' | 'nz' | 'us' = 'au';
-function setRoster(want: 'au' | 'nz' | 'us') {
+let ROSTER: string = 'au';
+function setRoster(want: string) {
   AU_PARTIES ??= structuredClone(DEFAULT_PARTIES);
   AU_MINORS ??= [...MINOR_PARTIES];
   if (want === ROSTER) return;
@@ -60,6 +89,12 @@ function setRoster(want: 'au' | 'nz' | 'us') {
   } else if (want === 'us') {
     swap(DEFAULT_PARTIES, [...structuredClone(US_PARTIES), ...keep]);
     swap(MINOR_PARTIES, ['GRN', 'LBT']);
+  } else if (want.startsWith('ca')) {
+    // Canada: the federal parties, or the province's own
+    const code = want.slice(3);
+    const list = code ? CA_LEGIS[code as CaProv].parties : CA_FED_PARTIES;
+    swap(DEFAULT_PARTIES, [...structuredClone(list), ...keep]);
+    swap(MINOR_PARTIES, list.filter((p) => p.id !== 'ALP' && p.id !== 'LIB').map((p) => p.id));
   } else {
     swap(DEFAULT_PARTIES, structuredClone(AU_PARTIES));
     swap(MINOR_PARTIES, [...AU_MINORS]);
@@ -71,14 +106,15 @@ export function applyJurisdiction(id: JurId = 'federal') {
   if (!isJur(id)) id = 'federal';
   FED ??= { primary: { ...PRIMARY_2025 }, senate: structuredClone(SENATE_2025), departments: [...DEPARTMENTS], laws: [...STARTING_LAWS], ministry: [...MINISTRY], salience: { ...BASE_SALIENCE } };
   if (id === 'usst') configureUsState(US_STATE_CODE);
+  if (id === 'caprov') configureCaProv(CA_PROV_CODE);
   setJur(id);
-  setRoster(id === 'nz' ? 'nz' : id === 'us' || id === 'usst' ? 'us' : 'au');
+  setRoster(id === 'nz' ? 'nz' : id === 'us' || id === 'usst' ? 'us' : id === 'ca' ? 'ca' : id === 'caprov' ? `ca-${CA_PROV_CODE}` : 'au');
   const st = JUR.state;
   const P = pack(id);
   // the state's colours (see src/nsw-theme.css; every state parliament shares them)
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('jur-nsw', st);
-    for (const j of ['vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt', 'nz', 'us']) document.documentElement.classList.toggle(`jur-${j}`, id === j || (j === 'us' && id === 'usst'));
+    for (const j of ['vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt', 'nz', 'us', 'ca']) document.documentElement.classList.toggle(`jur-${j}`, id === j || (j === 'us' && id === 'usst') || (j === 'ca' && id === 'caprov'));
   }
   setSeatsFor(id);
   setGeo(id);
@@ -94,9 +130,9 @@ export function applyJurisdiction(id: JurId = 'federal') {
   replace(BASE_SALIENCE, st ? P.salience : FED.salience);
   // the parties' state branches
   FED_NAMES ??= Object.fromEntries((AU_PARTIES ?? DEFAULT_PARTIES).map((p) => [p.id, { name: p.name, blurb: p.blurb, short: p.short }]));
-  if (id !== 'nz' && id !== 'us' && id !== 'usst') for (const p of DEFAULT_PARTIES) Object.assign(p, FED_NAMES[p.id] ?? {}, st && P.branch[p.id] ? P.branch[p.id] : {});
+  if (id !== 'nz' && id !== 'us' && id !== 'usst' && id !== 'ca' && id !== 'caprov') for (const p of DEFAULT_PARTIES) Object.assign(p, FED_NAMES[p.id] ?? {}, st && P.branch[p.id] ? P.branch[p.id] : {});
   // parties that stand only in one state (Sustainable Australia in NSW, Democratic Labour in Victoria)
-  for (const x of id === 'nz' || id === 'us' || id === 'usst' ? [] : ALL_EXTRA_PARTIES) {
+  for (const x of id === 'nz' || id === 'us' || id === 'usst' || id === 'ca' || id === 'caprov' ? [] : ALL_EXTRA_PARTIES) {
     const want = st && P.extraParties.some((e) => e.id === x);
     const i = DEFAULT_PARTIES.findIndex((p) => p.id === x);
     if (want && i < 0) DEFAULT_PARTIES.push(structuredClone(P.extraParties.find((e) => e.id === x)!));

@@ -1,4 +1,4 @@
-import { US_STATE_CODE } from './jur';
+import { US_STATE_CODE, CA_PROV_CODE } from './jur';
 // Moving between parliaments. A state MP can resign to run for a federal seat, and a federal MP
 // can quit Canberra for Macquarie Street. The parliament the player leaves is frozen (compressed
 // into the save) exactly as they left it: their seat goes to a by-election and any leadership
@@ -9,7 +9,7 @@ import { crossCampaignWeek, crossCampaignChoices, crossCampaignLabel } from './c
 import LZ from 'lz-string';
 import { JUR, JURISDICTIONS, calledBanner, calledTitle, JUR_IDS, JUR_TAG, NEWS_TAG, COAL_NAME, ELECTION_NAME, electionScope, statePollingDay, FIRST_STATE_ELECTION, electionPhrase, type JurId } from './jur';
 import { SEAT_LISTS, DEFAULT_SEAT, DEFAULT_FED } from '../data/allSeats';
-import { applyJurisdiction, configureUsState, partiesInPlay } from './jurisdiction';
+import { applyJurisdiction, configureUsState, configureCaProv, partiesInPlay } from './jurisdiction';
 import { newGame, nextElectionAfter, playerPersonalVote, fmtDate, type CreatorConfig } from './setup';
 import { SEAT_BY_ID, STATE_NAMES, projectAll } from './model';
 import { nextWeek } from './tick';
@@ -166,7 +166,7 @@ export function markBackground(o: GameState) {
 }
 
 /** The parliaments running in the background of a game set in one of them. */
-export const otherJurs = (j: JurId): JurId[] => (j === 'us' ? ['usst'] : j === 'usst' ? ['us'] : JURISDICTIONS[j]?.nation ? [] : JUR_IDS.filter((x) => x !== j));
+export const otherJurs = (j: JurId): JurId[] => (j === 'us' ? ['usst'] : j === 'usst' ? ['us'] : j === 'ca' ? ['caprov'] : j === 'caprov' ? ['ca'] : JURISDICTIONS[j]?.nation ? [] : JUR_IDS.filter((x) => x !== j));
 const mainOf = (s: GameState) => (s.settings.jurisdiction ?? 'federal') as JurId;
 
 /** Run something with the module tables set to another parliament (the game's own one restored after). */
@@ -190,12 +190,14 @@ function homeSeat(s: GameState, to: JurId) {
   const here = me.seatId ? SEAT_BY_ID[me.seatId] : undefined;
   const from = mainOf(s);
   // the federal division the player lives in
-  const fed = from === 'federal' || from === 'us' ? me.seatId : (here as unknown as { fed?: string })?.fed;
+  const fed = from === 'federal' || from === 'us' || from === 'ca' ? me.seatId : (here as unknown as { fed?: string })?.fed;
   if (to === 'federal') return fed ?? DEFAULT_FED[from];
   if (to === 'us') return fed ?? 'ny-12';
+  if (to === 'ca') return fed ?? 'ottawa-centre';
   if (to === 'usst') configureUsState(US_STATE_CODE);
+  if (to === 'caprov') configureCaProv(CA_PROV_CODE);
   const list = SEAT_LISTS[to] as unknown as { id: string; fed?: string }[];
-  return list.find((d) => d.fed === fed)?.id ?? (to === 'usst' ? list[0]?.id : undefined) ?? DEFAULT_SEAT[to];
+  return list.find((d) => d.fed === fed)?.id ?? (to === 'usst' || to === 'caprov' ? list[0]?.id : undefined) ?? DEFAULT_SEAT[to];
 }
 
 /** A fresh other parliament, at today's date, with the player in it only as a party member at home. */
