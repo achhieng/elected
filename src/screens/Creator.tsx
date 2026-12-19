@@ -206,7 +206,7 @@ function JurisdictionPicker({ value, onChange, compact, aboutOnly, usState, onUs
             <select value={caProv ?? 'ON'} onChange={(e) => onCaProv?.(e.target.value)}>
               {CA_PROVS.map((c) => (
                 <option key={c} value={c}>
-                  {CA_LEGIS[c].name} — {CA_LEGIS[c].houseShort} ({CA_LEGIS[c].member}s)
+                  {CA_LEGIS[c].name} ({CA_LEGIS[c].member}s)
                 </option>
               ))}
             </select>
@@ -1168,7 +1168,7 @@ function SettingsTab({ cfg, up }: TabProps) {
   return (
     <div className="col" style={{ gap: 4 }}>
       {j === 'ca' || j === 'caprov'
-        ? opt('start', 'Start Date', [['jan2025', 'January 2027 (Now)'], ['year', `${fmtDate(START_DATES.year, { month: 'long', year: 'numeric' })} (Election Year)`], ['campaign', `${fmtDate(START_DATES.campaign, { month: 'long', year: 'numeric' })} (Campaign)`]], `\u2060The parliament starts as it stands in December 2026, with its real members. The next ${electionPhrase(j)} is due on ${fmtDate(FIRST_ELECTION)} under the fixed-date law, unless one is called sooner.`)
+        ? opt('start', 'Start Date', [...((j === 'ca' ? [['jan2025', 'January 2025 (Trudeau’s last weeks)'], ['term', 'January 2027 (Now)']] : [['jan2025', 'January 2027 (Now)']]) as ['jan2025' | 'term', string][]), ['year' as const, `${fmtDate(START_DATES.year, { month: 'long', year: 'numeric' })} (Election Year)`], ['campaign' as const, `${fmtDate(START_DATES.campaign, { month: 'long', year: 'numeric' })} (Campaign)`]], cfg.settings.start === 'jan2025' && j === 'ca' ? '\u2060January 2025: Justin Trudeau has said he will go. The House elected in 2021 sits with its real MPs; Mark Carney wins the Liberal leadership on 9 March and calls the election for 28 April, with the real candidates in every riding, then the by-elections and floor-crossings of 2025 and 2026 as they happened (unless you change them).' : `\u2060The parliament starts as it stands in December 2026, with its real members. The next ${electionPhrase(j)} is due on ${fmtDate(FIRST_ELECTION)} under the fixed-date law, unless one is called sooner.`)
         : j === 'nsw'
         ? opt('start', 'Start Date', [['jan2025', 'January 2025'], ['term', 'July 2025 (Mid-Term)'], ['year', 'July 2026 (Budget, Election Ahead)'], ['campaign', 'January 2027 (Campaign)']], '\u2060The next NSW state election is fixed for Saturday 27 March 2027. In January 2025 the federal election of 3 May is still ahead.')
         : j === 'qld'
