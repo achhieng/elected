@@ -15,3 +15,5 @@ Order:
 7. `simplify_live.py` – simplifies the Live Map files (run after steps 3 and 6).
 
 `wiki.py` holds the table reader (`grid()` expands rowspans and colspans) and `common_ca.py` the shared helpers (slugs, areas, estimated demographics, seat records).
+
+8. `build_pre.py` – January 2025: each riding's incumbent going into the 2025 election (party from `m44.txt`, the 44th Parliament's members at dissolution) and its real 2025 candidates and votes (`src/data/caPre2025.json`).
