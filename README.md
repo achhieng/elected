@@ -129,6 +129,7 @@ State and territory parliaments (and local councils, playable senators), double 
 - Provincial results by electoral district and the members of each legislature as of December 2026 (Wikipedia's election and member-list pages, sourced from Elections Ontario, Élections Québec, Elections BC, Elections Alberta, Elections Saskatchewan, Elections Manitoba, Elections New Brunswick, Elections Nova Scotia, Elections PEI and Elections Newfoundland and Labrador).
 - The federal game map from the 2025 results map SVG supplied by the player (with its 20 city insets); provincial maps and every Live Map boundary from Open North's Represent API (simple shapes), and Québec's 2026 map from Élections Québec.
 - Riding demographics are estimated from the riding's kind (urban, suburban, provincial, rural) and province, and are marked as estimates.
+- January 2025: the 44th Parliament's member list (party at dissolution) and each 2025 riding's incumbent from the 2025 results tables; the 45th Parliament's record of seat changes, by-elections and floor-crossings (Wikipedia). Built by `build_pre.py` into `src/data/caPre2025.json`.
 - The build scripts are in `scripts/geo/ca` (see its README).
 
 From the Australian Electoral Commission Tally Room, 2025 federal election (results.aec.gov.au/31496):

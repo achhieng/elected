@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4 (20 December 2026): Real chambers, and Canada from January 2025
+- **The chambers as they really are.** The Parliament view now draws each house as its own room, seen from the public gallery, filling up party by party:
+  - **The US House of Representatives** (and every state House and Assembly): curved rows of leather benches fanning out from the Speaker's rostrum on the blue carpet, the centre aisle, the two party tables and the flag; Democrats on the left as you face the rostrum, Republicans on the right.
+  - **The US Senate** (and every state Senate): a mahogany desk for each senator in curved rows, the starred blue carpet and the blue wall panels.
+  - **The Canadian House of Commons**: two sides of green chairs and desks facing each other, the Speaker's canopied chair, the Table and the Mace, stone walls and stained glass; the government on the Speaker's right, the Official Opposition opposite with the Bloc, the NDP and independents further down.
+  - **The provincial legislatures**: the same facing benches in cream and mahogany with the Canadian and provincial flags (Québec's National Assembly in blue).
+  - Canada's seating plan (Diagram) is the Commons plan: the government's rows below, the opposition's above, the Speaker at the end, the Prime Minister or Premier (P) and the Leader of the Opposition (L) marked, cabinet members dotted.
+- **Canada from January 2025.** A House of Commons game can now start on 6 January 2025, in the House elected in 2021, with every riding's real MP going in (Liberals 157, Conservatives 124, Bloc 33, NDP 24, Greens 2, independents 3 on the 2025 ridings), Justin Trudeau as Prime Minister and the Conservatives twenty points ahead.
+  - Mark Carney wins the Liberal leadership on 9 March and becomes Prime Minister; the polls follow the real path to the snap election of 28 April 2025; every riding's real candidates stand once the writs are out.
+  - The night counts as it really did: Liberals 169, Conservatives 144, Bloc 22, NDP 7, Greens 1 (your own riding is yours to win). Pierre Poilievre loses Carleton and Jagmeet Singh Burnaby Central.
+  - Then the 45th Parliament as it happened, unless you change it: Don Davies leads the NDP; Damien Kurek steps aside and Poilievre wins the Battle River—Crowfoot by-election (18 August 2025); the floor-crossings (d'Entremont, Ma, Jeneroux, Idlout, Gladu); the resignations and the by-elections of 2026 (University—Rosedale, Scarborough Southwest, Terrebonne after the Supreme Court annulled the one-vote result, North Vancouver—Capilano, Chicoutimi—Le Fjord, Beaches—East York, and the six of 7 December); Avi Lewis as NDP leader.
+  - The "January 2027 (Now)" start is still there; the provinces start in January 2027.
+- **Fixes.** The province and state pickers in the character creator no longer stretch over the name fields; the Parliament view keeps clear of the side panels, so the far ends of the chamber are not hidden; the popularity labels name the right levels in American games (State and National); Australian football finals read as championships in Canada.
+
 ## 2.3 (20 December 2026): Canada
 A new scenario: Canada, from January 2027, with the House of Commons and all ten provincial legislatures as they stand in December 2026, with their real members.
 - **The House of Commons.** All 343 ridings on the 2023 representation order (with the 2025 renames), first past the post, from the 2025 federal election results by riding. Mark Carney's Liberal majority (176), Pierre Poilievre's Conservatives as the Official Opposition (138), the Bloc Québécois (21), the NDP (7) and the Greens (1), with the People's Party polled too. Every riding's real MP, and the real party leaders (Avi Lewis and Mike Morrice lead from outside the House). The next fixed-date election is 15 October 2029.
