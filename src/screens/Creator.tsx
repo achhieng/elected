@@ -9,7 +9,8 @@ import { backgroundsFor, SKILLS, SKILL_BUDGET, BELIEFS, BELIEF_LIMIT, BELIEF_POI
 import { DEFAULT_PARTIES, type Party } from '../data/parties';
 import { applyJurisdiction, partiesInPlay } from '../engine/jurisdiction';
 import { pack } from '../data/statePack';
-import { JUR, JURISDICTIONS, electionPhrase, setUsStateCode, type JurId } from '../engine/jur';
+import { JUR, JURISDICTIONS, electionPhrase, setUsStateCode, setCaProvCode, type JurId } from '../engine/jur';
+import { CA_PROVS, CA_LEGIS } from '../data/canada';
 import { US_LEGIS, usStateCodes } from '../data/usState';
 import { US_STATE_NAMES } from '../data/us';
 import { JUR_NAME, JUR_ORDER, JUR_SHORT, JUR_TINT } from '../ui/jurs';
@@ -142,10 +143,15 @@ function initial(): CreatorConfig {
 function initialState(): CreatorConfig {
   const gender = rng.pick(['Female', 'Male']) as Person['gender'];
   const age = rng.int(29, 55);
-  const heritage = rng.weighted(HERITAGES, (h) => (h === 'Anglo-Australian' ? 6 : h === 'Other' ? 0.3 : 1));
+  const caQc = JUR.canada && (JUR.id === 'ca' || JUR.code === 'QC');
+  const heritage = JUR.canada
+    ? rng.weighted(HERITAGES, (h) => (h === 'Anglo-American' ? 6 : h === 'French-Canadian' ? (caQc ? 3 : 1) : ['Irish-Australian', 'Scottish-Australian', 'Italian', 'Chinese', 'Indian', 'Punjabi', 'Ukrainian', 'Filipino', 'German', 'First Nations'].includes(h) ? 0.6 : 0))
+    : rng.weighted(HERITAGES, (h) => (h === 'Anglo-Australian' ? 6 : h === 'Other' ? 0.3 : 1));
   const seat = rng.pick(SEATS.filter((s) => !s.list && (s.holder !== 'ALP' || rng.chance(0.4))));
   const right = seat.state === 'QLD' ? 'LNP' : seat.state === 'NT' ? 'CLP' : 'LIB';
-  const party = seat.holder === 'NAT' && seat.state !== 'QLD' ? 'NAT' : seat.holder === 'ONP' && rng.chance(0.5) ? 'ONP' : rng.pick(['ALP', right, 'ALP', 'GRN', right]);
+  // Canada: a party of the parliament (the federal parties, or the province's own)
+  const caParties = JUR.canada ? DEFAULT_PARTIES.filter((x) => x.id !== 'IND' && x.id !== 'OTH' && !x.custom && (x.id !== 'BQ' || seat.state === 'QC')).map((x) => x.id) : [];
+  const party = JUR.canada ? (rng.chance(0.75) ? rng.pick(['ALP', 'LIB']) : rng.pick(caParties)) : seat.holder === 'NAT' && seat.state !== 'QLD' ? 'NAT' : seat.holder === 'ONP' && rng.chance(0.5) ? 'ONP' : rng.pick(['ALP', right, 'ALP', 'GRN', right]);
   const p = DEFAULT_PARTIES.find((x) => x.id === party)!;
   const faction = p.factions.length ? rng.pick(p.factions).id : '';
   return {
@@ -157,7 +163,7 @@ function initialState(): CreatorConfig {
 }
 
 /** Choose the parliament. Every parliament runs alongside the one you choose, week by week. */
-function JurisdictionPicker({ value, onChange, compact, aboutOnly, usState, onUsState }: { value: JurId; onChange: (j: JurId) => void ; compact?: boolean; aboutOnly?: boolean; usState?: string; onUsState?: (code: string) => void }) {
+function JurisdictionPicker({ value, onChange, compact, aboutOnly, usState, onUsState, caProv, onCaProv }: { value: JurId; onChange: (j: JurId) => void ; compact?: boolean; aboutOnly?: boolean; usState?: string; onUsState?: (code: string) => void; caProv?: string; onCaProv?: (code: string) => void }) {
   const about: Record<JurId, string> = {
     federal: 'House of Representatives (150 seats) and the Senate. The federal election is on 3 May 2025 (the next is due by 2028).',
     nsw: 'NSW Legislative Assembly (93 seats) and Legislative Council. Fixed four-year terms: the next state election is on 27 March 2027.',
@@ -170,12 +176,44 @@ function JurisdictionPicker({ value, onChange, compact, aboutOnly, usState, onUs
     act: 'ACT Legislative Assembly: 25 members, five from each of five electorates, elected by Hare-Clark, one house, and a Labor minority government with the Greens. You run on your party’s ticket in an electorate: the party wins a seat per quota and its strongest candidates take them. Fixed terms: the next territory election is on 21 October 2028.',
     nt: 'NT Legislative Assembly (25 divisions), one house, and a Country Liberal government elected in 2024. Fixed terms: the next territory election is on 26 August 2028.',
     usst: 'A state legislature: the state House (or Assembly) elected every two years in most states, the state Senate, and a Governor elected statewide. Real seat counts and party strength from January 2025; the districts are drawn for the game from the state’s congressional districts.',
+    ca: 'The House of Commons: 343 ridings, first past the post, as it stands in December 2026: a Liberal majority under Mark Carney (176 seats), the Conservatives under Pierre Poilievre the Official Opposition, the Bloc Québécois and the NDP. Fixed elections: the next is due on 15 October 2029, unless one is called sooner.',
+    caprov: 'A provincial legislature: one house elected first past the post, with a Premier. Every province as it stands in December 2026, with its members, parties and last election by riding.',
     us: 'The United States Congress: the House of Representatives (435 districts, first past the post, every two years) and the Senate (100, a third elected every two years), with a Republican President. The midterms are on 3 November 2026; the presidential election on 7 November 2028.',
   };
   // a country played on its own (New Zealand) has one parliament to choose
   const own = JURISDICTIONS[value]?.nation;
   const us = value === 'us' || value === 'usst';
-  if (aboutOnly) return <p className="tiny muted jur-about" data-noloc>{about[value]}{us ? ' Congress and your state’s legislature run alongside each other week by week; you can move between them later.' : own ? '' : ' Whichever you choose, the other parliaments run alongside it week by week.'}</p>;
+  const ca = value === 'ca' || value === 'caprov';
+  if (aboutOnly) return <p className="tiny muted jur-about" data-noloc>{about[value]}{ca ? ' The House of Commons and your province’s legislature run alongside each other week by week; you can move between them later.' : us ? ' Congress and your state’s legislature run alongside each other week by week; you can move between them later.' : own ? '' : ' Whichever you choose, the other parliaments run alongside it week by week.'}</p>;
+  if (ca)
+    return (
+      <div className={`setting jur-pick ${compact ? 'compact' : ''}`} data-noloc>
+        <div>
+          <b className="small">Play In</b>
+          {!compact && <div className="tiny muted">{about[value]}</div>}
+        </div>
+        <div className="segctl jur-grid">
+          <button className={value === 'ca' ? 'on' : ''} style={value === 'ca' ? { background: JUR_TINT.ca, borderColor: JUR_TINT.ca, color: '#fff' } : undefined} onClick={() => onChange('ca')}>
+            Federal (House of Commons)
+          </button>
+          <button className={value === 'caprov' ? 'on' : ''} style={value === 'caprov' ? { background: JUR_TINT.caprov, borderColor: JUR_TINT.caprov, color: '#fff' } : undefined} onClick={() => onChange('caprov')}>
+            Provincial (Legislature)
+          </button>
+        </div>
+        {value === 'caprov' && (
+          <label className="small us-statepick">
+            Province{' '}
+            <select value={caProv ?? 'ON'} onChange={(e) => onCaProv?.(e.target.value)}>
+              {CA_PROVS.map((c) => (
+                <option key={c} value={c}>
+                  {CA_LEGIS[c].name} — {CA_LEGIS[c].houseShort} ({CA_LEGIS[c].member}s)
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+    );
   if (us)
     return (
       <div className={`setting jur-pick ${compact ? 'compact' : ''}`} data-noloc>
@@ -249,8 +287,19 @@ export function Creator() {
     setCfg((c) => ({ ...c, state: fresh.state, seatId: fresh.seatId, party: fresh.party, faction: fresh.faction, role: 'candidate', beliefs: fresh.beliefs, startVote: undefined, seatSwings: undefined, settings: { ...c.settings, jurisdiction: 'usst', usState: code, start: 'jan2025' } }));
     setParties(structuredClone(DEFAULT_PARTIES));
   };
+  const setCaProv = (code: string) => {
+    setCaProvCode(code);
+    applyJurisdiction('caprov');
+    const fresh = initial();
+    setCfg((c) => ({ ...c, state: fresh.state, seatId: fresh.seatId, party: fresh.party, faction: fresh.faction, role: 'candidate', beliefs: fresh.beliefs, startVote: undefined, seatSwings: undefined, settings: { ...c.settings, jurisdiction: 'caprov', caProv: code, start: 'jan2025' } }));
+    setParties(structuredClone(DEFAULT_PARTIES));
+  };
   const setJur = (j: JurId) => {
     if (j === cfg.settings.jurisdiction) return;
+    if (j === 'caprov') {
+      setCaProv(cfg.settings.caProv ?? 'ON');
+      return;
+    }
     if (j === 'usst') {
       setUsState(cfg.settings.usState ?? (cfg.state && US_LEGIS[cfg.state] ? cfg.state : 'PA'));
       return;
@@ -329,7 +378,7 @@ export function Creator() {
         <div className="creator-body">
           {tab === 'identity' && (
             <>
-              <IdentityTab cfg={cfg} up={up} color={color} picker={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} compact usState={cfg.settings.usState} onUsState={setUsState} />} about={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} aboutOnly />} />
+              <IdentityTab cfg={cfg} up={up} color={color} picker={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} compact usState={cfg.settings.usState} onUsState={setUsState} caProv={cfg.settings.caProv} onCaProv={setCaProv} />} about={<JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} aboutOnly />} />
             </>
           )}
           {tab === 'background' && <BackgroundTab cfg={cfg} up={up} />}
@@ -338,7 +387,7 @@ export function Creator() {
           {tab === 'beliefs' && <BeliefsTab cfg={cfg} up={up} party={party} color={color} />}
           {tab === 'settings' && (
             <>
-              <JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} usState={cfg.settings.usState} onUsState={setUsState} />
+              <JurisdictionPicker value={cfg.settings.jurisdiction} onChange={setJur} usState={cfg.settings.usState} onUsState={setUsState} caProv={cfg.settings.caProv} onCaProv={setCaProv} />
               <SettingsTab cfg={cfg} up={up} />
             </>
           )}
@@ -1118,7 +1167,9 @@ function SettingsTab({ cfg, up }: TabProps) {
   const nv = cfg.startVote ?? (j === 'nsw' ? { ALP: 37, COAL: 35.4, GRN: 9.7, ONP: 1.8 } : j === 'qld' ? { ALP: 32.6, COAL: 41.5, GRN: 9.9, ONP: 8 } : j === 'vic' ? { ALP: 36.7, COAL: 34.4, GRN: 11.5, ONP: 0.3 } : j !== 'federal' ? (() => { const p = pack(j).primary; return { ALP: p.ALP, COAL: p.COAL, GRN: p.GRN, ONP: p.ONP }; })() : { ALP: 34.6, COAL: 31.8, GRN: 12.2, ONP: 6.4 });
   return (
     <div className="col" style={{ gap: 4 }}>
-      {j === 'nsw'
+      {j === 'ca' || j === 'caprov'
+        ? opt('start', 'Start Date', [['jan2025', 'January 2027 (Now)'], ['year', `${fmtDate(START_DATES.year, { month: 'long', year: 'numeric' })} (Election Year)`], ['campaign', `${fmtDate(START_DATES.campaign, { month: 'long', year: 'numeric' })} (Campaign)`]], `\u2060The parliament starts as it stands in December 2026, with its real members. The next ${electionPhrase(j)} is due on ${fmtDate(FIRST_ELECTION)} under the fixed-date law, unless one is called sooner.`)
+        : j === 'nsw'
         ? opt('start', 'Start Date', [['jan2025', 'January 2025'], ['term', 'July 2025 (Mid-Term)'], ['year', 'July 2026 (Budget, Election Ahead)'], ['campaign', 'January 2027 (Campaign)']], '\u2060The next NSW state election is fixed for Saturday 27 March 2027. In January 2025 the federal election of 3 May is still ahead.')
         : j === 'qld'
           ? opt('start', 'Start Date', [['jan2025', 'January 2025'], ['term', 'July 2025 (Mid-Term)'], ['year', 'January 2028 (Election Year)'], ['campaign', 'September 2028 (Campaign)']], '\u2060The next Queensland state election is fixed for Saturday 28 October 2028. The LNP has governed since October 2024. In January 2025 the federal election of 3 May is still ahead.')

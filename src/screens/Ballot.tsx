@@ -97,10 +97,11 @@ export function BallotScreen() {
     const poll = modelPrimaries(g, seatId);
     return [...cands].sort((a, b) => (poll[b.party] ?? 0) - (poll[a.party] ?? 0));
   }, [cands]);
-  const nL = Math.ceil(cards.length / 3);
-  const nR = Math.min(nL, cards.length - nL);
+  // Canada has no how-to-vote cards: a cross in one circle
+  const nL = JUR.canada ? 0 : Math.ceil(cards.length / 3);
+  const nR = JUR.canada ? 0 : Math.min(nL, cards.length - nL);
   const left = cards.slice(0, nL);
-  const bottom = cards.slice(nL, cards.length - nR);
+  const bottom = JUR.canada ? [] : cards.slice(nL, cards.length - nR);
   const right = cards.slice(cards.length - nR).reverse();
   // overlap the side piles so they end roughly level with the bottom of the ballot
   const cardH = 330 + 20 * cards.length;
@@ -120,7 +121,7 @@ export function BallotScreen() {
           <div className="tiny muted">{fmtDate(date)} · Polling day</div>
           <h1>Cast Your Vote</h1>
           <p className="small">
-            You are enrolled in {d.electorate ?? d.name}. {fptp ? 'Put a cross next to one candidate. Whoever has the most votes in the seat wins.' : JUR.nsw ? 'Put 1 next to your first choice. You can number as many other boxes as you like, or none.' : JUR.hareClark ? `Number at least ${need} boxes from 1 in the order of your choice (Hare-Clark: ${JUR.hareClark} members are elected here). You can go on numbering if you like.` : `Number every box from 1 to ${n} in the order of your choice.`} Click a box to give it the next number, click it again to clear it, or type a number while a box is selected.
+            You are enrolled in {d.electorate ?? d.name}. {fptp ? 'Put a cross next to one candidate. Whoever has the most votes in the seat wins.' : JUR.nsw ? 'Put 1 next to your first choice. You can number as many other boxes as you like, or none.' : JUR.hareClark ? `Number at least ${need} boxes from 1 in the order of your choice (Hare-Clark: ${JUR.hareClark} members are elected here). You can go on numbering if you like.` : `Number every box from 1 to ${n} in the order of your choice.`}{fptp ? ' Click a box to mark it; click it again to clear it.' : ' Click a box to give it the next number, click it again to clear it, or type a number while a box is selected.'}
           </p>
         </div>
       </div>
@@ -181,7 +182,7 @@ export function BallotScreen() {
       {bottom.length > 0 && <div className="htv-row">{bottom.map((c, i) => card(c, i))}</div>}
       </div>
       <div className="ballot-actions">
-        <span className={`small ${complete ? '' : 'muted'}`}>{complete ? (fptp ? 'One box marked: your vote is formal.' : (JUR.nsw || JUR.hareClark) && k < n ? `${k === 1 ? 'Just a 1' : `${k} boxes numbered`}: your vote is formal.` : 'Every box is numbered. Your vote is formal.') : `${Object.keys(nums).length} of ${n} boxes numbered`}</span>
+        <span className={`small ${complete ? '' : 'muted'}`}>{complete ? (fptp ? 'One box marked: your vote is formal.' : (JUR.nsw || JUR.hareClark) && k < n ? `${k === 1 ? 'Just a 1' : `${k} boxes numbered`}: your vote is formal.` : 'Every box is numbered. Your vote is formal.') : fptp ? 'No box marked yet' : `${Object.keys(nums).length} of ${n} boxes numbered`}</span>
         <div className="row" style={{ gap: 8 }}>
           <button className="btn" onClick={quickVote} disabled={cast} title="Number every box in your party's how-to-vote order">
             Quick Vote

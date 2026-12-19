@@ -41,9 +41,9 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'ca',
     name: 'Canada',
-    blurb: 'First past the post across ten provinces and three territories, in English and French.',
-    facts: ['343 ridings', 'Minority governments and confidence votes'],
-    ready: false,
+    blurb: 'Win your nomination, take a riding and form a government in the House of Commons or any of the ten provincial legislatures, from the real members and results.',
+    facts: ['343 federal ridings, first past the post, from the 2025 results', 'All ten provinces, from Ontario’s MPPs and Québec’s MNAs to PEI', 'Real parties: Liberals, Conservatives, Bloc, NDP, PQ, CAQ, UCP, Sask Party and more'],
+    ready: true,
     accent: '#a3242b',
   },
 ];
@@ -107,7 +107,7 @@ export function MainMenu() {
               }}
             />
           </nav>
-          <p className="em-fine">Every politician, journalist and pollster is fictional. Seats and results come from official electoral data.</p>
+          <p className="em-fine">Every journalist and pollster is fictional, and so is every politician outside Canada; Canada’s parliaments start with their real members. Seats and results come from official electoral data.</p>
           <p className="em-version">Version {appVersion()}</p>
         </main>
       ) : (
@@ -144,7 +144,7 @@ export function MainMenu() {
   );
 }
 
-function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: 'au' | 'nz' | 'us') => void }) {
+function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: 'au' | 'nz' | 'us' | 'ca') => void }) {
   return (
     <main className="em-pick">
       <header className="em-pick-head">
@@ -158,7 +158,7 @@ function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: '
       </header>
       <div className="em-cards">
         {SCENARIOS.map((sc) => (
-          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as 'au' | 'nz' | 'us') : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
+          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as 'au' | 'nz' | 'us' | 'ca') : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
             <div className="em-card-art" style={{ ['--acc' as string]: sc.accent }}>
               <Flag id={sc.id} />
               {!sc.ready && <span className="em-soon">Coming Soon</span>}

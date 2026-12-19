@@ -65,7 +65,7 @@ export function nightTalk(g: GameState): TalkLine[] {
   const last = lastFederal(g);
   const counted = countedPct(n);
   if (!last || counted < 0.3) return [];
-  const where = JUR.state && !JUR.nation ? 'statewide' : 'nationally';
+  const where = JUR.id === 'caprov' ? 'province-wide' : JUR.state && !JUR.nation ? 'statewide' : 'nationally';
   const govBloc = g.government.bloc === 'labor' ? 'ALP' : 'COAL';
   const oppBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
   const coalParty = Object.keys(g.parties).find((p) => blocOf(p) === 'COAL' && g.parties[p] && !g.parties[p].defunct) ?? 'LIB';
