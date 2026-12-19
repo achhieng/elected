@@ -1,6 +1,6 @@
 # Elected
 
-A political career simulator for Australia (federal, every state and territory), New Zealand and the United States (Congress or any of the 50 state legislatures). Build a politician, win preselection or your primary, campaign, and sit through election nights counted booth by booth (or precinct by precinct), with a live street map of every polling place and district.
+A political career simulator for Australia (federal, every state and territory), New Zealand, the United States (Congress or any of the 50 state legislatures) and Canada (the House of Commons or any of the ten provincial legislatures). Build a politician, win preselection or your primary, campaign, and sit through election nights counted booth by booth (or precinct by precinct), with a live street map of every polling place and district.
 
 It is a static web app (React + TypeScript, built with Vite). The same build runs as a website (GitHub Pages or any static host) and as a desktop app for Windows, macOS and Linux (Electron).
 
@@ -122,6 +122,14 @@ Saved games live in the browser's (or the app's) local storage. Use **Export Sav
 State and territory parliaments (and local councils, playable senators), double dissolutions, and booth-level data from the AEC (booths are generated per seat).
 
 ## Data sources
+
+### Canada (version 2.3)
+
+- Federal results by riding, 2025 general election (Elections Canada, via Wikipedia's results tables), and the House of Commons member list of the 45th Parliament as of December 2026 (floor-crossings and by-elections included), with the 17 riding renames of 2025.
+- Provincial results by electoral district and the members of each legislature as of December 2026 (Wikipedia's election and member-list pages, sourced from Elections Ontario, Élections Québec, Elections BC, Elections Alberta, Elections Saskatchewan, Elections Manitoba, Elections New Brunswick, Elections Nova Scotia, Elections PEI and Elections Newfoundland and Labrador).
+- The federal game map from the 2025 results map SVG supplied by the player (with its 20 city insets); provincial maps and every Live Map boundary from Open North's Represent API (simple shapes), and Québec's 2026 map from Élections Québec.
+- Riding demographics are estimated from the riding's kind (urban, suburban, provincial, rural) and province, and are marked as estimates.
+- The build scripts are in `scripts/geo/ca` (see its README).
 
 From the Australian Electoral Commission Tally Room, 2025 federal election (results.aec.gov.au/31496):
 
