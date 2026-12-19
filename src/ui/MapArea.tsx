@@ -19,6 +19,8 @@ import { partyColor, PartyDot, pct, signed, personName, hemicyclePoints } from '
 import { SEATS, SEAT_BY_ID, MAJORITY, projectAll, lastFederal, heldMargin, heldSeat } from '../engine/model';
 import { COAL_NAME, COAL_SHORT, JUR } from '../engine/jur';
 import { Chamber } from './Chamber';
+import { WestminsterDiagram as CommonsPlan } from './ChamberRooms';
+import { CA_PROV_CODE } from '../engine/jur';
 import { pollAverage } from '../engine/polls';
 import { blocOf, type PollBloc } from '../data/parties';
 import type { GameState } from '../engine/types';
@@ -529,6 +531,7 @@ export function Parliament() {
         {JUR.vic && councilView === 'map' ? <VicCouncilMap g={g} /> : look === 'chamber' ? (
           <Chamber
             upper
+            room={JUR.presidential || JUR.id === 'usst' ? { kind: 'usSenate', theme: 'usSenate' } : undefined}
             leanOf={leanOfParty}
             hover={hover}
             onHover={setHover}
@@ -597,6 +600,9 @@ export function Parliament() {
     }
     return out;
   })();
+  // the American and Canadian houses are drawn as their own rooms; Australia and New Zealand keep the horseshoe
+  const chamberRoom = JUR.presidential || JUR.id === 'usst' ? ({ kind: 'usHouse', theme: 'usHouse' } as const) : JUR.id === 'ca' ? ({ kind: 'commons', theme: 'commons' } as const) : JUR.id === 'caprov' ? ({ kind: 'commons', theme: CA_PROV_CODE === 'QC' ? 'qc' : 'prov' } as const) : undefined;
+  const markOf = (memberId: string) => (memberId === gov.pmId ? 'PM' : memberId === gov.oppLeaderId ? 'L' : undefined);
   const counts: Record<string, number> = {};
   for (const s of seats) counts[s.holder] = (counts[s.holder] ?? 0) + 1;
   if (speakerSeat) counts[g.seats[speakerSeat].holder] = (counts[g.seats[speakerSeat].holder] ?? 0) + 1;
@@ -610,6 +616,7 @@ export function Parliament() {
       </div>
       {look === 'chamber' ? (
         <Chamber
+          room={chamberRoom}
           leanOf={leanOfParty}
           hover={hover}
           onHover={setHover}
@@ -618,8 +625,20 @@ export function Parliament() {
             openWiki(st.vacant ? `seat:${id}` : `person:${st.memberId}`);
           }}
           caption={captionFor(seats.filter((x) => govParties.includes(x.holder)).length + (speakerSeat && govParties.includes(g.seats[speakerSeat].holder) ? 1 : 0), SEATS.length)}
-          members={seats.map((x) => ({ id: x.id, dim: dimmed(x.holder, x.memberId), party: x.holder, color: x.vacant ? partyColor(g, x.holder) : colourOf(x.holder, x.memberId), side: sideOf(x.holder), vacant: x.vacant, player: g.people[x.memberId]?.isPlayer, front: isFront(x), label: x.vacant ? `${SEAT_BY_ID[x.id].name} (vacant)` : `${personName(g.people[x.memberId])}, ${x.id.startsWith('list-') ? 'List MP' : SEAT_BY_ID[x.id].name} (${g.parties[x.holder]?.short ?? x.holder})` }))}
+          members={seats.map((x) => ({ id: x.id, dim: dimmed(x.holder, x.memberId), party: x.holder, color: x.vacant ? partyColor(g, x.holder) : colourOf(x.holder, x.memberId), side: sideOf(x.holder), vacant: x.vacant, player: g.people[x.memberId]?.isPlayer, front: isFront(x), mark: x.vacant ? undefined : markOf(x.memberId), label: x.vacant ? `${SEAT_BY_ID[x.id].name} (vacant)` : `${personName(g.people[x.memberId])}, ${x.id.startsWith('list-') ? 'List MP' : SEAT_BY_ID[x.id].name} (${g.parties[x.holder]?.short ?? x.holder})` }))}
           speaker={speaker && speakerSeat ? { id: speakerSeat, color: partyColor(g, g.seats[speakerSeat].holder), label: `${personName(speaker)}, Speaker of the House (${g.parties[speaker.party]?.short ?? speaker.party})` } : undefined}
+        />
+      ) : JUR.canada ? (
+        <CommonsPlan
+          hover={hover}
+          onHover={setHover}
+          onClick={(id) => {
+            const st = g.seats[id];
+            openWiki(st.vacant ? `seat:${id}` : `person:${st.memberId}`);
+          }}
+          leaderLabel={JUR.id === 'ca' ? 'PM' : 'P'}
+          caption={`${speaker && speakerSeat ? 'The Speaker in the chair · ' : ''}${MAJORITY} seats for a majority`}
+          members={seats.map((x) => ({ id: x.id, dim: dimmed(x.holder, x.memberId), party: x.holder, color: x.vacant ? partyColor(g, x.holder) : colourOf(x.holder, x.memberId), side: sideOf(x.holder), vacant: x.vacant, player: g.people[x.memberId]?.isPlayer, front: isFront(x), mark: x.vacant ? undefined : markOf(x.memberId), label: x.vacant ? `${SEAT_BY_ID[x.id].name} (vacant)` : `${personName(g.people[x.memberId])}, ${SEAT_BY_ID[x.id].name} (${g.parties[x.holder]?.short ?? x.holder})` }))}
         />
       ) : (
       <svg viewBox="0 0 640 360" className="hemicycle" role="img" aria-label="House of Representatives seating">

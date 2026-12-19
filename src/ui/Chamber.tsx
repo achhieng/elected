@@ -2,6 +2,7 @@
 // one seat for every member. The room comes up empty, then the members take their seats: the
 // government on the right, the opposition on the left, the crossbench around the far curve.
 import { useMemo, useState } from 'react';
+import { ChamberRoom, THEMES, type RoomKind } from './ChamberRooms';
 
 export interface ChamberMember {
   id: string;
@@ -15,6 +16,8 @@ export interface ChamberMember {
   front?: boolean;
   /** faded out while the key highlights someone else */
   dim?: boolean;
+  /** a leader's mark on the seating plan: PM (the head of government) or L (the Leader of the Opposition) */
+  mark?: string;
 }
 
 interface Slot {
@@ -159,7 +162,13 @@ function Chair({ x, y, f, tint }: { x: number; y: number; f: number; tint: strin
   );
 }
 
-export function Chamber({ members, upper, caption, onHover, onClick, hover, speaker, leanOf }: { members: ChamberMember[]; leanOf?: (party: string) => number; upper?: boolean; caption?: string; hover?: string | null; onHover: (id: string | null) => void; onClick: (id: string) => void; speaker?: { id: string; color: string; label: string } }) {
+export function Chamber(props: { members: ChamberMember[]; leanOf?: (party: string) => number; upper?: boolean; caption?: string; hover?: string | null; onHover: (id: string | null) => void; onClick: (id: string) => void; speaker?: { id: string; color: string; label: string }; room?: { kind: RoomKind; theme: keyof typeof THEMES } }) {
+  // the American and Canadian chambers are drawn as their own rooms
+  if (props.room) return <ChamberRoom {...props} kind={props.room.kind} theme={THEMES[props.room.theme]} />;
+  return <HorseshoeChamber {...props} />;
+}
+
+function HorseshoeChamber({ members, upper, caption, onHover, onClick, hover, speaker, leanOf }: { members: ChamberMember[]; leanOf?: (party: string) => number; upper?: boolean; caption?: string; hover?: string | null; onHover: (id: string | null) => void; onClick: (id: string) => void; speaker?: { id: string; color: string; label: string } }) {
   const [nonce] = useState(() => Math.random().toString(36).slice(2, 7));
   const L = useMemo(() => layout(members.length), [members.length]);
   // seats in order around the horseshoe: the government takes the right (small u), the opposition the

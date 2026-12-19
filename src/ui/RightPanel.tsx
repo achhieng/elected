@@ -166,8 +166,8 @@ function PlayerTab() {
         {(
           [
             ['Popularity: Electorate', lv.electorate],
-            [JUR.id === 'caprov' ? 'Popularity: Provincial' : JUR.state && !JUR.nation ? 'Popularity: State' : 'Popularity: National', JUR.state ? lv.state : lv.national],
-            [JUR.id === 'ca' ? 'Popularity: Provincial' : JUR.state ? 'Popularity: National' : 'Popularity: State', JUR.state ? lv.national : lv.state],
+            [JUR.id === 'caprov' ? 'Popularity: Provincial' : JUR.id === 'usst' || (JUR.state && !JUR.nation) ? 'Popularity: State' : 'Popularity: National', JUR.state ? lv.state : lv.national],
+            [JUR.id === 'ca' ? 'Popularity: Provincial' : JUR.id === 'us' ? 'Popularity: State' : JUR.state ? 'Popularity: National' : 'Popularity: State', JUR.state ? lv.national : lv.state],
             ['Recognition', st.recognition],
             ['Integrity', st.integrity],
             ['Party Loyalty', st.partyLoyalty],
