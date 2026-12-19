@@ -824,6 +824,9 @@ function caTerms(jur: string): [RegExp, string][] {
     [/\btalkback radio\b/g, 'talk radio'],
     [/\btalkback\b/g, 'talk radio'],
     [/the footy final/g, 'the Stanley Cup final'],
+    [/\bGrand final day\b/g, 'Championship day'],
+    [/\bGrand [Ff]inal\b/g, 'Championship final'],
+    [/\bgrand final\b/g, 'championship final'],
     [/\bfooty\b/g, 'hockey'],
     [/\bute\b/g, 'pickup truck'],
     // states and provinces

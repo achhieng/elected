@@ -2,6 +2,7 @@ import { US_STATE, US_STATE_NAMES } from '../data/us';
 import { usNight, callRaces } from './usa';
 import { nationalLocalBoost } from './seatPartyVote';
 import { partyVoteOf } from './mmp';
+import { CA_2025_SHARES } from '../data/caPre';
 import { JUR, localZone } from './jur';
 // Election-night count simulation: booths report in time order (ordinary
 // polling places, then pre-poll centres, then postals), the 2CP count follows
@@ -136,6 +137,15 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
   const govBloc = state.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
   for (const data of (opts.seats ? SEATS.filter((d) => opts.seats!.includes(d.id)) : SEATS).filter((d) => !d.list)) {
     const truth = modelPrimaries(state, data.id, { rng, noise: realDay ? 0.25 : (state.settings.pollAccuracy === 'wild' ? 1.4 : state.settings.pollAccuracy === 'accurate' ? 0.7 : 1) * (opts.byElection ? 1.4 : 1) });
+    // Canada, 28 April 2025: every riding counts as it really did (the player's own race is theirs)
+    if (realDay && JUR.id === 'ca' && CA_2025_SHARES[data.id] && !Object.values(state.seats[data.id]?.candidates ?? {}).includes(state.player.personId)) {
+      const real = CA_2025_SHARES[data.id];
+      for (const k of Object.keys(truth)) delete truth[k];
+      for (const [k, v] of Object.entries(real)) truth[k] = Math.max(0.05, v);
+      // the closest ridings were decided by a handful of votes (Terrebonne by one): keep the real winner ahead
+      const [w1, w2] = Object.entries(truth).sort((x, y) => y[1] - x[1]);
+      if (w1 && w2 && w1[1] - w2[1] < 0.4) truth[w1[0]] += 0.4 - (w1[1] - w2[1]);
+    }
     // by-elections usually swing against the government, and turnout is lower
     if (opts.byElection) for (const p of Object.keys(truth)) if (govBloc.includes(p)) truth[p] = Math.max(1, truth[p] - rng.range(1, 5));
     // state error moves ALP vs Coalition
@@ -180,7 +190,8 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     // when the early vote and the mail are counted: before Election Day in Florida, Georgia, North
     // Carolina and Arizona; last of all in Pennsylvania and Wisconsin, and over days in California
     const usEarlyFirst = JUR.presidential && US_EARLY_FIRST.has(data.state);
-    const sd = { inner: 6, outer: 5, provincial: 6, rural: 7 }[data.cls];
+    // (Canada's real 2025 count: the polling stations scatter only a little around the riding's real result)
+    const sd = realDay && JUR.id === 'ca' ? 0.05 : { inner: 6, outer: 5, provincial: 6, rural: 7 }[data.cls];
     // ordinary booths with log-normal sizes (a real booth keeps roughly the size it is expected to be)
     const estMid = realOrd.length ? [...realOrd.map((b) => b[3]).filter((v) => v > 0)].sort((a, b) => a - b)[Math.floor(realOrd.filter((b) => b[3] > 0).length / 2)] || 800 : 0;
     const sizes = Array.from({ length: nOrd }, (_, i) => (realOrd[i] ? (realOrd[i][3] > 0 ? realOrd[i][3] : estMid * Math.exp(rng.normal(0, 0.5))) * (rr && realBoothResult(JUR.id, data.id, realOrd[i][0]) ? 1 : Math.exp(rng.normal(0, 0.15))) : Math.exp(rng.normal(0, 0.7))));

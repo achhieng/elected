@@ -54,6 +54,7 @@ export interface CreatorConfig {
 }
 
 /** Every game in the shared world can start in January 2025, with the federal election ahead. */
+import { CA_PRE, CA_LEADERS_JAN2025, CA_TRACK_2025 } from '../data/caPre';
 export const WORLD_START = '2025-01-06';
 /** Polling day for the 2025 federal election. */
 export const FED_2025 = '2025-05-03';
@@ -67,7 +68,7 @@ export let FIRST_ELECTION = '2028-05-20';
 /** Start dates for each state parliament: an election-year start and a campaign start. */
 /** Give a generated person a real name (Canada's members): the given name decides the gender. */
 const FEMALE_FIRST = new Set('Abby Adriana Alana Alexandra Aliya Alison Amanda Amy Andrea Angela Anita Ann Anna Anne Annie Arielle Barbara Becky Bonnie Brenda Brianne Bridget Camille Carla Carmen Caroline Catherine Chantal Chloe Christine Chrystia Cindy Claire Claudia Colleen Corey-Ann Dana Danielle Darlene Dawn Deborah Debbie Diane Donna Doris Elisabeth Elizabeth Ellen Ellis Emily Emma Erin Eve Fiona France Francine Gabrielle Geneviève Ginette Hannah Heather Helena Iqra Isabelle Jacqueline Jagrup Jane Janet Jenna Jennifer Jessica Jill Jo-Ann Joanne Jodie Joëlle Josée Joy Julie Karen Karina Kate Kathleen Kathy Katie Kelly Kendra Kerry Kim Kirsty Kristina Laila Laura Lauren Laurie Leah Lena Lianne Linda Lindsay Lisa Lori Louise Lucie Lydia Lyne Mandy Marie Marie-Claude Marie-France Marilyn Marit Martine Mary Maryam Megan Melanie Mélanie Melissa Michelle Mona Monique Nancy Natalie Nathalie Natilien Nicole Niki Pam Pamela Patricia Patty Paula Rachel Rachael Rebecca Rechie Ruba Ruby Sandra Sara Sarah Shannon Sharon Sherry Shelby Sonia Sophie Stephanie Stéphanie Susan Suzanne Sylvie Tamara Tanya Teresa Tracy Valérie Vanessa Véronique Victoria Wendy Yasmin Zoe'.split(' '));
-function nameAs(p: Person, name: string, rng: Rng) {
+export function nameAs(p: Person, name: string, rng: Rng) {
   const parts = name.trim().split(/\s+/);
   const particles = new Set(['de', 'du', 'des', 'van', 'von', 'la', 'le', 'St.', 'Mac']);
   let cut = parts.length - 1;
@@ -98,7 +99,9 @@ export const STATE_STARTS: Partial<Record<JurId, { year: string; campaign: strin
 export function setStartDates(id: JurId) {
   const st = STATE_STARTS[id];
   // Canada starts now: the parliaments as they stand in December 2026
-  if (id === 'ca' || id === 'caprov') Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
+  // Canada: the House of Commons from January 2025 (Trudeau's last weeks) or now; the provinces from now
+  if (id === 'ca') Object.assign(START_DATES, { jan2025: WORLD_START, term: '2027-01-04', ...st });
+  else if (id === 'caprov') Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
   else if (st) Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', ...st });
   else Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', year: '2028-01-03', campaign: '2028-04-10' });
   FIRST_ELECTION = id === 'federal' ? '2028-05-20' : statePollingDay(id, FIRST_STATE_ELECTION[id] ?? 2027);
@@ -384,6 +387,12 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     for (const d of SEATS) state.seats[d.id].holder = statePre.holders[d.id] ?? 'ALP';
     state.electionDate = statePre.electionDate;
     state.flags.statePre = JUR.baseLabel;
+    // Canada before 28 April 2025: the year runs as it really did (engine/canadaReal.ts)
+    if (JUR.id === 'ca') {
+      state.flags.caReal = true;
+      // the polls in January 2025: the Conservatives twenty points ahead
+      Object.assign(state.national.primary, CA_TRACK_2025[0][1]);
+    }
   }
   // seats that changed hands after the base election (or, before the 2025 election, the holders going in)
   if (!statePre) for (const [id, h] of Object.entries((pre2025 ? PRE_2025_HOLDERS : JUR.state ? pack().holders : undefined) ?? {})) if (state.seats[id]) state.seats[id].holder = h;
@@ -425,7 +434,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     const byElection = (d as { byElection?: string }).byElection;
     if (byElection) m.firstElected = +byElection.slice(0, 4);
     // Canada: the real member for the riding (as the House or the legislature lists them)
-    const real = (d as { member?: string }).member;
+    const real = statePre && JUR.id === 'ca' ? CA_PRE[d.id]?.m ?? undefined : (d as { member?: string }).member;
     if (JUR.canada && real) nameAs(m, real, rng);
     s.memberId = m.id;
     s.firstTermHolder = m.firstElected >= by;
@@ -455,7 +464,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     return p;
   };
   // Canada: the real leaders, by name (a leader without a seat leads from outside the House)
-  const caLead = JUR.canada ? pack().leaders ?? {} : undefined;
+  const caLead = JUR.canada ? (statePre && JUR.id === 'ca' ? CA_LEADERS_JAN2025 : pack().leaders ?? {}) : undefined;
   const caLeader = (party: string, fallback: () => Person) => {
     const name = caLead?.[party];
     if (!name) return fallback();

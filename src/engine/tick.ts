@@ -1,6 +1,7 @@
 import { usWeekly, usNoOneNation } from './usa';
 import { usPrimaryWeekly } from './usPrimary';
 import { steerToReal } from './realSteer';
+import { caRealWeekly, caTrack } from './canadaReal';
 import { factionWeekly } from './subfaction';
 import { syncInForce } from './legislation';
 import { checkpoints, rollFlows } from './flows';
@@ -159,6 +160,7 @@ function weekly(s: GameState, rng: Rng) {
   nationalDrift(s, rng);
   stateSwingDrift(s, rng);
   steerToReal(s);
+  caRealWeekly(s, rng);
   syncInForce(s);
   economyWeekly(s, rng, prevDate);
   votersWeekly(s, prevDate);
@@ -312,6 +314,14 @@ function nationalDrift(s: GameState, rng: Rng) {
     sd[b] = 0.16;
     if (p[b] === undefined) p[b] = target[b];
     if (s.parties[b]?.flagship?.length) notePoll(s, `${s.parties[b].short}'s issues in the news`, b, flagshipFit(s, s.parties[b].flagship!) * 0.01);
+  }
+  // Canada before 28 April 2025: the real polls, Conservatives far ahead in January to the Liberals'
+  // win (the player's pressure still counts)
+  const caT = caTrack(s, addDays(s.date, 10));
+  if (caT) {
+    for (const [k, v] of Object.entries(caT)) if (k in target || own.includes(k as PollBloc)) target[k as PollBloc] = v;
+    pull = s.flags.caTrackSet ? 0.5 : 0.95;
+    s.flags.caTrackSet = true;
   }
   const keys = [...BLOCS, ...own] as PollBloc[];
   for (const b of keys) {

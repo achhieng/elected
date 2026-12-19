@@ -9,6 +9,7 @@
 import { REAL_2026, SA_2026_PRIMARY, VIC_2026_PRIMARY } from '../data/real2026';
 import { realSeatResult } from './realBooths';
 import { JUR } from './jur';
+import { CA_2025_SHARES } from '../data/caPre';
 import { projectAll, SEATS, modelPrimaries } from './model';
 import type { GameState } from './types';
 
@@ -18,6 +19,8 @@ const CAP = 14;
 export function steerToReal(s: GameState) {
   const real = REAL_2026[JUR.id];
   if (!real || s.flags.startVote || s.electionDate !== real.date || s.date >= real.date) return;
+  // Canada: only a game that began in the House elected in 2021
+  if (JUR.id === 'ca' && !s.flags.caReal) return;
   const days = (new Date(real.date).getTime() - new Date(s.date).getTime()) / 864e5;
   if (days > WINDOW_DAYS) return;
   // the statewide vote closes on the real result over the last five weeks (it is already heading there)
@@ -33,7 +36,7 @@ export function steerToReal(s: GameState) {
   // (the Victorian Socialists' vote in the inner north and west, which carried the Greens past Labor)
   // Victoria: the VEC's count in every seat (first preferences by party), else the ABC's; South
   // Australia: ECSA's first preferences by district
-  const firsts: Record<string, Record<string, number>> = JUR.id === 'vic' ? { ...VIC_2026_PRIMARY, ...vecFirsts() } : JUR.id === 'sa' ? SA_2026_PRIMARY : {};
+  const firsts: Record<string, Record<string, number>> = JUR.id === 'vic' ? { ...VIC_2026_PRIMARY, ...vecFirsts() } : JUR.id === 'sa' ? SA_2026_PRIMARY : JUR.id === 'ca' ? CA_2025_SHARES : {};
   for (const [id, want] of Object.entries(firsts)) {
     const seat = s.seats[id];
     if (!seat || seat.vacant) continue;
@@ -52,8 +55,10 @@ export function steerToReal(s: GameState) {
     const ls = seat.localSwing;
     const bump = (p: string, v: number) => (ls[p] = Math.max(-CAP, Math.min(CAP, (ls[p] ?? 0) + v)));
     if (o.winner !== want) {
-      bump(want, 0.9 * k);
-      bump(o.winner, -0.6 * k);
+      // Canada's 2025 night lands riding by riding (first past the post: a close seat needs a firmer push)
+      const firm = JUR.id === 'ca' && days < 15 ? 2.2 : 1;
+      bump(want, 0.9 * k * firm);
+      bump(o.winner, -0.6 * k * firm);
     } else {
       // won, but only just: a little more room so the night's noise does not undo it
       const margin = (o.tcp[0]?.pct ?? 50) - 50;
