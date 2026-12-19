@@ -614,7 +614,7 @@ export function HeadToHead({ sd }: { sd: Side }) {
   const was = preferredLeader(a.pm[0], a.opp[0]);
   const pm = sd.world.people[a.pmId];
   const op = sd.world.people[a.oppId];
-  const title = sd.jur === 'federal' || sd.jur === 'nz' ? 'Preferred Prime Minister' : 'Preferred Premier';
+  const title = sd.jur === 'federal' || sd.jur === 'nz' || sd.jur === 'ca' ? 'Preferred Prime Minister' : 'Preferred Premier';
   const one = (p: typeof pm, v: number, dv: number, role: string) => {
     if (!p) return <div className="qh2h-side"><span className="qsub">Vacant</span></div>;
     const c = partyColor(sd.world, p.party);
@@ -767,7 +767,7 @@ function PreferredTable({ all }: { all: Side[] }) {
           <div key={sd.jur} className="qpt-group">
             <div className="qpt-top">
               <Kicker jur={sd.jur} />
-              <span className="tiny muted">{sd.jur === 'federal' || sd.jur === 'nz' ? 'Preferred Prime Minister' : 'Preferred Premier'} · undecided {Math.round(now.undecided)}%</span>
+              <span className="tiny muted">{sd.jur === 'federal' || sd.jur === 'nz' || sd.jur === 'ca' ? 'Preferred Prime Minister' : 'Preferred Premier'} · undecided {Math.round(now.undecided)}%</span>
             </div>
             <span className="qpt-bar wide">
               {rows.map((r) => {

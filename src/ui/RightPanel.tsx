@@ -166,8 +166,8 @@ function PlayerTab() {
         {(
           [
             ['Popularity: Electorate', lv.electorate],
-            [JUR.state && !JUR.nation ? 'Popularity: State' : 'Popularity: National', JUR.state ? lv.state : lv.national],
-            [JUR.state ? 'Popularity: National' : 'Popularity: State', JUR.state ? lv.national : lv.state],
+            [JUR.id === 'caprov' ? 'Popularity: Provincial' : JUR.state && !JUR.nation ? 'Popularity: State' : 'Popularity: National', JUR.state ? lv.state : lv.national],
+            [JUR.id === 'ca' ? 'Popularity: Provincial' : JUR.state ? 'Popularity: National' : 'Popularity: State', JUR.state ? lv.national : lv.state],
             ['Recognition', st.recognition],
             ['Integrity', st.integrity],
             ['Party Loyalty', st.partyLoyalty],
@@ -245,7 +245,7 @@ function CalendarTab() {
     const dt = new Date(d + 'T00:00:00Z');
     if (JUR.state ? dt.getUTCMonth() === JUR.budgetMonth && dt.getUTCDate() >= JUR.budgetDays[0] && dt.getUTCDate() <= JUR.budgetDays[0] + 6 : dt.getUTCMonth() === 4 && dt.getUTCDate() >= 8 && dt.getUTCDate() <= 14) add(addDays(d, 1), JUR.state ? 'Budget day' : 'Budget night', 'budget');
     if (!JUR.state && [1, 4, 9].includes(dt.getUTCMonth()) && dt.getUTCDate() >= 22 && dt.getUTCDate() <= 28) add(d, 'Senate Estimates hearings', 'senate');
-    if (dt.getUTCDate() <= 7) items.push({ date: addDays(d, 1), text: JUR.nation ? 'Reserve Bank of New Zealand: Official Cash Rate decision' : 'Reserve Bank interest rate decision', kind: 'rba', jur: JUR.nation ? mine : 'federal' });
+    if (dt.getUTCDate() <= 7) items.push({ date: addDays(d, 1), text: JUR.canada ? 'Bank of Canada: interest rate announcement' : JUR.presidential ? 'Federal Reserve: interest rate decision' : JUR.nation ? 'Reserve Bank of New Zealand: Official Cash Rate decision' : 'Reserve Bank interest rate decision', kind: 'rba', jur: JUR.nation || JUR.canada ? mine : 'federal' });
   }
   if (!g.writsIssued) add(addDays(g.electionDate, -CAMPAIGN_DAYS(JUR.id)), JUR.nsw ? 'Campaign begins (60 days out)' : JUR.state ? 'Writs issued' : 'Election expected to be called', 'election');
   add(g.electionDate, (JUR.state ? electionScope(JUR.id) : 'Federal election (House and half-Senate)').replace(/^./, (c) => c.toUpperCase()), 'election');

@@ -1631,7 +1631,7 @@ function Gains({ g, d, S, setArea, initial = 'gains' }: { g: GameState; d: Times
       <>
       <p className="tt-sub">So far, <b style={{ color: lead.color }}>{lead.name}</b> {total ? <>has gained <b style={{ color: lead.color }}>{total} seat{total === 1 ? '' : 's'}</b> net</> : 'has not gained any seats'} in the {JUR.house}.</p>
       <table className="tt-gt">
-        <thead><tr><th>{JUR.id === 'federal' ? 'State' : 'Region'}</th><th>Net seats gained</th><th>Seats</th></tr></thead>
+        <thead><tr><th>{JUR.id === 'federal' ? 'State' : JUR.id === 'ca' ? 'Province' : 'Region'}</th><th>Net seats gained</th><th>Seats</th></tr></thead>
         <tbody>
           {shown.map((r) => (
             <tr key={r.k}>
@@ -1910,7 +1910,7 @@ function AllSeats({ g, d, seats, S, onPick }: { g: GameState; d: TimesData; seat
       <div className="tt-all-bar">
         <select value={mode} onChange={(e) => setMode(e.target.value as 'rating' | 'area' | 'front')} aria-label="Group seats by">
           <option value="rating">Group seats by: Pre-election margin</option>
-          <option value="area">Group seats by: {JUR.id === 'federal' ? 'State' : 'Region'}</option>
+          <option value="area">Group seats by: {JUR.id === 'federal' ? 'State' : JUR.id === 'ca' ? 'Province' : 'Region'}</option>
           <option value="front">Group seats by: Frontbench</option>
         </select>
         <span className="tt-legend">

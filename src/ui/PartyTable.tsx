@@ -409,6 +409,16 @@ export function AusFlag({ width = 54 }: { width?: number }) {
         {Array.from({ length: 9 }, (_, r) => Array.from({ length: r % 2 ? 5 : 6 }, (_, c) => <circle key={`${r}-${c}`} cx={6.3 + c * 12.6 + (r % 2 ? 6.3 : 0)} cy={5.4 + r * 5.38} r={1.9} fill="#fff" />))}
       </svg>
     );
+  // Canada: the Maple Leaf (for the House of Commons and the provinces alike)
+  if (JUR.canada)
+    return (
+      <svg viewBox="0 0 240 120" width={width} height={width / 2} role="img" aria-label="Flag of Canada" style={{ display: 'block', margin: '4px auto', border: '1px solid #ccc' }}>
+        <rect width="240" height="120" fill="#fff" />
+        <rect width="60" height="120" fill="#D52B1E" />
+        <rect x="180" width="60" height="120" fill="#D52B1E" />
+        <path fill="#D52B1E" d="M120 18l-7.5 14c-.9 1.5-2.4 1.4-3.9.6l-5.4-2.8 4 21.4c.9 3.9-1.9 3.9-3.3 2.2l-9.5-10.6-1.5 5.4c-.2.7-1 1.4-2.1 1.2l-12-2.5 3.2 11.5c.7 2.6 1.2 3.6-.7 4.3l-4.3 2 20.6 16.8c.8.6 1.2 1.7.9 2.7l-1.8 6c7.1-.8 13.5-2.1 20.6-2.8.6-.1 1.7 1 1.7 1.7l-.9 21.9h3.5l-.6-21.9c0-.7 1-1.8 1.7-1.7 7.1.7 13.5 2 20.6 2.8l-1.8-6c-.3-1 .1-2.1.9-2.7l20.6-16.8-4.3-2c-1.9-.7-1.4-1.7-.7-4.3l3.2-11.5-12 2.5c-1.1.2-1.9-.5-2.1-1.2l-1.5-5.4-9.5 10.6c-1.4 1.7-4.2 1.7-3.3-2.2l4-21.4-5.4 2.8c-1.5.8-3 .9-3.9-.6z" />
+      </svg>
+    );
   // New Zealand: the Blue Ensign with the Southern Cross in four red stars edged in white
   if (JUR.id === 'nz') {
     const red = (cx: number, cy: number, r: number) => {

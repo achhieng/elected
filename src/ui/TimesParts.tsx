@@ -990,7 +990,7 @@ export function AreaTable({ g, d, a, b, onArea }: { g: GameState; d: TimesData; 
       <table className="tt-vt compact">
         <thead>
           <tr>
-            {head('area', JUR.id === 'federal' ? 'State' : 'Region', '')}
+            {head('area', JUR.id === 'federal' ? 'State' : JUR.id === 'ca' ? 'Province' : 'Region', '')}
             {head('seats', 'Seats')}
             {twoCols && head('two', JUR.mmp ? <span title="The Left's share of the Left and Right party votes together (electorate vote here)">Bloc vote</span> : '2PP')}
             {twoCols && head('swing', 'Swing')}

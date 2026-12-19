@@ -1532,7 +1532,7 @@ function ElectionArticle({ g, e }: { g: GameState; e: ElectionRecord }) {
               const lead = r.a >= 50 ? 0 : 1;
               return (
                 <tr key={r.key} className={r.key === 'total' ? 'total' : ''}>
-                  <td>{r.key === 'total' ? (JUR.state && !JUR.nation ? (JUR.id === 'act' || JUR.id === 'nt' ? 'Territory-wide' : 'Statewide') : 'National') : byRegion ? r.key : STATE_NAMES[r.key] ?? r.key}</td>
+                  <td>{r.key === 'total' ? (JUR.state && !JUR.nation ? (JUR.id === 'act' || JUR.id === 'nt' ? 'Territory-wide' : 'Statewide') : JUR.id === 'caprov' ? 'Province-wide' : 'National') : byRegion ? r.key : STATE_NAMES[r.key] ?? r.key}</td>
                   {[r.a, 100 - r.a].map((v, i) => (
                     <td key={i} className="r num">{i === lead ? <b>{v.toFixed(1)}%</b> : `${v.toFixed(1)}%`}</td>
                   ))}
@@ -1660,7 +1660,7 @@ function ListArticle({ g, id }: { g: GameState; id: string }) {
       <div className="wiki-article">
         <h1 className="serif">{name}</h1>
         <p>
-          <b>{name}</b> {JUR.nation ? (isState ? 'is one of New Zealand’s electorate groupings' : 'is a region of New Zealand') : isState ? (JUR.vic ? 'is one of the eight Legislative Council regions of Victoria' : `is ${JUR.state ? 'the state' : 'a state or territory of Australia'}`) : 'is a region'} with {seats.length} {JUR.nation ? 'electorates' : `electoral ${JUR.state ? 'districts' : 'divisions'}`}
+          <b>{name}</b> {JUR.canada ? (isState ? (JUR.id === 'caprov' ? 'is the province' : 'is a province or territory of Canada') : `is a region of ${JUR.name}`) : JUR.presidential ? (isState ? 'is a state of the United States' : 'is a region') : JUR.nation ? (isState ? 'is one of New Zealand’s electorate groupings' : 'is a region of New Zealand') : isState ? (JUR.vic ? 'is one of the eight Legislative Council regions of Victoria' : `is ${JUR.state ? 'the state' : 'a state or territory of Australia'}`) : 'is a region'} with {seats.length} {JUR.canada ? 'ridings' : JUR.nation ? 'electorates' : `electoral ${JUR.state ? 'districts' : 'divisions'}`}
           {states.length ? <> in <StateL st={states[0]} /></> : null}.{' '}
           {Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([p, n], i) => <span key={p}>{i ? ', ' : 'Held: '}<PartyL g={g} id={p} /> {n}</span>)}.
         </p>

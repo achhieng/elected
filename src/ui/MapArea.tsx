@@ -347,7 +347,7 @@ function Legend({ mode }: { mode: MapMode }) {
     // a state's legend lists the parties that hold or contest its seats
     const here = new Set<string>();
     if (JUR.state) for (const d of SEATS) for (const p of [g.seats[d.id]?.holder, ...Object.keys(d.primaries).filter((x) => (d.primaries[x] ?? 0) >= 8)]) if (p) here.add(p);
-    const ids = (JUR.mmp ? ['LIB', 'ALP', 'GRN', 'ACTNZ', 'ONP', 'TPM', 'TOPNZ', 'IND'].filter((p) => here.has(p)) : JUR.state ? ['ALP', 'LIB', 'LNP', 'CLP', 'NAT', 'GRN', 'IND', 'ONP', 'KAP', 'SFF', 'JLN', 'FF'].filter((p) => here.has(p)) : ['ALP', 'LIB', 'LNP', 'NAT', 'GRN', 'IND', 'KAP', 'CA', 'CLP', 'ONP']).filter((p) => g.parties[p]);
+    const ids = (JUR.canada ? ['ALP', 'LIB', ...Object.keys(g.parties).filter((p) => !['ALP', 'LIB', 'IND', 'OTH'].includes(p)), 'IND'].filter((p) => here.has(p)) : JUR.mmp ? ['LIB', 'ALP', 'GRN', 'ACTNZ', 'ONP', 'TPM', 'TOPNZ', 'IND'].filter((p) => here.has(p)) : JUR.state ? ['ALP', 'LIB', 'LNP', 'CLP', 'NAT', 'GRN', 'IND', 'ONP', 'KAP', 'SFF', 'JLN', 'FF'].filter((p) => here.has(p)) : ['ALP', 'LIB', 'LNP', 'NAT', 'GRN', 'IND', 'KAP', 'CA', 'CLP', 'ONP']).filter((p) => g.parties[p]);
     return (
       <div className="legend">
         {ids.map((p) => (

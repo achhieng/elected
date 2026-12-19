@@ -1360,7 +1360,7 @@ function PollOverview({ g, jur, w, mine, proj }: { g: GameState; jur: Jur; w: Ga
           })}
         </div>
         <div className="card">
-          <b className="small">{(jur === 'us' || jur === 'usst') ? 'Who Voters Trust More' : jur === 'federal' || JURISDICTIONS[jur]?.nation ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
+          <b className="small">{(jur === 'us' || jur === 'usst') ? 'Who Voters Trust More' : jur === 'federal' || (JURISDICTIONS[jur]?.nation && jur !== 'caprov') ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
           <div className="pc-h2h">
             <div>
               <b className="big-num" style={{ color: pm ? partyColor(w, pm.party) : undefined }}>{Math.round(pref.pm)}%</b>
@@ -1483,7 +1483,7 @@ function PollGraphs({ jur, w }: { jur: Jur; w: GameState }) {
           )}
         </div>
         <div className="card">
-          <b className="small">{(jur === 'us' || jur === 'usst') ? 'Who Voters Trust More' : jur === 'federal' || JURISDICTIONS[jur]?.nation ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
+          <b className="small">{(jur === 'us' || jur === 'usst') ? 'Who Voters Trust More' : jur === 'federal' || (JURISDICTIONS[jur]?.nation && jur !== 'caprov') ? 'Preferred Prime Minister' : 'Preferred Premier'}</b>
           {ta.length > 1 ? (
             <TrackChart
               label="Preferred leader"

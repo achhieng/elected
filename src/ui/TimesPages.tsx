@@ -696,7 +696,7 @@ export function SeatDemoTable({ g, d, S, onPick }: { g: GameState; d: TimesData;
           <thead>
             <tr>
               {th('name', 'Seat', false)}
-              {th('area', JUR.id === 'federal' ? 'State' : 'Region', false)}
+              {th('area', JUR.id === 'federal' ? 'State' : JUR.id === 'ca' ? 'Province' : 'Region', false)}
               <th>Leader</th>
               {th('lead', 'Margin')}
               {th('shift', 'Shift')}
@@ -760,7 +760,7 @@ export function FlipsTable({ g, d, onPick }: { g: GameState; d: TimesData; onPic
           <thead>
             <tr>
               <th>Seat</th>
-              <th>{JUR.id === 'federal' ? 'State' : 'Region'}</th>
+              <th>{JUR.id === 'federal' ? 'State' : JUR.id === 'ca' ? 'Province' : 'Region'}</th>
               <th>From</th>
               <th>To</th>
               <th className="r">Held by</th>
