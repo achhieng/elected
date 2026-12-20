@@ -170,6 +170,9 @@ export function caRealWeekly(s: GameState, rng: Rng) {
 /** The writs are out: each riding's real 2025 candidates take the party's place on the ballot. */
 function realCandidates(s: GameState, rng: Rng) {
   let n = 0;
+  // everyone by name, once (not a search through every person for every candidate)
+  const index = new Map<string, Person>();
+  for (const p of Object.values(s.people)) if (p.alive !== false && !index.has(fullName(p))) index.set(fullName(p), p);
   for (const dd of SEATS) {
     const real = CA_PRE[dd.id];
     const seat = s.seats[dd.id];
@@ -181,7 +184,7 @@ function realCandidates(s: GameState, rng: Rng) {
       if (cur?.isPlayer) continue;
       if (cur && fullName(cur) === name) continue;
       // a sitting member standing again keeps their place; a sitting member who did not stand makes way
-      const elsewhere = byName(s, name);
+      const elsewhere = index.get(name);
       let p: Person;
       if (elsewhere && elsewhere.party === party && (!elsewhere.seatId || elsewhere.seatId === dd.id)) p = elsewhere;
       else if (cur && cur.id !== member?.id && !cur.seatId) {
@@ -191,6 +194,7 @@ function realCandidates(s: GameState, rng: Rng) {
         p = generatePerson(s, rng, { party, kind: 'candidate', state: dd.state, year: 2025, minAge: 28, maxAge: 66 });
         nameAs(p, name, rng);
       }
+      if (!index.has(name)) index.set(name, p);
       if (cur && cur.id !== p.id && cur.id === member?.id) seat.retiring = true;
       if (!p.seatId) p.seatId = dd.id;
       seat.candidates[party] = p.id;

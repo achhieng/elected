@@ -433,6 +433,30 @@ export function localZone(j: JurId, date: string) {
     default: return summer ? 'AEDT' : 'AEST';
   }
 }
+/**
+ * Election night keeps one clock that starts at 1080 (6pm, when Australia's polls close). Elsewhere the
+ * polls close at another hour: the minutes to add so the clock reads local time. Canada's federal night
+ * is in Eastern time and starts at 7pm, when Newfoundland closes; the provinces close at 8pm (Ontario
+ * at 9pm); Norway at 9pm; Sweden, Denmark and Finland at 8pm; Cambodia at 3pm.
+ */
+export function nightOffset(j: JurId = JUR.id) {
+  switch (j) {
+    case 'ca': return 60;
+    case 'caprov': return CA_PROV_CODE === 'ON' ? 180 : 120;
+    case 'no': return 180;
+    case 'se':
+    case 'dk':
+    case 'fi': return 120;
+    case 'kh': return -180;
+    default: return 0;
+  }
+}
+/**
+ * Canada's federal polls close in stages so most of the country reports together (on the night's clock,
+ * where 1080 is 7pm Eastern): Newfoundland at 7pm ET, the Maritimes at 7:30, Québec to Alberta at 9:30,
+ * British Columbia and Yukon at 10pm. Québec's count comes fastest, then Ontario's, then the Prairies'.
+ */
+export const CA_CLOSE: Record<string, number> = { NL: 1080, PE: 1110, NS: 1110, NB: 1110, QC: 1230, ON: 1236, MB: 1242, NU: 1244, SK: 1246, AB: 1250, NT: 1252, BC: 1260, YT: 1262 };
 /** The short label for the Liberal–National side in a parliament's tallies. */
 export const COAL_SHORT: Record<JurId, string> = { federal: 'L/NP', nsw: 'L/NP', vic: 'L/NP', qld: 'LNP', wa: 'L/NP', sa: 'LIB', tas: 'LIB', act: 'LIB', nt: 'CLP', nz: 'NAT', us: 'REP', usst: 'REP', ca: 'CPC', caprov: 'PC', no: 'FrP', se: 'M', dk: 'V', fi: 'KOK', kh: 'CPP' };
 /** The party whose colours the Liberal–National side wears in a parliament (the LNP, the CLP, the Liberals). */

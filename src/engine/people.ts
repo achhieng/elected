@@ -1,3 +1,4 @@
+import { isDraft, original } from 'immer';
 import { US_BIRTHPLACES } from '../data/names';
 import { JUR } from './jur';
 import { HERITAGE_NAMES, NEUTRAL_FIRST } from '../data/heritageNames';
@@ -191,7 +192,9 @@ export function generatePerson(state: GameState, rng: Rng, o: GenOpts): Person {
   const first = pickFirst();
   let last = rng.pick(pool.last);
   // avoid exact duplicate names among living people
-  for (let i = 0; i < 6 && Object.values(state.people).some((p) => p.first === first && p.last === last); i++) last = rng.pick(pool.last.length > 6 ? pool.last : LAST);
+  // (inside a game action the people are drafts: the check for a namesake reads the plain people the action began with)
+  const known = isDraft(state.people) ? ((original(state.people) ?? state.people) as Record<string, Person>) : state.people;
+  for (let i = 0; i < 6 && Object.values(known).some((p) => p.first === first && p.last === last); i++) last = rng.pick(pool.last.length > 6 ? pool.last : LAST);
   const age = rng.int(o.minAge ?? 32, o.maxAge ?? 68);
   // Victorian Council regions are in Victoria
   const st = o.state && /^(NMR|NEMR|SMR|SEMR|WMR|EVR|NVR|WVR)$/.test(o.state) ? 'VIC' : o.state ?? rng.pick(Object.keys(BIRTHPLACES));

@@ -3,7 +3,8 @@ import { usNight, callRaces } from './usa';
 import { nationalLocalBoost } from './seatPartyVote';
 import { partyVoteOf } from './mmp';
 import { CA_2025_SHARES } from '../data/caPre';
-import { JUR, localZone } from './jur';
+import { JUR, localZone, CA_CLOSE } from './jur';
+import { plainView } from './plain';
 // Election-night count simulation: booths report in time order (ordinary
 // polling places, then pre-poll centres, then postals), the 2CP count follows
 // the primaries, and seats are projected with booth-matched swings.
@@ -123,7 +124,8 @@ function usPrecinct(seatId: string, i: number) {
   return `${US_STATE_NAMES[st] ?? st} ${PRECINCT_WORDS[(n * 7 + seatId.length) % PRECINCT_WORDS.length]} ${String(n * 3 + (seatId.charCodeAt(3) % 3)).padStart(2, '0')}`;
 }
 
-export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]; byElection?: boolean; date?: string } = {}): ElectionNight {
+export function createNight(stateIn: GameState, rng: Rng, opts: { seats?: string[]; byElection?: boolean; date?: string } = {}): ElectionNight {
+  const state = plainView(stateIn);
   const seats: Record<string, NightSeat> = {};
   const maxAt = JUR.presidential ? US_MAX_CLOCK : 1530;
   // correlated state-level polling error on election day
@@ -135,7 +137,13 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
   const real26 = REAL_2026[JUR.id];
   const realDay = !!real26 && !opts.byElection && !state.flags.startVote && (opts.date ?? state.electionDate) === real26.date;
   const govBloc = state.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
+  const hcLead: Record<string, string> = {};
   for (const data of (opts.seats ? SEATS.filter((d) => opts.seats!.includes(d.id)) : SEATS).filter((d) => !d.list)) {
+    // a multi-member constituency is one ballot: its first place is modelled, and the others take a copy of it below
+    if (JUR.hareClark && data.electorate) {
+      if (hcLead[data.electorate]) continue;
+      hcLead[data.electorate] = data.id;
+    }
     const truth = modelPrimaries(state, data.id, { rng, noise: realDay ? 0.25 : (state.settings.pollAccuracy === 'wild' ? 1.4 : state.settings.pollAccuracy === 'accurate' ? 0.7 : 1) * (opts.byElection ? 1.4 : 1) });
     // Canada, 28 April 2025: every riding counts as it really did (the player's own race is theirs)
     if (realDay && JUR.id === 'ca' && CA_2025_SHARES[data.id] && !Object.values(state.seats[data.id]?.candidates ?? {}).includes(state.player.personId)) {
@@ -186,7 +194,10 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     const preShare = 1 - ordShare - postShare;
     // a state counts on its own clock: polls close at 6pm local time
     // New Zealand's polls close at 7pm
-    const close = JUR.presidential ? US_STATE[data.state]?.close ?? 1200 : JUR.mmp ? 1140 : JUR.state ? 1080 : CLOSE[data.state];
+    // Canada's federal polls close from east to west; outside Australia the small rural polls report first
+    const abroad = JUR.canada || !!JUR.nordic;
+    const clsLate = abroad ? { rural: 0, provincial: 14, outer: 34, inner: 48 }[data.cls] ?? 14 : 0;
+    const close = (JUR.presidential ? US_STATE[data.state]?.close ?? 1200 : JUR.mmp ? 1140 : JUR.id === 'ca' ? CA_CLOSE[data.state] ?? 1230 : JUR.state ? 1080 : CLOSE[data.state]) + clsLate;
     // when the early vote and the mail are counted: before Election Day in Florida, Georgia, North
     // Carolina and Arizona; last of all in Pennsylvania and Wisconsin, and over days in California
     const usEarlyFirst = JUR.presidential && US_EARLY_FIRST.has(data.state);
@@ -196,6 +207,7 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
     const estMid = realOrd.length ? [...realOrd.map((b) => b[3]).filter((v) => v > 0)].sort((a, b) => a - b)[Math.floor(realOrd.filter((b) => b[3] > 0).length / 2)] || 800 : 0;
     const sizes = Array.from({ length: nOrd }, (_, i) => (realOrd[i] ? (realOrd[i][3] > 0 ? realOrd[i][3] : estMid * Math.exp(rng.normal(0, 0.5))) * (rr && realBoothResult(JUR.id, data.id, realOrd[i][0]) ? 1 : Math.exp(rng.normal(0, 0.15))) : Math.exp(rng.normal(0, 0.7))));
     const sTot = sizes.reduce((a, b) => a + b, 0);
+    const sMid = [...sizes].sort((a, b) => a - b)[Math.floor(sizes.length / 2)] || 1;
     const places = placesFor(data.id, data.electorate);
     const used = new Set<string>();
     // the real voting places, in a random order (the biggest Māori electorates have hundreds)
@@ -205,7 +217,12 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
       const votes = Math.max(40, Math.round((formal * ordShare * sz) / sTot));
       const rb = rr && realOrd[i] ? realBoothResult(JUR.id, data.id, realOrd[i][0]) : undefined;
       const l = rb && rr ? realLean(parties, rb[1], rr.T) : lean(rng, parties, 'ordinary', sd);
-      const at = JUR.presidential ? close + (usEarlyFirst ? 45 : 25) + rng.range(0, 150) + Math.min(60, votes / 120) : close + 18 + rng.range(0, 110) + Math.min(60, votes / 80);
+      // the small polls are the country ones: they lean to the conservative and rural parties and report
+      // first; the big city polls lean the other way and come late (the leans are centred afterwards, so
+      // only the order of the count changes, not the result)
+      const small = abroad ? Math.max(-1.4, Math.min(1.4, Math.log(sMid / sz) * 1.6)) : 0;
+      if (abroad) for (const p of parties) l[p] = (l[p] ?? 0) + small * 5 * Math.max(-1, Math.min(1, (state.parties[p]?.social ?? 0) / 6)) * Math.min(1, (t[p] ?? 0) / 18);
+      const at = abroad ? close + 12 + rng.range(0, 40) + (1 - (small + 1.4) / 2.8) * 105 : JUR.presidential ? close + (usEarlyFirst ? 45 : 25) + rng.range(0, 150) + Math.min(60, votes / 120) : close + 18 + rng.range(0, 110) + Math.min(60, votes / 80);
       booths.push({
         kind: 'ordinary',
         name: ((bit: string, word: string) => {
@@ -286,10 +303,11 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
   if (JUR.hareClark) {
     const lead: Record<string, string> = {};
     for (const d of SEATS) {
-      if (!d.electorate || !seats[d.id]) continue;
+      if (!d.electorate || (opts.seats && !opts.seats.includes(d.id))) continue;
       const first = lead[d.electorate];
-      if (!first) lead[d.electorate] = d.id;
-      else seats[d.id] = { ...structuredClone(seats[first]), id: d.id, pair: seats[d.id].pair };
+      if (!first) {
+        if (seats[d.id]) lead[d.electorate] = d.id;
+      } else seats[d.id] = { ...structuredClone(seats[first]), id: d.id };
     }
   }
   // MMP: the party vote is a ballot of its own, counted nationally alongside the electorates
@@ -324,36 +342,79 @@ export function createNight(state: GameState, rng: Rng, opts: { seats?: string[]
 }
 
 /** Advance the count to `clock` (minutes since midnight AEST on election day). */
-export function advanceNight(state: GameState, night: ElectionNight, clock: number) {
+export function advanceNight(stateIn: GameState, night: ElectionNight, clock: number) {
+  // the count reads the game (candidates, last results) and writes only to the night
+  const state = plainView(stateIn, ['night']);
   night.clock = clock;
   const flow = flowFor(state);
   let anyChange = false;
+  // a multi-member constituency is one count: its first place is counted, and the other places (which
+  // hold the same ballots) follow it, instead of every member's place being counted again
+  const followers: Record<string, string[]> = {};
+  const follows = new Set<string>();
+  if (JUR.hareClark) {
+    const lead: Record<string, string> = {};
+    for (const id of Object.keys(night.seats)) {
+      const e = SEAT_BY_ID[id]?.electorate;
+      if (!e) continue;
+      if (!lead[e]) lead[e] = id;
+      else {
+        (followers[lead[e]] ??= []).push(id);
+        follows.add(id);
+      }
+    }
+  }
+  let allIn = true;
   for (const ns of Object.values(night.seats)) {
+    if (follows.has(ns.id)) continue;
     let changed = false;
-    for (const b of ns.booths) {
+    const flipped: number[] = [];
+    for (let i = 0; i < ns.booths.length; i++) {
+      const b = ns.booths[i];
+      // (a booth already wholly counted needs no second look)
+      if (b.reported && b.tcpReported) continue;
       if (!b.reported && b.reportAt <= clock) {
         b.reported = true;
         changed = true;
+        flipped.push(i);
         for (const [p, sh] of Object.entries(b.cur)) ns.counted[p] = (ns.counted[p] ?? 0) + (sh / 100) * b.votes;
         ns.countedTotal += b.votes;
       }
       if (b.reported && !b.tcpReported && b.tcpAt <= clock) {
         b.tcpReported = true;
         changed = true;
-        // indicative 2CP between the selected pair at this booth
-        const o = twoOf(state, ns.id, b.cur, ns.pair, flow);
-        ns.tcpCounted[0] += (o / 100) * b.votes;
-        ns.tcpCounted[1] += ((100 - o) / 100) * b.votes;
+        if (!flipped.includes(i)) flipped.push(i);
+        // indicative 2CP between the selected pair at this booth (list PR has no such count)
+        if (!JUR.listPR) {
+          const o = twoOf(state, ns.id, b.cur, ns.pair, flow);
+          ns.tcpCounted[0] += (o / 100) * b.votes;
+          ns.tcpCounted[1] += ((100 - o) / 100) * b.votes;
+        }
       }
+      if (!b.reported || !b.tcpReported) allIn = false;
     }
     if (changed) {
       anyChange = true;
-      project(state, ns, flow);
+      const shared = project(state, ns, flow);
       updateStatus(state, night, ns);
+      for (const fid of followers[ns.id] ?? []) {
+        const f = night.seats[fid];
+        for (const i of flipped) {
+          const fb = f.booths[i];
+          if (!fb) continue;
+          fb.reported = ns.booths[i].reported;
+          fb.tcpReported = ns.booths[i].tcpReported;
+        }
+        f.counted = { ...ns.counted };
+        f.countedTotal = ns.countedTotal;
+        f.tcpCounted = [ns.tcpCounted[0], ns.tcpCounted[1]];
+        project(state, f, flow, shared);
+        updateStatus(state, night, f);
+      }
     }
   }
   if (JUR.presidential && night.us && callRaces(night, clock).length) anyChange = true;
-  if (Object.values(night.seats).every((s) => s.booths.every((b) => b.reported && b.tcpReported))) night.done = true;
+  if (allIn) night.done = true;
   return anyChange;
 }
 
@@ -371,28 +432,37 @@ function twoOf(state: GameState, seatId: string, prim: Record<string, number>, p
   return pct;
 }
 
-function project(state: GameState, ns: NightSeat, flow: ReturnType<typeof flowFor>) {
-  const counted = ns.booths.filter((b) => b.reported);
-  if (counted.length === 0) return;
-  const votes = counted.reduce((a, b) => a + b.votes, 0);
-  const coverage = votes / ns.formalTotal;
-  const prevSeat = prevPrimaries(state, ns.id);
-  const parties = new Set([...Object.keys(prevSeat), ...Object.keys(ns.counted)]);
-  const proj: Record<string, number> = {};
-  for (const p of parties) {
-    const cur = counted.reduce((a, b) => a + (b.cur[p] ?? 0) * b.votes, 0) / votes;
-    const prv = counted.reduce((a, b) => a + (b.prev[p] ?? 0) * b.votes, 0) / votes;
-    proj[p] = (prevSeat[p] ?? 0) > 0 ? prevSeat[p] + (cur - prv) : cur;
+/** A seat's projection from its count so far. `shared`: the vote already worked out for another place of the
+ *  same multi-member constituency (the same ballots), so only who fills this place is left to settle. */
+function project(state: GameState, ns: NightSeat, flow: ReturnType<typeof flowFor>, shared?: { prim: Record<string, number>; coverage: number; n: number }) {
+  let prim: Record<string, number>;
+  let coverage: number;
+  let n: number;
+  if (shared) ({ prim, coverage, n } = shared);
+  else {
+    const counted = ns.booths.filter((b) => b.reported);
+    if (counted.length === 0) return undefined;
+    const votes = counted.reduce((a, b) => a + b.votes, 0);
+    coverage = votes / ns.formalTotal;
+    n = counted.length;
+    const prevSeat = prevPrimaries(state, ns.id);
+    const parties = new Set([...Object.keys(prevSeat), ...Object.keys(ns.counted)]);
+    const proj: Record<string, number> = {};
+    for (const p of parties) {
+      const cur = counted.reduce((a, b) => a + (b.cur[p] ?? 0) * b.votes, 0) / votes;
+      const prv = counted.reduce((a, b) => a + (b.prev[p] ?? 0) * b.votes, 0) / votes;
+      proj[p] = (prevSeat[p] ?? 0) > 0 ? prevSeat[p] + (cur - prv) : cur;
+    }
+    // blend toward raw counted shares as the count completes
+    const raw = normalise(ns.counted);
+    const w = Math.min(1, Math.max(0, (coverage - 0.5) / 0.5));
+    const blended: Record<string, number> = {};
+    for (const p of parties) blended[p] = (1 - w) * (proj[p] ?? 0) + w * (raw[p] ?? 0);
+    prim = normalise(blended);
   }
-  // blend toward raw counted shares as the count completes
-  const raw = normalise(ns.counted);
-  const w = Math.min(1, Math.max(0, (coverage - 0.5) / 0.5));
-  const blended: Record<string, number> = {};
-  for (const p of parties) blended[p] = (1 - w) * (proj[p] ?? 0) + w * (raw[p] ?? 0);
-  const prim = normalise(blended);
   const o = seatOutcome(state, ns.id, prim, flow);
   const nc = !(o.tcp.some((x) => x.party === 'ALP') && o.tcp.some((x) => isCoalition(x.party)));
-  const sigma = (0.45 + 4.2 * Math.sqrt(Math.max(0, 1 - coverage)) / Math.sqrt(Math.max(1, counted.length / 3))) * (nc ? 1.5 : 1);
+  const sigma = (0.45 + 4.2 * Math.sqrt(Math.max(0, 1 - coverage)) / Math.sqrt(Math.max(1, n / 3))) * (nc ? 1.5 : 1);
   const prevTcp = lastFederal(state)?.seats[ns.id]?.tcp;
   // 2CP swing to the leading candidate (negative = swing against them), when the
   // same two parties contested the last 2CP count
@@ -407,6 +477,7 @@ function project(state: GameState, ns: NightSeat, flow: ReturnType<typeof flowFo
   }
   ns.projection = { winner: o.winner, tcp: o.tcp, sigma, swing, sameTcp, tpp: o.tppAlp, rounds: o.rounds };
   ns.pairMismatch = !(o.tcp.some((x) => x.party === ns.pair[0]) && o.tcp.some((x) => x.party === ns.pair[1]));
+  return { prim, coverage, n };
 }
 
 const PARTY_NAME = (state: GameState, p: string) => state.parties[p]?.short ?? p;

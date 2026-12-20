@@ -4,6 +4,7 @@
 import { ISSUES } from '../data/parties';
 import { addVolunteers } from './nation';
 import { JUR } from './jur';
+import { CA_BIRTHPLACES, US_BIRTHPLACES } from '../data/names';
 import { clamp, isLeader, isMP, money, news, player, playerBloc, playerParty, pressure, practise, skill, approvalHit } from './helpers';
 import { addHistory, fullName } from './people';
 import { fmtDate } from './setup';
@@ -54,10 +55,41 @@ const STATE_CITIES: Record<string, string[]> = {
   act: ['Canberra'],
   nt: ['Darwin', 'Alice Springs'],
 };
-export const conferenceCities = () => (JUR.id === 'nz' ? NZ_CITIES : STATE_CITIES[JUR.id] ?? CITIES);
+// every other nation's parties meet in its own cities
+const NATION_CITIES: Record<string, string[]> = {
+  ca: ['Ottawa', 'Toronto', 'Montréal', 'Vancouver', 'Calgary', 'Edmonton', 'Winnipeg', 'Halifax', 'Québec City', 'Regina', 'Saskatoon', 'Victoria'],
+  us: ['Chicago', 'Milwaukee', 'Philadelphia', 'Charlotte', 'Houston', 'Atlanta', 'Denver', 'Phoenix', 'Las Vegas', 'Nashville', 'Minneapolis', 'Cleveland'],
+  no: ['Oslo', 'Bergen', 'Trondheim', 'Stavanger', 'Kristiansand', 'Tromsø', 'Lillestrøm', 'Gardermoen', 'Bodø', 'Hamar'],
+  se: ['Stockholm', 'Gothenburg', 'Malmö', 'Örebro', 'Västerås', 'Norrköping', 'Uppsala', 'Linköping', 'Umeå', 'Karlstad'],
+  dk: ['Copenhagen', 'Aarhus', 'Aalborg', 'Odense', 'Herning', 'Vejle', 'Esbjerg', 'Nyborg', 'Kolding', 'Fredericia'],
+  fi: ['Helsinki', 'Tampere', 'Turku', 'Oulu', 'Jyväskylä', 'Lahti', 'Kuopio', 'Espoo', 'Vaasa', 'Rovaniemi'],
+  kh: ['Phnom Penh', 'Siem Reap', 'Battambang', 'Kampong Cham', 'Sihanoukville', 'Takeo', 'Kampot', 'Prey Veng'],
+};
+/** What a nation's parties call their yearly meeting. */
+const NATION_MEETING: Record<string, string> = {
+  ca: 'National Convention', caprov: 'Annual Convention', us: 'National Committee Meeting', usst: 'State Convention',
+  no: 'National Congress (Landsmøte)', se: 'Party Congress', dk: 'Annual Meeting (Landsmøde)', fi: 'Party Congress (Puoluekokous)', kh: 'Party Congress',
+};
+export const conferenceCities = () => {
+  if (JUR.id === 'nz') return NZ_CITIES;
+  // a province or an American state: its own towns
+  if (JUR.id === 'caprov') return CA_BIRTHPLACES[JUR.code] ?? NATION_CITIES.ca;
+  if (JUR.id === 'usst') return US_BIRTHPLACES[JUR.code] ?? NATION_CITIES.us;
+  return NATION_CITIES[JUR.id] ?? STATE_CITIES[JUR.id] ?? CITIES;
+};
 
 export function conferenceFor(s: GameState, party: string): ConferenceDef {
   if (JUR.id === 'nz') return NZ_CONFS.find((c) => c.party === party) ?? { party, name: `${s.parties[party]?.short ?? party} Annual General Meeting`, month: 8, every: 1, base: 2025 };
+  // another nation: the party's own yearly meeting, under the name it goes by there
+  const meeting = NATION_MEETING[JUR.id];
+  if (meeting) {
+    const n = (s.parties[party]?.name ?? party).replace(/^The /, '');
+    // spread the parties' meetings through the year (the main parties in spring and autumn)
+    let h = 0;
+    for (let i = 0; i < party.length; i++) h = (h * 31 + party.charCodeAt(i)) >>> 0;
+    const month = party === 'ALP' ? 3 : party === 'LIB' ? 8 : [1, 2, 4, 5, 9, 10][h % 6];
+    return { party, name: `\u2060${/Party|Alliance|League|Democrats|Liberals|Moderates|Venstre|FUNCINPEC|Bloc|Greens/.test(n) ? n : `${n} Party`} ${meeting}`, month, every: 1, base: 2025 };
+  }
   // a state game: the party's state branch holds its own conference
   if (JUR.state) {
     const short = s.parties[party]?.name ?? party;

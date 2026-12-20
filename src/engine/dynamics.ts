@@ -1,6 +1,8 @@
 // Poll dynamics: issue salience shocks, issue ownership, and multi-week surges.
 import { BLOCS, ISSUES, type PollBloc } from '../data/parties';
 import { news, log, clamp, pressure } from './helpers';
+import { JUR } from './jur';
+import { ownPollParties } from './newParty';
 import type { GameState, Surge } from './types';
 import type { Rng } from './rng';
 
@@ -39,6 +41,13 @@ const SHOCKS: { issue: string; headline: string; size: [number, number]; econ?: 
 ];
 
 const BLOC_NAME: Record<PollBloc, string> = { ALP: 'Labor', COAL: 'the Coalition', GRN: 'the Greens', ONP: 'One Nation', IND: 'independents', OTH: 'minor parties' };
+/** A polling bloc's name in the news: abroad, the party that fills it (never an Australian party's name). */
+function blocLabel(s: GameState, b: PollBloc) {
+  if (!JUR.noTpp) return BLOC_NAME[b];
+  if (b === 'IND') return 'independents';
+  if (b === 'OTH') return 'minor parties';
+  return s.parties[b === 'COAL' ? 'LIB' : b]?.short ?? BLOC_NAME[b];
+}
 const SURGE_WEIGHT: Record<PollBloc, number> = { ALP: 1, COAL: 1, GRN: 2, ONP: 2.5, IND: 1.5, OTH: 1.5 };
 
 const issueName = (id: string) => ISSUES.find((i) => i.id === id)?.name.toLowerCase() ?? id;
@@ -73,37 +82,40 @@ export function pollDynamics(s: GameState, rng: Rng) {
   for (const sg of surges) {
     const t = sg.weeks / sg.length;
     const shape = Math.sin(Math.PI * (1 - t * 0.85)); // build up, peak, fade
-    pressure(s, sg.bloc, sg.dir * sg.strength * Math.max(0.25, shape), sg.dir > 0 ? `${cap(BLOC_NAME[sg.bloc])} momentum` : `${cap(BLOC_NAME[sg.bloc])} slump`);
+    pressure(s, sg.bloc, sg.dir * sg.strength * Math.max(0.25, shape), sg.dir > 0 ? `${cap(blocLabel(s, sg.bloc))} momentum` : `${cap(blocLabel(s, sg.bloc))} slump`);
     sg.weeks -= 1;
-    if (sg.weeks === 0) news(s, { outlet: 'The National Ledger', headline: sg.dir > 0 ? `${cap(BLOC_NAME[sg.bloc])}' surge levels off` : `${cap(BLOC_NAME[sg.bloc])} steady after weeks of losses`, tone: 'neutral' });
+    if (sg.weeks === 0) news(s, { outlet: 'The National Ledger', headline: sg.dir > 0 ? `${cap(blocLabel(s, sg.bloc))}${/s$/.test(blocLabel(s, sg.bloc)) ? '’' : '’s'} surge levels off` : `${cap(blocLabel(s, sg.bloc))} steady after weeks of losses`, tone: 'neutral' });
   }
   s.national.surges = surges.filter((x) => x.weeks > 0);
   if (s.national.surges.length < 2 && rng.chance(s.phase === 'campaign' ? 0.09 : 0.06)) {
-    const bloc = rng.weighted([...BLOCS], (b) => SURGE_WEIGHT[b] * (s.national.surges!.some((x) => x.bloc === b) ? 0 : 1));
+    // abroad every polled party can catch a wave (and no party that does not exist there can)
+    const pool = (JUR.noTpp ? [...BLOCS.filter((b) => b === 'ALP' || b === 'COAL' || b === 'IND' || !!s.parties[b]), ...ownPollParties(s)] : [...BLOCS]) as PollBloc[];
+    const bloc = rng.weighted(pool, (b) => (SURGE_WEIGHT[b] ?? (((s.national.primary as Record<string, number>)[b] ?? 0) > 1.5 ? 1.6 : 0.3)) * (s.national.surges!.some((x) => x.bloc === b) ? 0 : 1));
     const minor = bloc !== 'ALP' && bloc !== 'COAL';
     const dir: 1 | -1 = minor ? (rng.chance(0.75) ? 1 : -1) : rng.chance(0.5) ? 1 : -1;
     // the reason is the bloc's most salient issue
     const owned = Object.entries(OWNERS)
       .filter(([, o]) => (o[bloc] ?? 0) > 0)
       .sort((a, b) => (sal[b[0]] ?? 0) - (sal[a[0]] ?? 0));
-    const issue = owned[0]?.[0] ?? 'economy';
+    const mine = Object.entries(s.parties[bloc]?.issues ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const issue = owned[0]?.[0] ?? mine ?? 'economy';
     const reason = dir > 0 ? `${issueName(issue)} dominates the news` : rng.pick(['internal brawling', 'a poorly received policy launch', 'a leadership wobble', 'voter fatigue']);
     const length = rng.int(5, 14);
     const sg: Surge = { bloc, dir, strength: rng.range(0.18, 0.5) * (minor ? 0.8 : 1), weeks: length, length, reason, started: s.date };
     s.national.surges.push(sg);
     news(s, {
       outlet: rng.pick(['The National Ledger', 'The Daily Bulletin', 'Commonwealth Broadcasting Service']),
-      headline: dir > 0 ? `${cap(BLOC_NAME[bloc])} on the rise as ${reason}` : `${cap(BLOC_NAME[bloc])} slide in the polls amid ${reason}`,
+      headline: dir > 0 ? `${cap(blocLabel(s, bloc))} on the rise as ${reason}` : (JUR.noTpp ? `Support for ${blocLabel(s, bloc)} slides amid ${reason}` : `${cap(blocLabel(s, bloc))} slide in the polls amid ${reason}`),
       tone: 'neutral',
     });
-    log(s, { kind: 'world', text: `${cap(BLOC_NAME[bloc])} ${dir > 0 ? 'began to rise' : 'began to fall'} in the polls (${reason})` });
+    log(s, { kind: 'world', text: `${cap(blocLabel(s, bloc))} ${dir > 0 ? 'began to rise' : 'began to fall'} in the polls (${reason})` });
   }
 }
 
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-export function surgeLabel(sg: Surge) {
-  return `${cap(BLOC_NAME[sg.bloc])} ${sg.dir > 0 ? 'rising' : 'falling'}: ${sg.reason}`;
+export function surgeLabel(sg: Surge, s?: GameState) {
+  return `${cap(s ? blocLabel(s, sg.bloc) : BLOC_NAME[sg.bloc] ?? sg.bloc)} ${sg.dir > 0 ? "rising" : "falling"}: ${sg.reason}`;
 }
 
 /** Bring older saves up to date with the current issue list. */

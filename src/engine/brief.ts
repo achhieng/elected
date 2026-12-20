@@ -9,6 +9,9 @@ import { SEATS, SEAT_BY_ID, MAJORITY } from './model';
 import { JUR } from './jur';
 import { msg, player, partyName, playerBloc, isLeader } from './helpers';
 import { issueName } from './mood';
+import { mmpBlocs, nordicCentre } from './mmp';
+import { NORDIC_GOV } from '../data/nordic';
+import { blocOf } from '../data/parties';
 import type { GameState } from './types';
 
 export interface PollBrief {
@@ -18,6 +21,12 @@ export interface PollBrief {
   elect?: { k: string; v: number; d?: number }[];
   /** elsewhere: the two-party-preferred vote */
   tpp?: { v: number; d?: number };
+  /** list-PR nations: the blocs, by their share of the polls and the seats they would win */
+  blocs?: { name: string; v: number; n: number; parties: string[] }[];
+  /** list-PR nations: the changes are counted by constituency, with no margin between two candidates */
+  byList?: boolean;
+  /** list-PR nations: the player's own constituency, and their party's seats there */
+  mineList?: { name: string; n: number; held: number; of: number };
   date: string;
   seats: { p: string; n: number; d: number }[];
   house: number;
@@ -57,7 +66,8 @@ export function makePollBrief(s: GameState, kind: 'weekly' | 'quarterly') {
       .sort((a, b) => (a.k === 'OTH' ? 1 : b.k === 'OTH' ? -1 : b.v - a.v))
       .map((x) => ({ ...x, d: last?.elect ? x.v - (last.elect[x.k] ?? x.v) : undefined }));
   }
-  const tpp = JUR.mmp ? undefined : { v: avg.tpp, d: last?.tpp !== undefined ? avg.tpp - last.tpp : undefined };
+  // no two-party figure where there are no two parties: New Zealand, Canada and the list-PR nations
+  const tpp = JUR.mmp || JUR.noTpp ? undefined : { v: avg.tpp, d: last?.tpp !== undefined ? avg.tpp - last.tpp : undefined };
   // the House now, to compare with
   const now: Record<string, number> = {};
   for (const x of Object.values(s.seats)) now[x.holder] = (now[x.holder] ?? 0) + 1;
@@ -70,7 +80,28 @@ export function makePollBrief(s: GameState, kind: 'weekly' | 'quarterly') {
   const majority = JUR.mmp ? Math.floor(house / 2) + 1 : MAJORITY;
   const me = player(s);
   const risk: PollBrief['risk'] = [];
-  for (const d of SEATS) {
+  // list PR: a constituency's seats are shared out among the lists, so the changes are counted party
+  // by party in each constituency (a seat lost by one list against a seat gained by another)
+  let mineList: { name: string; n: number; held: number; of: number } | undefined;
+  if (JUR.nordic) {
+    const myE = SEAT_BY_ID[me.seatId ?? '']?.electorate ?? SEATS.find((d) => s.seats[d.id]?.candidates?.[me.party] === me.id)?.electorate;
+    for (const e of [...new Set(SEATS.map((d) => d.electorate).filter((x): x is string => !!x))]) {
+      const places = SEATS.filter((d) => d.electorate === e);
+      const held: Record<string, number> = {};
+      const won: Record<string, number> = {};
+      for (const d of places) {
+        const h = s.seats[d.id]?.holder;
+        const w = proj[d.id]?.winner;
+        if (h) held[h] = (held[h] ?? 0) + 1;
+        if (w) won[w] = (won[w] ?? 0) + 1;
+      }
+      const gains = Object.keys(won).flatMap((p2) => Array.from({ length: Math.max(0, won[p2] - (held[p2] ?? 0)) }, () => p2));
+      const losses = Object.keys(held).flatMap((p2) => Array.from({ length: Math.max(0, held[p2] - (won[p2] ?? 0)) }, () => p2));
+      gains.forEach((gp, i) => risk.push({ id: `${places[0].id}:${i}`, name: e, holder: losses[i] ?? 'IND', leader: gp, lead: 0, mine: e === myE && (gp === me.party || losses[i] === me.party), flip: true }));
+      if (e === myE) mineList = { name: e, n: won[me.party] ?? 0, held: held[me.party] ?? 0, of: places.length };
+    }
+  }
+  for (const d of JUR.nordic ? [] : SEATS) {
     if (d.list) continue;
     const o = proj[d.id];
     const seat = s.seats[d.id];
@@ -84,7 +115,7 @@ export function makePollBrief(s: GameState, kind: 'weekly' | 'quarterly') {
   // seats the player's party could take (second, within six points) and must hold (its own, under five)
   const attack: string[] = [];
   const defend: string[] = [];
-  for (const d of SEATS) {
+  for (const d of JUR.nordic ? [] : SEATS) {
     if (d.list) continue;
     const o = proj[d.id];
     const seat = s.seats[d.id];
@@ -100,13 +131,29 @@ export function makePollBrief(s: GameState, kind: 'weekly' | 'quarterly') {
   for (const [label, row] of Object.entries(s.briefDrivers ?? {})) for (const [k, v] of Object.entries(row)) if (v !== undefined && Math.abs(v) >= 0.05) (drivers[k] = drivers[k] ?? []).push({ label: cause(label), v });
   for (const k of Object.keys(drivers)) drivers[k] = drivers[k].sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 5);
   s.briefDrivers = {};
-  const brief: PollBrief = { kind, date: s.date, prim, elect, tpp, seats, house, majority, risk: risk.slice(0, 14), drivers, attack: attack.slice(0, 6), defend: defend.slice(0, 6) };
+  // the blocs: their share of the polls and the seats they would win
+  let blocs: PollBrief['blocs'];
+  if (JUR.nordic) {
+    const B = mmpBlocs();
+    const names = NORDIC_GOV[JUR.nordic];
+    const vote = (p2: string) => (avg.primary as Record<string, number>)[blocOf(p2, s.parties)] ?? 0;
+    blocs = [
+      { name: names.leftName, parties: B.left },
+      { name: 'Centre', parties: nordicCentre() },
+      { name: names.rightName, parties: B.right },
+    ]
+      .map((x) => ({ name: x.name, parties: x.parties.filter((p2) => s.parties[p2] && !s.parties[p2].defunct) }))
+      .filter((x) => x.parties.length)
+      .map((x) => ({ ...x, v: x.parties.reduce((a2, p2) => a2 + vote(p2), 0), n: x.parties.reduce((a2, p2) => a2 + (counts[p2] ?? 0), 0) }));
+  }
+  const brief: PollBrief = { kind, date: s.date, prim, elect, tpp, blocs, byList: !!JUR.nordic || undefined, seats, house, majority, risk: risk.slice(0, JUR.nordic ? 24 : 14), drivers, attack: attack.slice(0, 6), defend: defend.slice(0, 6) };
+  if (mineList) brief.mineList = mineList;
   brief.advice = advise(s, brief);
   s.lastBrief = { date: s.date, prim: { ...(avg.primary as Record<string, number>) }, counts: { ...counts }, elect: elect ? Object.fromEntries(elect.map((x) => [x.k, x.v])) : undefined, tpp: avg.tpp };
   const flips = risk.filter((r) => r.flip).length;
   const mineR = risk.find((r) => r.mine);
   const gains = flips ? `${flips} seat${flips === 1 ? '' : 's'} would change hands` : 'no seat would change hands';
-  const mineLine = mineR ? ` In ${SEAT_BY_ID[mineR.id]?.name ?? 'your seat'}, ${mineR.leader === me.party ? `you lead by ${mineR.lead.toFixed(1)} points` : `${partyName(s, mineR.leader)} leads by ${mineR.lead.toFixed(1)} points`}.` : '';
+  const mineLine = mineList ? ` In ${mineList.name}, ${partyName(s, me.party)} is on course for ${mineList.n} of the ${mineList.of} seats${mineList.n !== mineList.held ? ` (it holds ${mineList.held})` : ''}.` : mineR ? ` In ${SEAT_BY_ID[mineR.id]?.name ?? 'your seat'}, ${mineR.leader === me.party ? `you lead by ${mineR.lead.toFixed(1)} points` : `${partyName(s, mineR.leader)} leads by ${mineR.lead.toFixed(1)} points`}.` : '';
   msg(s, {
     from: 'Polls Brief',
     title: 'State of Play',
@@ -126,8 +173,16 @@ function advise(s: GameState, b: PollBrief): string[] {
   const topIssue = Object.entries(s.national.salience ?? {}).sort((a, c) => c[1] - a[1])[0]?.[0] ?? 'economy';
   const issue = issueName(topIssue).toLowerCase();
   const local = JUR.mmp ? 'Doorstep Canvassing, an Electorate Vote Push' : 'Doorstep Canvassing, a Community Barbecue';
-  // the seat
-  const mine = b.risk.find((r) => r.mine);
+  // the seat (under list PR: the party's seats in the player's constituency)
+  const mine = b.byList ? undefined : b.risk.find((r) => r.mine);
+  if (b.mineList) {
+    const m = b.mineList;
+    const party = partyName(s, me.party);
+    if (m.n < m.held) out.push(`${party} is set to lose ${m.held - m.n === 1 ? 'a seat' : `${m.held - m.n} seats`} in ${m.name} (${m.n} of ${m.of}, down from ${m.held}). Every vote in the constituency counts for the list: put your hours into Doorstep Canvassing and the local press there.`);
+    else if (m.n > m.held) out.push(`${party} is on course to gain in ${m.name}: ${m.n} of the ${m.of} seats, up from ${m.held}. Keep the list in front of voters there; the last seat in a constituency is often decided by a few hundred votes.`);
+    else if (m.n === 0) out.push(`${party} is not yet on course for a seat in ${m.name} (${m.of} to share out). A seat there needs the party vote to rise: local campaigning helps, but the national polls decide it.`);
+    else out.push(`${party} is holding its ${m.n} of ${m.of} seats in ${m.name}. Where you stand on the list decides whether you are among them: your standing in the party matters as much as the vote.`);
+  }
   if (mine) {
     if (mine.leader !== me.party && mine.lead > 15) out.push(`${mine.name} is out of reach this time (${partyName(s, mine.leader)} ahead by ${mine.lead.toFixed(1)}). Keep a local profile, but your hours count for more ${b.attack?.length ? `in winnable seats: ${b.attack.slice(0, 3).join(', ')}` : JUR.mmp ? 'chasing the party vote and a good list place' : 'building your profile in the media'}.`);
     else if (mine.leader !== me.party) out.push(`You are behind in ${mine.name} by ${mine.lead.toFixed(1)} points: it is winnable. Put your hours into the seat: ${local} and Recruit Volunteers, and get your face in the local paper.`);

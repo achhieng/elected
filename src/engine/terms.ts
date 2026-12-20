@@ -693,6 +693,11 @@ function rawTerms(jur: string, t: string) {
 
 /** Text in a parliament's own words (federal text is unchanged). */
 export function termsText(jur: string, t: string) {
+  const out = termsText0(jur, t);
+  // a sentence that now opens with a phrase the localiser put there still starts with a capital
+  return out !== t && /^(the|a|an|its|their) /.test(out) && !/^(the|a|an|its|their) /.test(t) ? out[0].toUpperCase() + out.slice(1) : out;
+}
+function termsText0(jur: string, t: string) {
   if (!protectRe || !PROTECTED.size) return rawTerms(jur, t);
   const kept: string[] = [];
   const masked = t.replace(protectRe, (m) => `\uE000${kept.push(m) - 1}\uE001`);

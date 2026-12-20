@@ -1,7 +1,7 @@
 // Chirper: short posts from the people who talk about politics for a living. Pollsters drop their
 // numbers, journalists break stories, pundits argue about what it all means and put questions to the
 // leaders, and politicians (the player included) have their say. Posts can be liked and re-chirped.
-import { ownPollParties } from './newParty';
+import { ownPollParties, pollKeys } from './newParty';
 import { POLLSTERS } from '../data/names';
 import { ISSUES } from '../data/parties';
 import { COAL_SHORT, JUR, type JurId } from './jur';
@@ -19,7 +19,7 @@ export interface Chirp {
   likes: number;
   rechirps: number;
   replies: number;
-  poll?: { pollster: string; sample: number; alp: number; coal: number; grn: number; onp: number; tpp: number; dTpp?: number };
+  poll?: { pollster: string; sample: number; alp: number; coal: number; grn: number; onp: number; tpp: number; dTpp?: number; rows?: [string, number, string][] };
   /** a Pollygram post shared to Chirper */
   gramId?: string;
   /** a re-chirp: the original chirp */
@@ -120,8 +120,22 @@ export function chirpWeekly(s: GameState, rng: Rng) {
   for (const p of fresh.slice(-3)) {
     const prev = [...all].reverse().find((x) => x.pollster === p.pollster && x.date < p.date);
     const d = prev ? p.tpp - prev.tpp : undefined;
-    const text = `📊 NEW POLL: ${p.pollster} (n=${p.sample.toLocaleString()})\nALP ${r1(p.primary.ALP)} · ${cs} ${r1(p.primary.COAL)} · GRN ${r1(p.primary.GRN)} · ONP ${r1(p.primary.ONP)}${ownPollParties(s).filter((k) => (p.primary as Record<string, number>)[k] !== undefined).map((k) => ` · ${s.parties[k].short.toUpperCase()} ${r1((p.primary as Record<string, number>)[k])}`).join('')}\n2PP: ALP ${r1(p.tpp)}${d !== undefined && Math.round(d) !== 0 ? ` (${d > 0 ? '+' : '−'}${Math.abs(Math.round(d))})` : ''} – ${cs} ${100 - r1(p.tpp)}`;
-    add(s, rng, `pollster:${p.pollster}`, text, 'poll', { poll: { pollster: p.pollster, sample: p.sample, alp: p.primary.ALP, coal: p.primary.COAL, grn: p.primary.GRN, onp: p.primary.ONP, tpp: p.tpp, dTpp: d } }, 1.2);
+    // abroad the poll is read party by party under each party's own letters, with no two-party figure
+    const rows: [string, number, string][] | undefined = JUR.noTpp
+      ? pollKeys(s)
+          .filter((k) => k !== 'IND' && k !== 'OTH')
+          .map((k): [string, number, string] => {
+            const slot = k === 'COAL' ? 'LIB' : k;
+            const pt = s.parties[slot];
+            const sh = pt?.short ?? k;
+            return [pt?.abbr ?? (sh.length <= 4 ? sh : sh.slice(0, 3).toUpperCase()), (p.primary as Record<string, number>)[k] ?? 0, slot];
+          })
+          .filter((r) => s.parties[r[2]] && r[1] >= 0.5)
+          .sort((a, b) => b[1] - a[1])
+      : undefined;
+    const text0 = `📊 NEW POLL: ${p.pollster} (n=${p.sample.toLocaleString()})\nALP ${r1(p.primary.ALP)} · ${cs} ${r1(p.primary.COAL)} · GRN ${r1(p.primary.GRN)} · ONP ${r1(p.primary.ONP)}${ownPollParties(s).filter((k) => (p.primary as Record<string, number>)[k] !== undefined).map((k) => ` · ${s.parties[k].short.toUpperCase()} ${r1((p.primary as Record<string, number>)[k])}`).join('')}\n2PP: ALP ${r1(p.tpp)}${d !== undefined && Math.round(d) !== 0 ? ` (${d > 0 ? '+' : '−'}${Math.abs(Math.round(d))})` : ''} – ${cs} ${100 - r1(p.tpp)}`;
+    const text = rows ? `📊 NEW POLL: ${p.pollster} (n=${p.sample.toLocaleString()})\n${rows.slice(0, 10).map((r) => `${r[0]} ${r1(r[1])}`).join(' · ')}` : text0;
+    add(s, rng, `pollster:${p.pollster}`, text, 'poll', { poll: { pollster: p.pollster, sample: p.sample, alp: p.primary.ALP, coal: p.primary.COAL, grn: p.primary.GRN, onp: p.primary.ONP, tpp: p.tpp, dTpp: d, rows: rows?.slice(0, 8) } }, 1.2);
   }
   // pundits read the numbers
   const latest = all.slice(-4);

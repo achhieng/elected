@@ -6,7 +6,7 @@
 // compromises, spends political capital to shut them out, or ignores them and risks a revolt on
 // the floor.
 import { areaOf, budgetPrograms, fxItems, jobsGross, leaves, neutralProvisions, type PolicyArea, type Provision } from '../data/policies';
-import { JUR } from './jur';
+import { scenarioOf, JUR } from './jur';
 import { approvalHit, clamp, inGovernment, isLeader, isPM, msg, news, partyName, player, pressure } from './helpers';
 import { caucusOf } from './party';
 import { addHistory, fullName, newId } from './people';
@@ -113,6 +113,16 @@ export type Summary = ReturnType<typeof summarise>;
 const STATE_NAME: Record<string, string> = { nsw: 'NSW', vic: 'Victorian', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmanian', act: 'ACT', nt: 'NT' };
 const COSS: Record<string, string> = { nsw: 'NCOSS', vic: 'VCOSS', qld: 'QCOSS', wa: 'WACOSS', sa: 'SACOSS', tas: 'TasCOSS', act: 'ACTCOSS', nt: 'NTCOSS' };
 const PEAK_UNION: Record<string, string> = { nsw: 'Unions NSW', vic: 'Victorian Trades Hall Council', qld: 'Queensland Council of Unions', wa: 'UnionsWA', sa: 'SA Unions', tas: 'Unions Tasmania', act: 'Unions ACT', nt: 'Unions NT' };
+/** The bodies that speak for each group outside Australia and New Zealand. */
+const ABROAD: Record<string, Record<string, string>> = {
+  ca: { unions: 'Canadian Labour Congress', psu: 'Public Service Alliance of Canada', nurses: 'Canadian Federation of Nurses Unions', teachers: 'Canadian Teachers’ Federation', business: 'Business Council of Canada', welfare: 'Food Banks Canada', farmers: 'Canadian Federation of Agriculture', enviro: 'Nature Canada' },
+  us: { unions: 'AFL-CIO', psu: 'AFSCME', nurses: 'National Nurses United', teachers: 'National Education Association', business: 'U.S. Chamber of Commerce', welfare: 'Feeding America', farmers: 'American Farm Bureau Federation', enviro: 'Sierra Club' },
+  no: { unions: 'LO', psu: 'Fagforbundet', nurses: 'Norsk Sykepleierforbund', teachers: 'Utdanningsforbundet', business: 'NHO', welfare: 'Kirkens Bymisjon', farmers: 'Norges Bondelag', enviro: 'Naturvernforbundet' },
+  se: { unions: 'LO', psu: 'Kommunal', nurses: 'Vårdförbundet', teachers: 'Sveriges Lärare', business: 'Svenskt Näringsliv', welfare: 'Stadsmissionen', farmers: 'LRF', enviro: 'Naturskyddsföreningen' },
+  dk: { unions: 'Fagbevægelsens Hovedorganisation', psu: 'FOA', nurses: 'Dansk Sygeplejeråd', teachers: 'Danmarks Lærerforening', business: 'Dansk Industri', welfare: 'Rådet for Socialt Udsatte', farmers: 'Landbrug & Fødevarer', enviro: 'Danmarks Naturfredningsforening' },
+  fi: { unions: 'SAK', psu: 'JHL', nurses: 'Tehy', teachers: 'OAJ', business: 'Elinkeinoelämän keskusliitto', welfare: 'SOSTE', farmers: 'MTK', enviro: 'Suomen luonnonsuojeluliitto' },
+  kh: { unions: 'Cambodian Labour Confederation', psu: 'Civil Servants Association', nurses: 'Cambodian Council of Nurses', teachers: 'Cambodian Independent Teachers’ Association', business: 'Cambodia Chamber of Commerce', welfare: 'NGO Forum on Cambodia', farmers: 'Coalition of Cambodian Farmer Community', enviro: 'Mother Nature Cambodia' },
+};
 export function stakeholderName(group: string): string {
   const j = JUR.id;
   const st = STATE_NAME[j] ?? '';
@@ -128,6 +138,8 @@ export function stakeholderName(group: string): string {
   };
   const row = N[group];
   if (!row) return group;
+  const own = ABROAD[scenarioOf(j)]?.[group];
+  if (own) return own;
   return j === 'federal' ? row[0] : j === 'nz' ? row[1] : row[2];
 }
 const IS_UNION = (g: string) => g === 'unions' || g === 'psu' || g === 'nurses' || g === 'teachers';

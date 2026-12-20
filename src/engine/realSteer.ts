@@ -40,7 +40,8 @@ export function steerToReal(s: GameState) {
   for (const [id, want] of Object.entries(firsts)) {
     const seat = s.seats[id];
     if (!seat || seat.vacant) continue;
-    const cur = modelPrimaries(s, id);
+    // (the projection just made already holds this seat's modelled vote)
+    const cur = proj[id]?.prim ?? modelPrimaries(s, id);
     for (const [p, v] of Object.entries(want)) {
       if (cur[p] === undefined) continue;
       seat.localSwing[p] = Math.max(-25, Math.min(25, (seat.localSwing[p] ?? 0) + (v - cur[p]) * (days < 14 ? 0.9 : 0.5 * k)));

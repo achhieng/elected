@@ -7,6 +7,7 @@ import type { JurId } from './jur';
 import seatsJson from '../data/seats.json';
 import { SEAT_LISTS, STATE_CODE } from '../data/allSeats';
 import { fringeVote } from '../data/fringe';
+import { plainView } from './plain';
 import { listPRCount, listRankOf, setElectorateLookup } from './listpr';
 import { ballotVote } from './ballot';
 import { JUR, nswExhaust } from './jur';
@@ -384,16 +385,23 @@ export function hareClarkCount(prim: Record<string, number>, k: number, flow: Fl
   return { order, count, Q, next: next?.party, nextQuotas: next ? next.v / Q : 0, rounds };
 }
 
+const HC_ONCE = new WeakMap<object, { e: string; adj: string; state: unknown; p2: Record<string, number>; c: ReturnType<typeof multiCount>; assign: Record<string, string> }>();
 /** One member's place in a Hare-Clark electorate: which party fills it, and how safely. */
 function hareClarkOutcome(state: Pick<GameState, 'parties' | 'deals' | 'seats'>, seatId: string, prim: Record<string, number>, f: FlowFn): Outcome {
   const d = SEAT_BY_ID[seatId];
   const k = d.members ?? JUR.hareClark;
   const adj = state.seats[seatId]?.calib?.hc;
-  const p2 = adj ? norm(Object.fromEntries(Object.entries(prim).map(([p, v]) => [p, Math.max(0.01, v + (adj[p] ?? 0))]))) : prim;
-  const c = multiCount(p2, k, f, (state as Partial<GameState>).national?.primary as Record<string, number> | undefined);
+  // every place in a constituency is counted from the same ballots: when the caller hands the same vote to
+  // each of them (a whole-House projection does), count the constituency once, not once per member
+  const adjKey = adj ? JSON.stringify(adj) : '';
+  const hit = HC_ONCE.get(prim);
+  const once = hit && hit.e === d.electorate && hit.adj === adjKey && hit.state === state.seats ? hit : undefined;
+  const p2 = once ? once.p2 : adj ? norm(Object.fromEntries(Object.entries(prim).map(([p, v]) => [p, Math.max(0.01, v + (adj[p] ?? 0))]))) : prim;
+  const c = once ? once.c : multiCount(p2, k, f, (state as Partial<GameState>).national?.primary as Record<string, number> | undefined);
   // which of the party's candidates take its seats: the sitting members first, then the
   // strongest (Hare-Clark ballots rotate candidates, so personal votes decide it)
-  const assign = hareClarkAssign(state, d.electorate!, c.count);
+  const assign = once ? once.assign : hareClarkAssign(state, d.electorate!, c.count);
+  if (!once) HC_ONCE.set(prim, { e: d.electorate!, adj: adjKey, state: state.seats, p2, c, assign });
   const winner = assign[seatId] ?? c.order[0] ?? Object.keys(prim).sort((a, b) => prim[b] - prim[a])[0];
   const mine = Object.entries(assign).filter(([, p]) => p === winner).map(([id]) => id);
   const j = Math.max(1, mine.indexOf(seatId) + 1);
@@ -404,7 +412,8 @@ function hareClarkOutcome(state: Pick<GameState, 'parties' | 'deals' | 'seats'>,
     { party: winner, pct: 50 + lead },
     { party: rival, pct: 50 - lead },
   ];
-  const tppAlp = seatTpp(state, seatId, prim, f);
+  // (list PR has no two-party count to keep)
+  const tppAlp = JUR.listPR ? 50 : seatTpp(state, seatId, prim, f);
   return { winner, tcp, tppAlp, rounds: c.rounds };
 }
 
@@ -630,6 +639,7 @@ export function seatTpp(state: Pick<GameState, 'parties' | 'deals' | 'seats'>, s
 /** Calibrate every seat so the model reproduces the AEC 2025 result exactly. */
 export function calibrate(state: GameState) {
   const flow = flowFor(state);
+  const calibDone: Record<string, { calib: NonNullable<SeatState['calib']>; tpp: number }> = {};
   for (const data of SEATS) {
     const s = state.seats[data.id];
     s.calib = { pair: ['ALP', 'LIB'], offset: 0 };
@@ -641,6 +651,13 @@ export function calibrate(state: GameState) {
       // within the electorate the count cannot see)
       const want: Record<string, number> = {};
       for (const p of data.elected) want[p] = (want[p] ?? 0) + 1;
+      // (every place in the constituency shares the answer: work it out for the first)
+      const done = calibDone[data.electorate];
+      if (done) {
+        s.calib = { ...done.calib, ...(done.calib.hc ? { hc: { ...done.calib.hc } } : {}) };
+        s.tppCalib = done.tpp;
+        continue;
+      }
       const adj: Record<string, number> = {};
       // calibrate on the vote the model gives at the start (candidates, incumbents and all), so the
       // opening projection is the result the voters actually returned
@@ -659,6 +676,7 @@ export function calibrate(state: GameState) {
       const cands0: Cand[] = Object.entries(data.primaries).map(([p, v]) => ({ id: p, party: p, votes: v }));
       const coal0 = mainCoalitionParty(data.primaries);
       if (coal0) s.tppCalib = data.tppAlp - (runIrv(cands0, flow, { keep: ['ALP', coal0] }).final.find((x) => x.id === 'ALP')?.pct ?? 50);
+      calibDone[data.electorate] = { calib: s.calib, tpp: s.tppCalib ?? 0 };
       continue;
     }
     const cands: Cand[] = Object.entries(data.primaries).map(([p, v]) => ({ id: p, party: p, votes: v }));
@@ -770,12 +788,18 @@ export function twoPartyShare(p: Record<string, number>, a: string, b: string): 
 }
 
 /** Project every seat with the current (hidden true) national vote. */
-export function projectAll(state: GameState, nationalOverride?: Record<PollBloc, number>) {
+export function projectAll(stateIn: GameState, nationalOverride?: Record<PollBloc, number>) {
+  // inside a game action the state is a draft, and every read of a draft goes through a proxy: a projection
+  // reads everything and writes nothing, so it works from a plain snapshot (several times faster)
+  const state = plainView(stateIn);
   const flow = flowFor(state);
   const out: Record<string, Outcome & { prim: Record<string, number> }> = {};
+  const shared: Record<string, Record<string, number>> = {};
   for (const data of SEATS) {
     if (JUR.mmp && data.list) continue;
-    const prim = modelPrimaries(state, data.id, { nationalOverride });
+    // a multi-member constituency has one vote, shared by all its places: model it once
+    const e = JUR.hareClark ? data.electorate : undefined;
+    const prim = e ? (shared[e] ??= modelPrimaries(state, data.id, { nationalOverride })) : modelPrimaries(state, data.id, { nationalOverride });
     out[data.id] = { ...seatOutcome(state, data.id, prim, flow), prim };
   }
   // MMP: the list places go to the parties the party vote entitles to them

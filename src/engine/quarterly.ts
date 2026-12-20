@@ -3,6 +3,7 @@ import { popularityLevels } from './helpers';
 import { projectAll } from './model';
 import { pollAverage } from './polls';
 import { otherWorlds } from './switch';
+import { JUR, scenarioOf } from './jur';
 import { newId } from './people';
 import { updateSpillWatch } from './spillGate';
 import type { GameState, QuarterReport, QuarterSnapshot } from './types';
@@ -146,7 +147,7 @@ function bigStory(s: GameState, inPeriod: (d: string) => boolean): QuarterReport
   return undefined;
 }
 
-function comingUp(s: GameState) {
+export function comingUp(s: GameState) {
   const out: { label: string; date: string }[] = [];
   out.push({ label: s.writsIssued ? 'Federal election' : 'Next federal election (due by)', date: s.electionDate });
   for (const b of (s.byElections ?? []).slice(0, 3)) out.push({ label: `By-election: ${b.seatId}`, date: b.pollDate });
@@ -159,7 +160,7 @@ function comingUp(s: GameState) {
   for (let m = 0; m < 12; m++) {
     const d = new Date(Date.UTC(may.getUTCFullYear() + Math.floor((may.getUTCMonth() + m) / 12), (may.getUTCMonth() + m) % 12, 12));
     if (d.getUTCMonth() === 4 && d > may) {
-      out.push({ label: 'Federal Budget', date: d.toISOString().slice(0, 10) });
+      out.push({ label: scenarioOf(JUR.id) === 'au' ? 'Federal Budget' : 'Budget', date: d.toISOString().slice(0, 10) });
       break;
     }
   }

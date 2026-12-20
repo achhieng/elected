@@ -31,6 +31,8 @@ export function caucusOf(s: GameState, party: string): Person[] {
 
 /** Senators who sit in a party's room (LNP senators sit with the Liberals). */
 export function senatorsIn(s: GameState, party: string): Person[] {
+  // one house, no senators (and no need to look through every candidate on every list)
+  if (JUR.unicameral) return [];
   const set = party === 'LIB' || party === 'LNP' ? ['LIB', 'LNP'] : [party];
   return Object.values(s.people).filter((p) => p.senate && p.alive && !p.retired && set.includes(p.party));
 }

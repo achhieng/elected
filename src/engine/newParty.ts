@@ -79,7 +79,10 @@ export function seriesName(s: Pick<GameState, 'parties'>, key: string, coalName 
 export function seriesShort(s: Pick<GameState, 'parties'>, key: string) {
   const nz = !!s.parties.ACTNZ;
   const fixed: Record<string, string> = nz ? { ALP: 'LAB', COAL: 'NAT', GRN: 'GRN', ONP: 'NZF', IND: 'IND', OTH: 'OTH', ACTNZ: 'ACT', TPM: 'TPM', TOPNZ: 'TOP' } : { ALP: 'ALP', COAL: 'L/NP', GRN: 'GRN', ONP: 'ONP', IND: 'IND', OTH: 'OTH' };
-  return fixed[key] ?? (s.parties[key]?.short ?? key).toUpperCase().slice(0, 6);
+  // a party with letters of its own (A, V, KOK, CPC) goes by them
+  const slot = key === 'COAL' ? 'LIB' : key;
+  const own = key !== 'IND' && key !== 'OTH' && !nz && (key !== 'COAL' || (!s.parties.NAT && !s.parties.LNP)) ? s.parties[slot]?.abbr : undefined;
+  return own ?? fixed[key] ?? (s.parties[key]?.short ?? key).toUpperCase().slice(0, 6);
 }
 
 // ---------------------------------------------------------------------------- seats

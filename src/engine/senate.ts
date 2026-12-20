@@ -35,6 +35,7 @@ export const groupOfParty = (party: string) => (isCoalition(party) ? 'COAL' : pa
 
 /** Recount the party composition from the senators themselves. */
 export function syncSenate(s: GameState) {
+  if (JUR.unicameral && JUR.noTpp) return;
   const out: Record<string, Record<string, number>> = {};
   for (const st of STATES) out[st] = {};
   for (const p of senatorsOf(s)) {
@@ -66,6 +67,8 @@ function continuingHalf(comp: Record<string, number>, seats: number) {
 
 /** Older saves and new games: create the senators behind the party counts. */
 export function ensureSenators(s: GameState, rng: Rng) {
+  // one house and no upper chamber to keep (Canada, the Nordic countries, Cambodia)
+  if (JUR.unicameral && JUR.noTpp) return;
   if (Object.values(s.people).some((p) => p.senate)) return;
   const stored = s.flags.senateContinuing ? (JSON.parse(String(s.flags.senateContinuing)) as Record<string, Record<string, number>>) : undefined;
   const year = new Date(s.date).getFullYear();
@@ -93,6 +96,8 @@ export const senateStateName = (st: string) => STATE_NAME[st] ?? st;
 
 /** Weekly: casual vacancies (a senator retires or dies mid-term) are filled by their party. */
 export function senateWeekly(s: GameState, rng: Rng) {
+  // one house and no upper chamber to keep (Canada, the Nordic countries, Cambodia)
+  if (JUR.unicameral && JUR.noTpp) return;
   const before = s.senate;
   syncSenate(s);
   const year = new Date(s.date).getFullYear();
