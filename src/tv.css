@@ -622,3 +622,23 @@
 .svt-mp small, .svt-wait { color: #9fb0c6; font-size: 11px; }
 @keyframes svt-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 900px) { .svt-p b { font-size: 14px; } .svt-p em, .svt-blocs { display: none; } .svt-tag { width: 70px; } .svt-mps .svt-tag { width: 70px; } }
+/* the results bar in the light studio: a white card like the rest of the desk */
+.en.light .svt { background: #fff; color: #15201c; border: 1px solid #dfe5e2; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 18px rgba(20, 40, 30, .08); }
+.en.light .svt-row { border-bottom: 1px solid #e6ebe8; }
+.en.light .svt-row:last-child { border-bottom: 0; }
+.en.light .svt-tag { background: #f0c245; color: #1c1a10; }
+.en.light .svt-tag.in { background: #1f8a4c; color: #fff; }
+.en.light .svt-tag.out { background: #b3262d; color: #fff; }
+.en.light .svt-parties { background: #fff; }
+.en.light .svt-p { border-left: 1px solid #e6ebe8; }
+.en.light .svt-box { box-shadow: none; }
+.en.light .svt-p em { color: #6b7a74; }
+.en.light .svt-p em.up { color: #15803d; }
+.en.light .svt-p em.down { color: #b91c1c; }
+.en.light .svt-seats { background: #f6f8f7; }
+.en.light .svt-bar { background: #e4e8e6; }
+.en.light .svt-seg { border-right: 1px solid rgba(255, 255, 255, .75); }
+.en.light .svt-seg.svt-und { background: repeating-linear-gradient(135deg, #e4e8e6 0 6px, #d6ddd9 6px 12px); color: #55635d; }
+.en.light .svt-maj { background: #15201c; box-shadow: 0 0 0 1px #fff; }
+.en.light .svt-mps { background: #fff; }
+.en.light .svt-mp small, .en.light .svt-wait { color: #6b7a74; }
