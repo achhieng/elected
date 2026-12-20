@@ -2,6 +2,7 @@ import { ConferenceView } from '../ui/Conference';
 import { useMobile } from '../ui/useMobile';
 import { MobileTop, MobileNav, MobileSeatChip } from '../ui/MobileShell';
 import { WatchPrompt } from '../ui/WatchPrompt';
+import { LocalNightPrompt, LocalNightView } from '../ui/LocalNight';
 import { PrimaryPrompt } from '../ui/Primaries';
 import { useEffect } from 'react';
 import { NightMusic } from '../ui/NightMusic';
@@ -63,7 +64,7 @@ export function advanceWeek() {
 /** Anything the player must deal with before time can move on. */
 export function blocking(g: GameState | null | undefined) {
   if (!g) return undefined;
-  return pendingPopup(g)?.id ?? (g.watch?.length ? `watch-${g.watch[0].jur}-${g.watch[0].date}` : undefined) ?? (g.primaryWatch ? `primary-${g.primaryWatch}` : undefined) ?? (g.usPrim?.night ? `usnight-${g.usPrim.night.date}` : undefined) ?? g.partyRoom?.id ?? g.debate?.id ?? (g.divisions ? `div-${g.divisions.date}` : undefined) ?? g.quarterly?.id ?? g.caucus?.id ?? g.annualReport?.id ?? g.conference?.id;
+  return pendingPopup(g)?.id ?? (g.watch?.length ? `watch-${g.watch[0].jur}-${g.watch[0].date}` : undefined) ?? (g.localNight ? `localnight-${g.localNight.date}` : undefined) ?? (g.primaryWatch ? `primary-${g.primaryWatch}` : undefined) ?? (g.usPrim?.night ? `usnight-${g.usPrim.night.date}` : undefined) ?? g.partyRoom?.id ?? g.debate?.id ?? (g.divisions ? `div-${g.divisions.date}` : undefined) ?? g.quarterly?.id ?? g.caucus?.id ?? g.annualReport?.id ?? g.conference?.id;
 }
 
 /** Skip ahead a week, a month or a quarter. Months and quarters run on the skip screen, pausing for decisions. */
@@ -208,6 +209,8 @@ export function GameScreen() {
         <SupplyCrisisView />
         <ConferenceView />
         <WatchPrompt />
+      <LocalNightPrompt />
+      <LocalNightView />
         <PrimaryPrompt />
       <PrimaryPrompt />
         <StuckChip />
@@ -238,6 +241,8 @@ export function GameScreen() {
       <SupplyCrisisView />
       <ConferenceView />
       <WatchPrompt />
+      <LocalNightPrompt />
+      <LocalNightView />
       <PrimaryPrompt />
       <StuckChip />
     </div>

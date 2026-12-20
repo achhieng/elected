@@ -32,9 +32,10 @@ const hash = (s: string) => {
 };
 
 /** A commentator invented for this game: the same name and face all night. */
-function pundit(g: GameState, role: string, title: string, party?: string): Speaker {
+export function pundit(g: GameState, role: string, title: string, party?: string): Speaker {
   const h = hash(`${g.settings.seed}|${role}`);
-  const pool = HERITAGE_NAMES['Anglo-Australian'];
+  // the list-PR nations' commentators carry the country's own names
+  const pool = (JUR.nordic ? HERITAGE_NAMES[{ no: 'Norwegian', se: 'Swedish', dk: 'Danish', fi: 'Finnish', kh: 'Khmer' }[JUR.nordic as string] ?? ''] : undefined) ?? HERITAGE_NAMES['Anglo-Australian'];
   const fem = h % 2 === 0;
   const first = (fem ? pool.f : pool.m)[(h >>> 3) % (fem ? pool.f : pool.m).length];
   const last = pool.last[(h >>> 11) % pool.last.length];
@@ -42,7 +43,7 @@ function pundit(g: GameState, role: string, title: string, party?: string): Spea
 }
 
 /** A party's spokesperson for the night: a senior frontbencher (never the leader or the player). */
-function spokesperson(g: GameState, side: 'gov' | 'opp' | string): Speaker | undefined {
+export function spokesperson(g: GameState, side: 'gov' | 'opp' | string): Speaker | undefined {
   const me = g.player.personId;
   const busy = new Set([g.government.pmId, g.government.oppLeaderId, me]);
   if (side === 'gov' || side === 'opp') {
