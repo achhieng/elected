@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.8 (20 December 2026): Counts, ballots and letters that fit each country
+- **Canada's count runs east to west.** Polls close at 7:00pm Eastern in Newfoundland and Labrador, 7:30 in the Maritimes, 9:30 from Québec to Alberta and 10:00 in British Columbia, and the clock on screen is Eastern time. The Atlantic reports alone for two hours, then Québec and Ontario, then the West.
+- **Small rural polls report first.** In Canada, Sweden, Denmark, Norway, Finland and Cambodia the country polls and country ridings come in before the cities, so the early count leans to the right and to the rural parties and then tightens as the towns report. The final result is unchanged; only the order is. Each country's clock shows its own closing time (8pm in Sweden, Denmark and Finland, 9pm in Norway, 3pm in Cambodia).
+- **A ballot for every country.**
+  - Canada: the black paper with white strips, candidates in alphabetical order, and a circle to mark.
+  - Sweden: a rack of party ballot papers. Take one, tick one candidate if you wish, seal it in the envelope.
+  - Norway: the party's list paper from the booth, candidates numbered in the party's order.
+  - Denmark: one long paper with every party under its letter and its candidates in two columns; one cross.
+  - Finland: the board of candidate numbers, and a paper with a circle to write the number in.
+  - Cambodia: a grid of the registered parties with emblem and tick box; parties the Committee did not register are missing from it.
+- **Party meetings at home.** Conferences, annual meetings and conventions are held in the country you are playing (Aarhus, Trondheim, Uppsala, Tampere, Siem Reap, Halifax and so on) under the name they go by there (Landsmøte, Landsmøde, Puoluekokous, Party Congress, National Convention).
+- **The quarterly report with many parties.** Each party has its letter in a coloured box and its name; parties under 3% fold into one line you can open; the tracking chart follows the five largest; the seat key wraps cleanly. The two-party-preferred bar is gone from every country that has no two-party contest.
+- **Each country's own letters and names.** A, V, F, O in Denmark, S, M, SD in Sweden, Ap, H, FrP in Norway, SDP, KOK, PS in Finland, CPP and FUNCINPEC in Cambodia, LPC and CPC in Canada: in the quarterly report, the polls table, the pollsters' posts on Chirper, the polls brief, the election-night tally and the map summary, in place of ALP, L/NP, GRN and ONP. The polls brief shows the blocs (seats and vote against the majority line) in place of a two-party figure, and counts seat changes by constituency.
+- **The organisations that react to a Budget are local** (LO, Dansk Industri, Svenskt Näringsliv, SAK, the Canadian Labour Congress, the AFL-CIO and so on), and there is no "Federal Budget" outside Australia.
+- **The Elected Times results page for list PR is in the paper's own style:** white, black type, party colours, in place of the dark page.
+- **Capitals.** Bloc and coalition names are in title case (Red Bloc, Tidö Bloc, Majority Coalition Government), and a headline that begins with a localised name begins with a capital.
+- **Cambodia.** A minor party's candidate can stand in any province, and a party with no seats can be led from outside the Assembly.
+- **Speed.** The multi-member countries ran slowly because every member of a constituency was modelled separately, each week and on each tick of election night. Each constituency is now modelled once. Measured on the engine alone: twelve weeks in Denmark took 2.9 s before and about 1.0 s after; a whole Swedish election night took 52 s of computing before and under 4 s after.
+- **Fixes.** Canadian Conservatives could not be chosen in the Northwest Territories; "Electorates" on a list-PR election night now reads "Constituencies"; "The The" in a conference invitation.
+- **Not checked against a source.** The Khmer party names on the Cambodian ballot were written from memory. Canada's closing times are the real ones; the few minutes between provinces in the 9:30 group are for display.
+
 ## 2.7 (20 December 2026): Nine nations, Finland and Cambodia
 - **Every nation is its own scenario, in alphabetical order.** Australia, Cambodia, Canada, Denmark, Finland, New Zealand, Norway, Sweden and the United States each have their own card and flag; "Scandinavia" is split into its three kingdoms.
 - **Finland.** The Eduskunta: 200 members from 13 electoral districts by open-list D'Hondt (no threshold, no levelling seats; Åland elects one), with the real members and their personal votes, Petteri Orpo's four-party coalition, and the polls of December 2026 with the Social Democrats ahead. The parliamentary election of 18 April 2027 is three months after the game opens. The Session Hall, with the gilded statues behind the Speaker.
