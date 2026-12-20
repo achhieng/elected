@@ -37,6 +37,7 @@ import { liveData } from '../ui/timesData';
 import { LiveButtons, LiveMap, type BoothColour, type Layer } from '../ui/LiveMap';
 import { US_STATE } from '../data/us';
 import { UsNightMap, UsRaceBoard, UsRaceCard, UsTally, usOffices, type UsOffice } from './UsNight';
+import { UsCanvas } from './UsCanvas';
 
 /** The seats counted on the night (an MMP list place is filled from the party vote, not counted). */
 const NSEATS = () => SEATS.filter((d) => !d.list);
@@ -214,7 +215,7 @@ export function ElectionNightScreen() {
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [panels, setPanels] = useState(() => !isMobileNow() && !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1100px)').matches));
-  const [chamber, setChamber] = useState<'house' | 'senate' | 'governor' | 'president'>('house');
+  const [chamber, setChamber] = useState<'house' | 'senate' | 'governor' | 'president'>(() => (JUR.id === 'us' && night.us?.races.some((r) => r.office === 'president') ? 'president' : 'house'));
   const [usCard, setUsCard] = useState<string | null>(null);
   const usOff = chamber !== 'house' && JUR.presidential ? (chamber as UsOffice) : null;
   const [openState, setOpenState] = useState<string | null>(null);
@@ -361,6 +362,26 @@ export function ElectionNightScreen() {
     act((d) => finishElection(d));
     save('autosave');
   };
+
+  // the United States: the night on the blank canvas (screens/UsCanvas.tsx)
+  if (JUR.id === 'us' && night.us)
+    return (
+      <UsCanvas
+        g={g}
+        night={night}
+        theme={theme}
+        setTheme={setTheme}
+        speed={intro ? 0 : speed}
+        setSpeed={(v) => { if (v) setIntro(false); setSpeed(v); }}
+        chamber={chamber}
+        setChamber={setChamber}
+        nightOver={nightOver}
+        finish={finish}
+        onSeat={setOpen}
+        jump={(to) => { setIntro(false); act((d) => advanceNight(d, d.night!, to)); }}
+        seatCard={open ? <SeatGraphic g={g} id={open} theme={theme} onClose={() => setOpen(null)} /> : null}
+      />
+    );
 
   return (
     <div className={`en ${theme}`}>
