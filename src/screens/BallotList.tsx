@@ -72,7 +72,7 @@ export function ListBallotScreen() {
         <div className={`ballot-wrap ${cast ? 'cast' : ''}`}>
           <div className="hcb-paper nzb-paper lb-paper" aria-label={`Ballot papers for ${electorate}`}>
             <div className="hcb-top">
-              <span>{JUR.nordic === 'fi' ? 'Äänestyslippu · Röstsedel' : JUR.nordic === 'kh' ? 'Ballot paper · សន្លឹកឆ្នោត' : JUR.nordic === 'dk' ? 'Stemmeseddel' : JUR.nordic === 'se' ? 'Valsedel' : 'Stemmeseddel'}</span>
+              <span>{JUR.nordic === 'fi' ? 'Äänestyslippu · Röstsedel' : JUR.nordic === 'kh' ? 'Ballot paper' : JUR.nordic === 'dk' ? 'Stemmeseddel' : JUR.nordic === 'se' ? 'Valsedel' : 'Stemmeseddel'}</span>
               <span>{JUR.house} · {electorate}</span>
               <span>{L.open ? 'One cross' : 'One ballot paper'}</span>
             </div>

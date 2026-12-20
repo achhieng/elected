@@ -258,9 +258,10 @@ export function NationBallotScreen() {
     paper = (
       <div className="nb-paper nb-kh nb-fly" aria-label={`Ballot paper for ${electorate}`}>
         <div className="nb-kh-head">
-          <b>ការបោះឆ្នោតជ្រើសតាំងតំណាងរាស្ត្រ · {year}</b>
+          <small>Kingdom of Cambodia · National Election Committee</small>
+          <b>Ballot Paper · Election of Members of the National Assembly · {year}</b>
           <span>
-            សូមគូសដូចនេះ <i className="nb-box sm"><Tick /></i> ក្នុងប្រអប់តែមួយគត់ · Tick one box only · {electorate}
+            {electorate} · Tick one box only, like this <i className="nb-box sm"><Tick /></i>
           </span>
         </div>
         <div className="nb-kh-grid">
@@ -270,8 +271,7 @@ export function NationBallotScreen() {
               <button key={l.party} className={party === l.party ? 'on' : ''} onClick={() => pick(l.party)} disabled={cast}>
                 <span className="nb-kh-n num">{i + 1}</span>
                 <span className="nb-kh-name">
-                  <b>{native(g, l.party)}</b>
-                  <small>{g.parties[l.party]?.name ?? l.party}</small>
+                  <b>{g.parties[l.party]?.name ?? l.party}</b>
                 </span>
                 <span className="nb-kh-logo" style={{ background: c, color: inkOn(c) }}>{g.parties[l.party]?.abbr ?? l.party}</span>
                 <i className="nb-box">{party === l.party ? <Tick /> : null}</i>

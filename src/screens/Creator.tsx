@@ -449,7 +449,7 @@ function roleProblem(cfg: CreatorConfig, holder?: string, state?: string): strin
   if (JUR.id === 'nz' && cfg.party === 'TPM' && !cfg.listOnly && !SEAT_BY_ID[cfg.seatId]?.maori && cfg.role === 'candidate') return 'Te Pāti Māori stands candidates only in the Māori electorates. Choose a Māori electorate, or stand on the party list.';
   if (needsSeat && cfg.listOnly && JUR.mmp) {
     if (!SEATS.some((d) => d.list && d.holder === cfg.party)) return 'Your party has no list MPs. Choose an electorate it holds, or start as a candidate.';
-  } else if (cfg.role === 'leader' && JUR.nordic && !SEATS.some((d) => d.holder === cfg.party)) {
+  } else if (cfg.role === 'leader' && (cfg.party === 'NEW' || (cfg.party !== 'IND' && !SEATS.some((d) => d.holder === cfg.party || (cfg.party === 'LNP' && d.holder === 'LIB'))))) {
     // a party with no seats at all (Cambodia's opposition, a small party anywhere) is led from outside parliament:
     // its leader heads its list wherever they choose to stand
   } else if (needsSeat && holder !== cfg.party) {
@@ -458,7 +458,7 @@ function roleProblem(cfg: CreatorConfig, holder?: string, state?: string): strin
     if (!e || !SEATS.some((d) => d.electorate === e && d.holder === cfg.party)) return `Your party does not hold ${e ? 'a seat in this' : 'this'} electorate. Choose ${e ? 'one where it does' : 'a seat it holds'}, or start as a candidate.`;
   }
   if (cfg.role === 'leader' && cfg.party === 'IND') return 'Independents do not have a party leader';
-  if (cfg.party === 'NEW' && !['member', 'candidate'].includes(cfg.role)) return 'A brand-new party starts as a party member or candidate';
+  if (cfg.party === 'NEW' && !['member', 'candidate', 'leader'].includes(cfg.role)) return 'A brand-new party has no members of parliament: start as its leader, a candidate or a party member';
   if (cfg.party === 'IND' && cfg.role === 'member') return 'Independents start as candidates';
   if (cfg.role === 'senator' && JUR.unicameral) return `${JUR.name.replace(/^the /, 'The ')} has no ${JUR.id === 'tas' ? 'elected upper house in the game' : 'upper house'}: start as a candidate, member or MP instead.`;
   if (cfg.role === 'senator') {
