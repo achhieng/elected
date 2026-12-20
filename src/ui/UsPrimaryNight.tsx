@@ -4,6 +4,7 @@
 // district primaries for the House (or, in a state game, the legislature), the Senate and Governor
 // primaries with their counties, and the presidential contests with the delegates.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { UsPrimaryCanvas } from './UsPrimaryCanvas';
 import { useStore } from '../store';
 import { US_STATE_NAMES } from '../data/us';
 import { closeNight, factionLabel, type UsPRace, type UsPResult } from '../engine/usPrimary';
@@ -81,7 +82,7 @@ export function nightItems(g: GameState): NightItem[] {
 }
 
 /** Each race's count through the night: the races start reporting at their own moment. */
-function timing(it: NightItem) {
+export function timing(it: NightItem) {
   const start = it.office === 'president' ? 0.02 + h01(it.key) * 0.1 : 0.02 + h01(it.key) * 0.38;
   const len = it.office === 'house' ? 0.3 + h01('l' + it.key) * 0.25 : 0.45;
   const v = it.res ? Object.values(it.res.pct).sort((a, b) => b - a) : [];
@@ -89,16 +90,16 @@ function timing(it: NightItem) {
   const callK = !it.winner ? 2 : m > 25 ? 0.05 : m > 12 ? 0.3 : m > 6 ? 0.6 : m > 2.5 ? 0.85 : 1;
   return { start, len, callAt: callK > 1 ? 9 : Math.min(1.0, start + len * callK) };
 }
-const revealOf = (it: NightItem, t: number) => {
+export const revealOf = (it: NightItem, t: number) => {
   const { start, len } = timing(it);
   return t >= 1.02 ? 1 : Math.max(0, Math.min(1, (t - start) / len));
 };
-const calledOf = (it: NightItem, t: number) => t >= 1.02 || t >= timing(it).callAt;
-const clockText = (t: number) => {
+export const calledOf = (it: NightItem, t: number) => t >= 1.02 || t >= timing(it).callAt;
+export const clockText = (t: number) => {
   const minutes = 1200 + Math.round(Math.min(1, t) * 240);
   return `${((Math.floor(minutes / 60) + 11) % 12) + 1}:${String(minutes % 60).padStart(2, '0')} ${Math.floor(minutes / 60) % 24 >= 12 ? 'p.m.' : 'a.m.'}`;
 };
-const leaderOf = (it: NightItem, t: number) => {
+export const leaderOf = (it: NightItem, t: number) => {
   const f = revealed(it.r, it.res, revealOf(it, t));
   const top = Object.entries(f.pct).sort((a, b) => b[1] - a[1]);
   const c = it.r.cands.find((x) => x.id === top[0]?.[0]);
@@ -122,6 +123,8 @@ export function UsPrimaryNight() {
   const [speed, setSpeed] = useState(5);
   const [mode, setMode] = useSticky<CountyMode>('usp.countyMode', 'result');
   const [stF, setStF] = useState<string>('all');
+  // the prompt: each primary night is offered first (watch on TV, read the results page, or skip it)
+  const [answered, setAnswered] = useState<string | null>(null);
   const live = t < 1.02;
   useEffect(() => {
     if (!g?.usPrim?.night || !live || !speed) return;
@@ -130,6 +133,7 @@ export function UsPrimaryNight() {
   }, [t, speed, live, g?.usPrim?.night]);
   if (!g || !g.usPrim?.night || !items.length || !me) return null;
   const night = g.usPrim.night;
+  const nightKey = `${night.date}|${night.title}`;
   const off = offices.includes(office) ? office : offices[0];
   const ofOff = items.filter((x) => x.office === off);
   const parties = [D, R].filter((p) => ofOff.some((x) => x.r.party === p));
@@ -149,134 +153,49 @@ export function UsPrimaryNight() {
     .map((x) => ({ x, at: timing(x).callAt }))
     .sort((a, b) => b.at - a.at);
   const common = { g, items, list, ordered, focus, t, live, pty, off, setSel, sel, mode, setMode, theme };
+  if (answered !== nightKey) {
+    const mineIt = items.find((x) => x.r.cands.some((c) => c.player));
+    const big2 = items.filter((x) => x.office !== 'house' && contested(x));
+    const nHouse = items.filter((x) => x.office === 'house' && contested(x)).length;
+    const pres = items.filter((x) => x.office === 'president');
+    return (
+      <div className="scrim popup-scrim">
+        <div className="watch-card" role="dialog" aria-modal="true" aria-labelledby="upn-title" data-noloc>
+          <div className="watch-head" style={{ background: '#0a4fa8' }}>
+            <LogoMark size={40} />
+            <div>
+              <div className="watch-kicker">Primary night · {fmtDate(night.date)}</div>
+              <h2 id="upn-title">{night.title.replace(/^Primary night:\s*/i, '')}</h2>
+            </div>
+          </div>
+          <div className="watch-body">
+            {mineIt && <p><b>Your own primary is counted tonight: {mineIt.label}.</b></p>}
+            {pres.length > 0 && <p>The presidential primaries: {[...new Set(pres.flatMap((x) => x.states ?? []))].map((c) => US_STATE_NAMES[c] ?? c).join(', ')} ({pres.map((x) => (x.r.party === D ? 'Democrats' : 'Republicans')).join(' and ')}).</p>}
+            {big2.filter((x) => x.office !== 'president').length > 0 && <p>Contested tonight: {big2.filter((x) => x.office !== 'president').slice(0, 8).map((x) => `${x.label} (${x.r.party === D ? 'D' : 'R'})`).join(', ')}{big2.filter((x) => x.office !== 'president').length > 8 ? ' and more' : ''}.</p>}
+            {nHouse > 0 && <p className="small muted">{nHouse} contested {JUR.id === 'usst' ? 'legislative' : 'House'} primar{nHouse === 1 ? 'y' : 'ies'} as well.</p>}
+            <p className="small muted">Watch the count on Elected TV, read it on the Elected Times results page, or skip the night: the results are kept in the archive either way.</p>
+          </div>
+          <div className="watch-foot ln-foot">
+            <button className="btn" onClick={done}>Skip</button>
+            <button className="btn" onClick={() => { setView('web'); setT(0); setAnswered(nightKey); }}>Read The Elected Times</button>
+            <button className="btn primary" onClick={() => { setView('tv'); setT(0); setAnswered(nightKey); }} autoFocus>Watch On Elected TV</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="upn2-root">
       <NightMusic />
       {view === 'tv' ? (
-        <div className={`en ${theme} upn2`}>
-          <header className="en-top">
-            <div className="en-brand">
-              <LogoMark size={46} />
-              <div>
-                <div className="en-name">Elected</div>
-                <div className="en-sub">
-                  {/^Primary night/i.test(night.title) ? night.title : `Primary night · ${night.title}`} · {fmtDate(night.date)}
-                </div>
-              </div>
-            </div>
-            <div className="en-controls">
-              <div className="segctl" role="group" aria-label="Office" data-noloc>
-                {offices.map((o) => (
-                  <button key={o} className={off === o ? 'on' : ''} onClick={() => { setOffice(o); setSel(null); }}>
-                    {offLabel(o)}
-                  </button>
-                ))}
-              </div>
-              <div className="segctl" role="group" aria-label="Party" data-noloc>
-                {parties.map((p) => (
-                  <button key={p} className={pty === p ? 'on' : ''} onClick={() => { setParty(p); setSel(null); }} style={pty === p ? { background: partyColor(g, p), color: '#fff' } : undefined}>
-                    {p === D ? 'Democrats' : 'Republicans'}
-                  </button>
-                ))}
-              </div>
-              <div className="segctl" role="group" aria-label="Count speed">
-                {SPEEDS.map((s) => (
-                  <button key={s.v} className={live && speed === s.v ? 'on' : ''} onClick={() => { if (!live) setT(0); setSpeed(s.v); }}>
-                    {s.v === 0 ? '❚❚' : s.label}
-                  </button>
-                ))}
-              </div>
-              <div className="segctl" role="group" aria-label="Colour theme">
-                <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>Light</button>
-                <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>Dark</button>
-              </div>
-              <button className="btn" onClick={() => setView('web')}>Web Page Results</button>
-              {live ? (
-                <button className="btn primary" onClick={() => setT(1.02)}>Skip To The Result ›</button>
-              ) : (
-                <button className="btn primary" onClick={done}>Continue ›</button>
-              )}
-            </div>
-          </header>
-          <div className="en-stage">
-            <TvStage {...common} />
-            <aside className="en-panel en-left">
-              <div className="en-ph">Race Calls</div>
-              <div className="en-calls">
-                {calls.length === 0 && <div className="tiny muted">No races called yet.</div>}
-                {calls.slice(0, 40).map(({ x, at }) => {
-                  const c = x.r.cands.find((y) => y.id === x.winner);
-                  return (
-                    <button key={x.key} className={`en-call ${c?.inc ? '' : x.r.cands.some((y) => y.inc) ? 'gain' : ''}`} onClick={() => { setOffice(x.office); setParty(x.r.party); setSel(x.key); }}>
-                      <span className="sq" style={{ background: wingColor(x.r.party, c?.faction ?? '') }} />
-                      <span className="grow">
-                        {x.office === 'president' ? `${pShort(x.r.party)} President` : `${x.label} (${pShort(x.r.party)})`}: {c ? lastName(c.name) : '?'}
-                        {x.r.cands.some((y) => y.inc) && !c?.inc && x.office !== 'president' ? ' defeats incumbent' : ' wins'}
-                      </span>
-                      <span className="tiny muted num">{clockText(at)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="en-ph">{pName(pty)} {offLabel(off)} Primaries</div>
-              <div className="en-keys">
-                {ordered.slice(0, 60).map((x) => {
-                  const L = leaderOf(x, t);
-                  const k = revealOf(x, t);
-                  return (
-                    <button key={x.key} className={`en-key ${focus?.key === x.key ? 'mine' : ''}`} onClick={() => setSel(x.key)}>
-                      <span className="grow">
-                        {x.office === 'president' ? (night.pres ?? []).join(', ') : x.label}
-                        {mine(x) ? ' (you)' : ''}
-                      </span>
-                      <span className="tiny num muted">{Math.round(k * 100)}%</span>
-                      {!contested(x) ? (
-                        <span className="en-chip off">Unopposed</span>
-                      ) : k > 0 && L.c ? (
-                        <span className="en-chip" style={{ background: L.c.color }}>
-                          {lastName(L.c.name)} {L.pct.toFixed(0)}
-                        </span>
-                      ) : (
-                        <span className="en-chip off">—</span>
-                      )}
-                      {calledOf(x, t) && x.winner && <span className="status s-won">✓</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </aside>
-            <aside className="en-panel en-right">
-              {focus && <FocusPanel g={g} it={focus} t={t} dark={theme === 'dark'} />}
-              {off === 'house' && <WingTally g={g} list={list} t={t} party={pty} />}
-            </aside>
-          </div>
-          <footer className="en-lower">
-            <div className="en-third upn2-third">
-              {focus && <LowerThird g={g} it={focus} t={t} />}
-              <div className="en-clock">
-                <div className="en-clock-box">
-                  <span className="en-clock-k">PRIMARIES</span>
-                  <b className="num" data-noloc>{clockText(t)}</b>
-                  <span className="en-clock-k">ET</span>
-                </div>
-              </div>
-            </div>
-            <div className="upn2-ticker">
-              <span className="upn2-tk-h">PRIMARY RESULTS</span>
-              <div className="upn2-tk-run" style={{ animationDuration: `${Math.max(40, items.length * 6)}s` }}>
-                {items.filter(contested).slice(0, 60).map((x) => {
-                  const f = revealed(x.r, x.res, revealOf(x, t));
-                  const top = Object.entries(f.pct).sort((a, b) => b[1] - a[1]).slice(0, 2);
-                  return (
-                    <span key={x.key}>
-                      <b>{x.office === 'president' ? `${pShort(x.r.party)} President` : `${x.label} ${pShort(x.r.party)}`}</b> {top.map(([k, v]) => `${lastName(x.r.cands.find((c) => c.id === k)?.name ?? 'Other')} ${v.toFixed(1)}`).join(' · ') || 'awaiting results'} {calledOf(x, t) && x.winner ? '✓' : f.counted > 0 ? `(${Math.round(f.counted * 100)}%)` : ''}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          </footer>
-        </div>
+        <UsPrimaryCanvas
+          g={g}
+          title={`${/^Primary night/i.test(night.title) ? night.title : `Primary night · ${night.title}`} · ${fmtDate(night.date)}`}
+          items={items} list={list} ordered={ordered} focus={focus} t={t} live={live} pty={pty} off={off}
+          offices={offices} parties={parties} setOffice={setOffice} setParty={setParty} setSel={setSel}
+          theme={theme} setTheme={setTheme} speed={speed} setSpeed={setSpeed} setT={setT}
+          onWeb={() => setView('web')} done={done} offLabel={offLabel}
+        />
       ) : (
         <div className="tt-screen tt-overlay pn-screen upn2-web">
           <div className="tt-closebar pn-bar">
@@ -555,7 +474,7 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
       if (!x) return '#ececec';
       const k = revealOf(x, t);
       if (k <= 0 || !x.res) return '#d4d4d0';
-      const col = wingColor(pty, leaderOf(x, t).c?.faction ?? '');
+      const col = leaderOf(x, t).c?.color ?? wingColor(pty, leaderOf(x, t).c?.faction ?? '');
       return calledOf(x, t) ? col : mixHex('#ffffff', col, 0.5);
     };
     const key = ordered.filter(contested);
