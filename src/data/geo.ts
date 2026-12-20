@@ -18,6 +18,9 @@ import ca from './caGeo.json';
 export interface GeoPanel {
   id: string;
   name: string;
+  /** multi-member maps: the neighbouring land inside the inset (drawn in grey), and the part of the main map it enlarges */
+  land?: string;
+  src?: [number, number, number, number];
   frame: [number, number, number, number];
   rect: [number, number, number, number];
   seats: string[];
@@ -28,6 +31,17 @@ export interface SeatGeo {
   main: string;
   insets: Record<string, string>;
   label: Record<string, [number, number]>;
+  /** a multi-member constituency's seat block: its name, then centred rows of same-sized circles. The
+   *  block's centre, each circle's place at full zoom-out, the circle radius and the name's size; a
+   *  block set beside its constituency has a leader line back to it */
+  name?: string;
+  anchor?: [number, number];
+  slots?: [number, number][];
+  r?: number;
+  fs?: number;
+  tag?: [number, number];
+  lead?: [number, number, number, number] | null;
+  panel?: string;
 }
 export interface GeoData {
   width: number;
@@ -55,6 +69,8 @@ const ALL: Record<JurId, GeoData> = {
   no: NORDIC_GEO.no,
   se: NORDIC_GEO.se,
   dk: NORDIC_GEO.dk,
+  fi: NORDIC_GEO.fi,
+  kh: NORDIC_GEO.kh,
 };
 /** Replace the US State map with a state's. */
 export function setUsStateGeo(g: GeoData) {

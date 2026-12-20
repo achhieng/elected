@@ -109,6 +109,8 @@ export const PACKS: Record<StateJur, StatePack> = {
   no: nordicPack('no') as unknown as StatePack,
   se: nordicPack('se') as unknown as StatePack,
   dk: nordicPack('dk') as unknown as StatePack,
+  fi: nordicPack('fi') as unknown as StatePack,
+  kh: nordicPack('kh') as unknown as StatePack,
 };
 
 /** The current state's data (New South Wales outside a state game, so lookups never fail). */

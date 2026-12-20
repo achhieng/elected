@@ -76,11 +76,73 @@ const US_BACKGROUND: Record<string, Partial<Background>> = {
   migrant: { title: 'Immigrant Family', text: 'Parents ran a bodega seven days a week; you were first in the family to go to college.' },
   sizzle: { title: 'Pancake Breakfast Legend', text: 'Every Saturday at the fire hall with the griddle. Everyone knows your face.' },
 };
+const CA_BACKGROUND: Record<string, Partial<Background>> = {
+  tradie: { text: 'Started with a pickup and a toolbox. Now 30 staff and strong views on payroll taxes.' },
+  journo: { text: 'A decade in the Parliamentary Press Gallery. You know where the bodies are buried.' },
+  farmer: { text: 'Fourth generation on the land: droughts, hail, grain prices and the bank manager.', partyBonus: { parties: ['LIB'], stats: { partyLoyalty: 10 } }, chips: ['+15 Rural Popularity', '+5 Integrity', 'Conservative bonus'] },
+  fifo: { title: 'Oil Sands Worker', text: 'Two weeks on at Fort McMurray, one week home. You know the price of the flight.' },
+  lifesaver: { title: 'Ski Patroller', text: 'Red jacket, countless rescues, and a jawline made for the tourism brochure.' },
+  footy: { title: 'Hockey Coach', text: 'Ran the minor hockey association through three championships and one 50/50-draw scandal.' },
+  sandstone: { text: 'Private school, an old university, a family cottage in Muskoka and a trust fund that helps.' },
+  barrister: { title: 'Trial Lawyer', text: 'Devastating in cross-examination, with an hourly rate that made the finance minister blush.' },
+  sizzle: { title: 'Pancake Breakfast Legend', text: 'Every Stampede and every Canada Day at the griddle. Everyone knows your face.' },
+  jakarta: { text: 'Years negotiating trade deals in Washington and Brussels. Your French beats your golf.', languages: ['French (conversational)'] },
+};
+/** The Nordic countries: the same lives, lived by a fjord, a forest lake or a flat green island. */
+const NORDIC_BACKGROUND = (jur: string): Record<string, Partial<Background>> => {
+  const farm = ({ no: 'SP', se: 'CEN', dk: 'LIB', fi: 'KESK' } as Record<string, string>)[jur];
+  const work: Partial<Background> =
+    jur === 'no' ? { title: 'Oil Worker', text: 'Two weeks on a North Sea platform, four weeks off. You know the price of a helicopter seat.' }
+    : jur === 'se' ? { title: 'Miner', text: 'Shifts a kilometre underground at Kiruna. You know what the north gives the rest of the country.' }
+    : jur === 'dk' ? { title: 'Offshore Wind Technician', text: 'Two weeks out among the turbines off Esbjerg, two weeks home. You know what the wind is worth.' }
+    : { title: 'Paper Mill Worker', text: 'Twenty years on the machine until the mill closed. You know what a town loses.' };
+  const sausage = jur === 'dk' ? 'Pølsevogn Legend' : jur === 'se' ? 'Korv Kiosk Legend' : jur === 'fi' ? 'Makkara Legend' : 'Pølse Legend';
+  const sport = jur === 'fi' ? 'ice hockey club' : jur === 'dk' ? 'handball club' : 'football club';
+  return {
+    battler: { text: 'Grew up in a tower block at the end of the metro line. Voters see one of their own.' },
+    adf: { text: 'Served abroad with the UN and NATO; came home with a straight back and no patience for waffle.' },
+    tradie: { text: 'Started with a van and a toolbox. Now 30 staff and strong views on employers’ contributions.' },
+    journo: { text: 'A decade as a parliamentary correspondent. You know where the bodies are buried.' },
+    farmer: { text: 'Third generation on the land: wet summers, milk prices, wolves and the bank manager.', partyBonus: { parties: [farm], stats: { partyLoyalty: 10 } }, chips: ['+15 Rural Popularity', '+5 Integrity', 'Farmers’ party bonus'] },
+    fifo: work,
+    lifesaver: { title: 'Sea Rescue Volunteer', text: 'Orange survival suit, countless call-outs, and a jawline made for the local paper.' },
+    footy: { text: `Ran the local ${sport} through three promotions and one kiosk-float scandal.` },
+    sandstone: { text: 'Private school, the old university, a family name and a trust fund that helps.' },
+    talkback: { text: 'Years of morning phone-in radio. Strong opinions on everything, especially roundabouts.' },
+    gp: { title: 'District Doctor', text: 'The only doctor for a whole valley of scattered farms. Everyone has trusted you with something.' },
+    barrister: { title: 'Defence Lawyer', text: 'Devastating in cross-examination, with an hourly rate that made the finance minister blush.' },
+    jakarta: { text: 'Years negotiating in Brussels and Geneva. Your French beats your golf.', languages: ['French (conversational)'] },
+    migrant: { text: 'Parents ran a corner kiosk seven days a week; you were first in the family at university.' },
+    sizzle: { title: sausage, text: 'Every weekend outside the hardware store with the tongs. Fried onions, no questions.' },
+  };
+};
+const KH_BACKGROUND: Record<string, Partial<Background>> = {
+  battler: { title: 'Village Child', text: 'Grew up in a wooden house on stilts in a rice village. Voters see one of their own.' },
+  union: { title: 'Garment Union Organiser', text: 'Years organising the garment factories on Veng Sreng Boulevard: a loyal network, a loud voice and a police file.' },
+  adf: { text: 'Served in the armed forces and on UN peacekeeping missions; came home with a straight back and no patience for waffle.' },
+  tradie: { text: 'Started with a motorbike and a toolbox. Now 30 staff and strong views on unofficial fees.' },
+  panel: { title: 'Television Comedian', text: 'A fixture of the weekend comedy shows. Quick with a one-liner, careful about whom it is aimed at.' },
+  journo: { text: 'A decade at an independent newspaper, until it was closed. You know where the bodies are buried.' },
+  staffer: { text: 'Straight out of a ministry’s cabinet office. No campaigner, but you can recite the budget law.' },
+  farmer: { text: 'Third generation in the rice fields: droughts, floods, falling prices and the microfinance lender.', partyBonus: undefined, chips: ['+15 Rural Popularity', '+5 Integrity'] },
+  fifo: { title: 'Migrant Worker', text: 'Years on building sites in Thailand and factories in Korea. You know what a remittance is worth.' },
+  lifesaver: { title: 'Former Monk', text: 'Years in the saffron robe at the village pagoda. People still bring you their troubles.' },
+  footy: { title: 'Pagoda Committee Chair', text: 'Ran the commune football club and the pagoda committee through three festivals and one donation-box scandal.' },
+  sandstone: { text: 'An international school, a degree abroad, a family name and land that helps.' },
+  talkback: { text: 'Years of call-in radio, until the licence was pulled. Strong opinions on everything.' },
+  gp: { title: 'District Doctor', text: 'The only doctor at the district health centre. The whole district has trusted you with something.' },
+  barrister: { title: 'Human Rights Lawyer', text: 'Defended land activists and trade unionists in courts that had already decided.' },
+  nimby: { title: 'Commune Councillor', text: 'The councillor against every land concession. Loved by the village, loathed by the developers.' },
+  yimby: { title: 'City Planner', text: 'Built a following arguing for drains, pavements and flats near the markets, one viral post at a time.' },
+  jakarta: { text: 'Years at the ASEAN Secretariat in Jakarta. Your Bahasa beats your golf.' },
+  migrant: { title: 'Returnee', text: 'Grew up in Long Beach after the refugee camps; came home with a degree and an accent.' },
+  sizzle: { title: 'Noodle Stall Legend', text: 'Every morning at the market with the kuy teav pot. Everyone knows your face.' },
+};
 /** The background stories as they read in the given jurisdiction. */
 export function backgroundsFor(jur: string): Background[] {
-  if (jur === 'us' || jur === 'usst') return BACKGROUNDS.map((b) => (US_BACKGROUND[b.id] ? { ...b, ...US_BACKGROUND[b.id] } : b));
-  if (jur !== 'nz') return BACKGROUNDS;
-  return BACKGROUNDS.map((b) => (NZ_BACKGROUND[b.id] ? { ...b, ...NZ_BACKGROUND[b.id] } : b));
+  const over = jur === 'us' || jur === 'usst' ? US_BACKGROUND : jur === 'nz' ? NZ_BACKGROUND : jur === 'ca' || jur === 'caprov' ? CA_BACKGROUND : jur === 'kh' ? KH_BACKGROUND : jur === 'no' || jur === 'se' || jur === 'dk' || jur === 'fi' ? NORDIC_BACKGROUND(jur) : undefined;
+  if (!over) return BACKGROUNDS;
+  return BACKGROUNDS.map((b) => (over[b.id] ? { ...b, ...over[b.id] } : b));
 }
 
 export const SKILLS: { id: SkillId; name: string; affects: string }[] = [
@@ -99,6 +161,7 @@ export const SKILLS: { id: SkillId; name: string; affects: string }[] = [
   { id: 'media', name: 'Media', affects: 'Press conference outcomes, controlling the news cycle' },
   { id: 'stamina', name: 'Stamina', affects: 'Energy recovery, actions per campaign week, barnstorming tour length' },
 ];
+
 export const SKILL_BUDGET = 44;
 
 export interface Belief {
@@ -187,6 +250,33 @@ export const POLICY_BELIEFS: Belief[] = [
 ];
 
 export const BELIEFS: Belief[] = [...FLAGSHIP, ...POLICY_BELIEFS];
+
+/** What each belief is called where its Australian name means nothing (Medicare, negative gearing, the Murray–Darling). */
+const AU_NAMES: Record<string, string> = Object.fromEntries(BELIEFS.map((x) => [x.id, x.name]));
+const NORDIC_COMMON: Record<string, string> = {
+  federalism: 'Local Self-Government', medicare: 'Public Healthcare Expansion', privateHealth: 'Private Healthcare Support', negGearing: 'Property Tax Reform', bigAustralia: 'High Immigration',
+  aukus: 'NATO & Defence Spending', integrityFocus: 'Clean Government Focus', freeEducation: 'Free Education & Training', treaty: 'Sámi Rights',
+};
+const BELIEF_NAMES: Record<string, Record<string, string>> = {
+  nz: { treaty: 'Te Tiriti Partnership', federalism: 'Localism', medicare: 'Public Health Expansion', negGearing: 'Capital Gains Tax', protectionism: 'Buy NZ Made Protectionism', waterBuybacks: 'Freshwater Protection', bigAustralia: 'High Immigration', aukus: 'AUKUS Pillar Two & Defence Spending', integrityFocus: 'Integrity Focus', freeEducation: 'Fees-Free Study & Trades' },
+  us: { republic: 'Statehood For DC & Puerto Rico', monarchy: 'Constitutional Originalism', treaty: 'Tribal Sovereignty', medicare: 'Medicare For All', privateHealth: 'Private Insurance Support', negGearing: 'Mortgage Deduction Reform', protectionism: 'Buy American Protectionism', waterBuybacks: 'Colorado River Conservation', bigAustralia: 'High Immigration', aukus: 'Defense Spending', integrityFocus: 'Ethics Reform Focus', freeEducation: 'Free Community College' },
+  ca: { treaty: 'Reconciliation & Treaty Rights', federalism: 'Provincial Rights', medicare: 'Pharmacare & Dental Expansion', negGearing: 'Capital Gains Reform', protectionism: 'Buy Canadian Protectionism', waterBuybacks: 'Great Lakes & River Protection', bigAustralia: 'High Immigration', aukus: 'NORAD & Defence Spending', freeEducation: 'Free Tuition' },
+  no: { ...NORDIC_COMMON, protectionism: 'Protect Norwegian Industry', waterBuybacks: 'Wild Salmon & River Protection', irrigators: 'Hydropower & Fish-Farm Rights', coalGas: 'Oil & Gas Support' },
+  se: { ...NORDIC_COMMON, protectionism: 'Protect Swedish Industry', waterBuybacks: 'Baltic Sea & River Protection', irrigators: 'Forestry & Landowner Rights', coalGas: 'Fossil Fuel Support' },
+  dk: { ...NORDIC_COMMON, treaty: 'Greenland & Faroes Self-Rule', protectionism: 'Protect Danish Industry', waterBuybacks: 'Fjord & Groundwater Protection', irrigators: 'Farmers’ Rights', coalGas: 'North Sea Oil & Gas' },
+  fi: { ...NORDIC_COMMON, republic: 'Parliamentary Republic', monarchy: 'Stronger Presidency', protectionism: 'Protect Finnish Industry', waterBuybacks: 'Baltic Sea & Lake Protection', irrigators: 'Forestry & Peat Rights', coalGas: 'Peat & Fossil Fuel Support' },
+  kh: {
+    treaty: 'Indigenous Land Rights', federalism: 'Power To The Communes', medicare: 'Universal Health Coverage', privateHealth: 'Private Clinic Support', negGearing: 'Land Title Reform', protectionism: 'Protect Cambodian Industry',
+    waterBuybacks: 'Mekong & Tonlé Sap Protection', irrigators: 'Irrigation & Dam Building', bigAustralia: 'Open To Foreign Workers & Investors', lowImmigration: 'Limits On Foreign Workers', aukus: 'Military Spending',
+    indepForeign: 'Non-Aligned Foreign Policy', integrityFocus: 'Anti-Corruption Focus', freeEducation: 'Free Schooling', coalGas: 'Coal & Hydropower Dams', gambling: 'Casino & Scam-Compound Crackdown',
+  },
+};
+/** Name the beliefs for a parliament (called when the jurisdiction changes: every reader of a belief's name follows). */
+export function nameBeliefs(jur: string) {
+  const key = jur === 'usst' ? 'us' : jur === 'caprov' ? 'ca' : jur;
+  const over = BELIEF_NAMES[key] ?? {};
+  for (const x of BELIEFS) x.name = over[x.id] ?? AU_NAMES[x.id];
+}
 export const isFlagship = (id: string) => FLAGSHIP.some((f) => f.id === id);
 
 /** Flagship beliefs for the default parties; custom parties take the nearest ideologies. */

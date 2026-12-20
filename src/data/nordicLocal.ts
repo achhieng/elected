@@ -40,6 +40,29 @@ const T = (name: string, rows: [string, number, number][]): LocalTier => ({
 });
 
 export const LOCAL_LAST: Record<NordicId, LocalResult> = {
+  // Finland: the municipal and county elections of 13 April 2025 (vote shares as reported; the seat counts are approximate)
+  fi: {
+    date: '2025-04-13', label: '2025 municipal and county elections', real: true,
+    municipal: T('Municipal councils (kunnanvaltuusto)', [['ALP', 23.0, 1876], ['LIB', 21.9, 1551], ['KESK', 16.4, 2531], ['GRN', 10.5, 420], ['VAS', 9.3, 510], ['PS', 7.6, 660], ['SFP', 5.0, 460], ['KD', 3.7, 300], ['LIIK', 0.5, 20], ['OTH', 2.1, 258]]),
+    regional: T('Wellbeing services county councils (aluevaltuusto)', [['ALP', 22.5, 320], ['LIB', 20.5, 280], ['KESK', 19.3, 300], ['VAS', 10.3, 140], ['PS', 7.8, 110], ['GRN', 7.0, 80], ['SFP', 5.3, 80], ['KD', 4.4, 55], ['LIIK', 0.6, 4], ['OTH', 2.3, 10]]),
+    offices: [
+      { area: 'Helsinki', office: 'Mayor', name: 'Daniel Sazonov', party: 'LIB' },
+      { area: 'Tampere', office: 'Mayor', name: 'Ilmari Nurminen', party: 'ALP' },
+      { area: 'Turku', office: 'Mayor', name: 'Piia Elo', party: 'ALP' },
+    ],
+  },
+  // Cambodia: the commune elections of 5 June 2022, the last the Candlelight Party contested (National Election
+  // Committee); the provincial councils are chosen by the commune councillors (26 May 2024; counts approximate)
+  kh: {
+    date: '2022-06-05', label: '2022 commune elections', real: true,
+    municipal: T('Commune councils (khum-sangkat)', [['LIB', 74.32, 9376], ['ALP', 22.25, 2198], ['FUN', 1.27, 19], ['KNUP', 0.59, 13], ['GRN', 0.47, 6], ['OTH', 1.1, 10]]),
+    regional: T('Provincial councils (chosen by the commune councillors, 2024)', [['LIB', 90.2, 504], ['KWP', 5.9, 33], ['NPP', 2.5, 14], ['FUN', 1.4, 8]]),
+    offices: [
+      { area: 'Communes', office: 'Commune chiefs', name: '1,648 of 1,652', party: 'LIB' },
+      { area: 'Communes', office: 'Commune chiefs', name: '4 of 1,652', party: 'ALP' },
+      { area: 'Phnom Penh', office: 'Governor (appointed)', name: 'Khuong Sreng', party: 'LIB' },
+    ],
+  },
   no: {
     date: '2023-09-11', label: '2023 local elections', real: true,
     municipal: T('Municipal councils (kommunestyre)', [['HOY', 25.88, 1717], ['ALP', 21.65, 2023], ['LIB', 11.39, 948], ['SP', 8.16, 1274], ['SV', 6.79, 484], ['VENS', 4.98, 280], ['GRN', 4.13, 157], ['KRF', 3.97, 359], ['RODT', 3.48, 192], ['OTH', 9.57, 357]]),
@@ -85,11 +108,13 @@ export const LOCAL_LAST: Record<NordicId, LocalResult> = {
   },
 };
 /** The next local elections. */
-export const LOCAL_NEXT: Record<NordicId, string> = { no: '2027-09-13', se: '2030-09-08', dk: '2029-11-20' };
+export const LOCAL_NEXT: Record<NordicId, string> = { no: '2027-09-13', se: '2030-09-08', dk: '2029-11-20', fi: '2029-04-08', kh: '2027-06-06' };
+/** Years between local elections (Cambodia's communes vote every five years). */
+const LOCAL_EVERY: Partial<Record<NordicId, number>> = { kh: 5 };
 /** The local elections after a date, every four years. */
 export function localAfter(id: NordicId, date: string) {
   let d = LOCAL_NEXT[id];
-  while (d <= date) d = `${+d.slice(0, 4) + 4}${d.slice(4)}`;
+  while (d <= date) d = `${+d.slice(0, 4) + (LOCAL_EVERY[id] ?? 4)}${d.slice(4)}`;
   return d;
 }
 export interface MuniGeo {
