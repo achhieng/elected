@@ -1,10 +1,12 @@
 // The title screen: the Elected ballot box, the main menu, and the scenario picker. Elected is
-// growing beyond Australia: Australia, New Zealand, the United States, Canada and Scandinavia are playable.
+// growing beyond Australia: Australia, Cambodia, Canada, Denmark, Finland, New Zealand, Norway, Sweden and the United States are playable (nine nations, each its own scenario).
+import { NationFlag } from '../ui/NationFlag';
 import { useRef, useState } from 'react';
 import { useStore, savedSlots } from '../store';
 import { Icon, Modal } from '../ui/common';
 import { fmtDate } from '../engine/setup';
 
+type ScenarioId = import('../engine/jur').Scenario;
 interface Scenario {
   id: string;
   name: string;
@@ -47,14 +49,46 @@ const SCENARIOS: Scenario[] = [
     accent: '#a3242b',
   },
   {
-    id: 'nordic',
-    name: 'Scandinavia',
-    blurb: 'Climb your party’s list, win a constituency seat and build a coalition in the Storting, the Riksdag or the Folketing, from the real members and results.',
-    facts: ['Norway, Sweden and Denmark: party-list PR in multi-member constituencies, with levelling seats', 'Nomination meetings rank the lists; Denmark’s personal votes reorder them', 'Red and blue blocs, minority governments, coalitions and local elections'],
+    id: 'no',
+    name: 'Norway',
+    blurb: 'Climb your party’s list, win a seat in the Storting and keep a minority government alive, from the September 2025 result and the real members.',
+    facts: ['169 representatives from 19 constituencies: party-list PR with levelling seats', 'Nomination meetings rank the lists', 'Red–green and non-socialist blocs; local elections in 2027'],
     ready: true,
     accent: '#00205b',
   },
-];
+  {
+    id: 'se',
+    name: 'Sweden',
+    blurb: 'Win a place on the ballot paper, take a seat in the Riksdag and build a government between the blocs, from the September 2026 result.',
+    facts: ['349 members from 29 constituencies, with adjustment seats and a 4% threshold', 'The Tidö parties against Andersson’s bloc', 'Regional and municipal elections on the same day'],
+    ready: true,
+    accent: '#006aa7',
+  },
+  {
+    id: 'dk',
+    name: 'Denmark',
+    blurb: 'Win personal votes, take a seat in the Folketing and negotiate a government across the centre, from the March 2026 result.',
+    facts: ['179 members: ten multi-member constituencies, Greenland and the Faroe Islands', 'Open lists: personal votes decide who is elected', 'Red and blue blocs, and an election the Prime Minister can call'],
+    ready: true,
+    accent: '#c60c30',
+  },
+  {
+    id: 'fi',
+    name: 'Finland',
+    blurb: 'Win personal votes in your district, enter the Eduskunta and form a coalition, with the April 2027 election three months away.',
+    facts: ['200 members from 13 electoral districts: open lists, D’Hondt, no threshold', 'Orpo’s four-party coalition against a Social Democratic lead in the polls', 'A directly elected President: two rounds, next in January 2030'],
+    ready: true,
+    accent: '#003580',
+  },
+  {
+    id: 'kh',
+    name: 'Cambodia',
+    blurb: 'Lead an opposition party the state has struck off the ballot: organise under pressure, win back the right to stand, and take seats from a ruling party in power since 1979.',
+    facts: ['125 seats in 25 provinces: the CPP holds 120', 'A one-party state: registration, lawsuits, arrests, defections and foreign pressure', 'Commune elections in June 2027; the general election in July 2028'],
+    ready: true,
+    accent: '#032ea1',
+  },
+].sort((a, b) => a.name.localeCompare(b.name));
 
 export function MainMenu() {
   const setScreen = useStore((s) => s.setScreen);
@@ -115,7 +149,7 @@ export function MainMenu() {
               }}
             />
           </nav>
-          <p className="em-fine">Every journalist and pollster is fictional, and so is every politician outside Canada and Scandinavia, whose parliaments start with their real members. Seats and results come from official electoral data.</p>
+          <p className="em-fine">Every journalist and pollster is fictional, and so is every politician outside Canada, the Nordic countries and Cambodia, whose parliaments start with real members. Seats and results come from official electoral data.</p>
           <p className="em-version">Version {appVersion()}</p>
         </main>
       ) : (
@@ -152,7 +186,7 @@ export function MainMenu() {
   );
 }
 
-function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: 'au' | 'nz' | 'us' | 'ca' | 'nordic') => void }) {
+function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: ScenarioId) => void }) {
   return (
     <main className="em-pick">
       <header className="em-pick-head">
@@ -166,7 +200,7 @@ function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: '
       </header>
       <div className="em-cards">
         {SCENARIOS.map((sc) => (
-          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as 'au' | 'nz' | 'us' | 'ca' | 'nordic') : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
+          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as ScenarioId) : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
             <div className="em-card-art" style={{ ['--acc' as string]: sc.accent }}>
               <Flag id={sc.id} />
               {!sc.ready && <span className="em-soon">Coming Soon</span>}
@@ -216,29 +250,7 @@ const star = (cx: number, cy: number, r: number, points = 5, inner = 0.4) =>
 
 /** The national flag of each scenario. */
 function Flag({ id }: { id: string }) {
-  if (id === 'nordic')
-    // the three Nordic crosses: Norway, Sweden, Denmark
-    return (
-      <svg viewBox="0 0 330 80" className="em-flag" role="img" aria-label="Flags of Norway, Sweden and Denmark">
-        <g>
-          <rect width="100" height="72" fill="#BA0C2F" />
-          <rect x="27" width="18" height="72" fill="#fff" />
-          <rect y="27" width="100" height="18" fill="#fff" />
-          <rect x="31.5" width="9" height="72" fill="#00205B" />
-          <rect y="31.5" width="100" height="9" fill="#00205B" />
-        </g>
-        <g transform="translate(115 0)">
-          <rect width="100" height="72" fill="#006AA7" />
-          <rect x="31" width="13" height="72" fill="#FECC02" />
-          <rect y="29.5" width="100" height="13" fill="#FECC02" />
-        </g>
-        <g transform="translate(230 0)">
-          <rect width="100" height="72" fill="#C60C30" />
-          <rect x="30" width="11" height="72" fill="#fff" />
-          <rect y="30.5" width="100" height="11" fill="#fff" />
-        </g>
-      </svg>
-    );
+  if (id === 'no' || id === 'se' || id === 'dk' || id === 'fi' || id === 'kh') return <NationFlag id={id} className="em-flag" />;
   if (id === 'us')
     return (
       <svg viewBox="0 0 190 100" className="em-flag" role="img" aria-label="Flag of the United States">

@@ -22,7 +22,7 @@ export function ListBallotScreen() {
   const places = SEATS.filter((d) => d.electorate === electorate);
   const date = g.night?.date ?? g.electionDate;
   const L = JUR.listPR!;
-  const personal = JUR.nordic !== 'no';
+  const personal = JUR.nordic !== 'no' && JUR.nordic !== 'kh';
   const lists = useMemo(() => {
     const by: Record<string, Person[]> = {};
     for (const d of places)
@@ -47,7 +47,11 @@ export function ListBallotScreen() {
       });
     }, 2100);
   };
-  const how = JUR.nordic === 'no'
+  const how = JUR.nordic === 'fi'
+    ? 'Write the number of one candidate in the circle. Your vote counts for that candidate and for their party’s list; the candidates with the most personal votes take the party’s seats.'
+    : JUR.nordic === 'kh'
+    ? 'Tick the box of one party. The party’s list is fixed: its candidates are elected in the order the party set. Your finger is inked when you have voted.'
+    : JUR.nordic === 'no'
     ? 'Take the ballot paper of the party you want and put it in the box. Its list of candidates is printed on it in the order the party nominated them.'
     : JUR.nordic === 'se'
       ? 'Take the ballot paper of the party you want. You may give one of its candidates a personal vote by ticking the box next to their name.'
@@ -68,7 +72,7 @@ export function ListBallotScreen() {
         <div className={`ballot-wrap ${cast ? 'cast' : ''}`}>
           <div className="hcb-paper nzb-paper lb-paper" aria-label={`Ballot papers for ${electorate}`}>
             <div className="hcb-top">
-              <span>{JUR.nordic === 'dk' ? 'Stemmeseddel' : JUR.nordic === 'se' ? 'Valsedel' : 'Stemmeseddel'}</span>
+              <span>{JUR.nordic === 'fi' ? 'Äänestyslippu · Röstsedel' : JUR.nordic === 'kh' ? 'Ballot paper · សន្លឹកឆ្នោត' : JUR.nordic === 'dk' ? 'Stemmeseddel' : JUR.nordic === 'se' ? 'Valsedel' : 'Stemmeseddel'}</span>
               <span>{JUR.house} · {electorate}</span>
               <span>{L.open ? 'One cross' : 'One ballot paper'}</span>
             </div>

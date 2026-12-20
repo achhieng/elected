@@ -1,3 +1,6 @@
+import { NightBar } from '../ui/NightBar';
+import { listSystemText } from '../engine/listpr';
+import { memberColor, leadColor, partyRank, electorateId } from '../ui/listMap';
 import { useSticky } from '../ui/useSticky';
 import { BallotBox } from './MainMenu';
 import { seatPartyVote } from '../engine/seatPartyVote';
@@ -214,10 +217,17 @@ export function ElectionNightScreen() {
   const canLive = !JUR.hareClark;
   const live = liveOn && canLive && chamber === 'house' && !intro;
   const liveD = useMemo(() => (live ? liveData(g) : null), [live, night.clock, night.calls.length]);
+  // list PR: the map by party or by bloc (who leads each constituency as the count stands)
+  const [blocMap, setBlocMap] = useSticky<boolean>('mainMapBloc', false);
   const mapSwitch = canLive ? (
     <div className="en-mapswitch" role="group" aria-label="Map">
       <button className={!liveOn ? 'on' : ''} onClick={() => setLiveOn(false)}>Seat Map</button>
       <button className={liveOn ? 'on' : ''} onClick={() => setLiveOn(true)}>Live Map</button>
+    </div>
+  ) : JUR.listPR ? (
+    <div className="en-mapswitch" role="group" aria-label="Colour by" data-noloc>
+      <button className={!blocMap ? 'on' : ''} onClick={() => setBlocMap(false)}>Party</button>
+      <button className={blocMap ? 'on' : ''} onClick={() => setBlocMap(true)}>Bloc</button>
     </div>
   ) : null;
   const senate = useNightSenate(g);
@@ -266,6 +276,8 @@ export function ElectionNightScreen() {
   const fill = (id: string) => {
     const s = night.seats[id];
     if (!s.projection) return theme === 'dark' ? tint('#33433d') : tint('#d3dbd7');
+    // list PR: a member's circle is too small for a hatch, and the map can show blocs
+    if (JUR.listPR) return memberColor(g, s.projection.winner, blocMap);
     if (flipped(id)) return `url(#${flipPatternId(s.projection.winner, prevHolder(id))})`;
     return partyColor(g, s.projection.winner);
   };
@@ -310,6 +322,20 @@ export function ElectionNightScreen() {
     return !s.projection ? 1 : s.status === 'won' || s.status === 'called' ? 1 : s.status === 'likely' ? 0.72 : 0.4;
   };
   const stroke = (id: string) => (night.seats[id].status === 'tooClose' ? '#e2b23a' : undefined);
+  // list PR: members in chamber order within their constituency, and each constituency in its leader's colour
+  const rankOf = useMemo(() => (JUR.listPR ? partyRank() : undefined), [g.parties]);
+  const nightRank = rankOf ? (id: string) => (night.seats[id].projection ? rankOf(night.seats[id].projection!.winner) : 999) : undefined;
+  const firstOf = useMemo(() => {
+    const m: Record<string, string> = {};
+    if (JUR.listPR) for (const d of NSEATS()) if (d.electorate && !m[electorateId(d.id)]) m[electorateId(d.id)] = d.id;
+    return m;
+  }, []);
+  const nightWash = JUR.listPR
+    ? (eid: string) => {
+        const c = night.seats[firstOf[eid]]?.counted ?? {};
+        return Object.values(c).some((v) => v > 0) ? leadColor(g, c, blocMap) : theme === 'dark' ? '#33433d' : '#d3dbd7';
+      }
+    : undefined;
   const items = useMemo(() => tickerItems(g), [night.calls.length, Math.floor(night.clock / 5)]);
   const breaking = items.find((i) => i.breaking);
 
@@ -405,6 +431,8 @@ export function ElectionNightScreen() {
             selected={open}
             onSelect={(id) => setOpen(id)}
             onHover={(id, pos) => setHover(id && pos ? { id, ...pos } : null)}
+            rank={nightRank}
+            wash={nightWash}
             overlay={arrowTip ? <ArrowTip g={g} id={arrowTip.id} x={arrowTip.x} y={arrowTip.y} dark={theme === 'dark'} /> : hover ? <NightHover g={g} id={hover.id} x={hover.x} y={hover.y} dark={theme === 'dark'} /> : null}
           />
         ) : usOff ? (
@@ -587,6 +615,7 @@ export function ElectionNightScreen() {
             </div>
           </div>
         </div>
+        {(JUR.listPR || JUR.mmp) && chamber === 'house' && !intro && <NightBar g={g} />}
         <Ticker items={items} breaking={breaking} />
       </footer>
 
@@ -596,7 +625,7 @@ export function ElectionNightScreen() {
             {JUR.id === 'nz' ? <BallotBox kind="nz" cast={false} className="en-intro-box" /> : <LogoMark size={120} />}
             <div className="en-intro-kicker">{new Date(night.date + 'T00:00:00Z').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</div>
             <h1>Election Night</h1>
-            <p>{JUR.id !== 'nz' && (JUR.mmp || JUR.fptp || (JUR.hareClark && !['tas', 'act'].includes(JUR.id))) ? `The first count under ${SYSTEM_INFO[systemOf()].name.toLowerCase()}. ${SYSTEM_INFO[systemOf()].desc}` : JUR.mmp ? 'Polls close at 7pm across New Zealand. Advance votes are counted first and released from 7:30pm, then the election-day votes as each voting place finishes. Every voter has two votes: the electorate vote decides the 72 local contests first past the post, and the party vote decides how many seats each party gets in all, topped up from its list.' : JUR.hareClark ? `Polls close at 6pm across ${JUR.name}. Every ${JUR.id === 'tas' ? 'division' : 'electorate'} elects ${JUR.hareClark} members by Hare-Clark: a party wins a seat for each quota (a ${Math.round(100 / (JUR.hareClark + 1) * 10) / 10}% share), and the last places go to preferences.` : JUR.state && !JUR.nsw && !JUR.vic && !JUR.qld ? `Polls close at 6pm across ${JUR.name}. Booths report as they finish counting, and every vote is counted to the final two candidates.` : JUR.qld ? 'Polls close at 6pm across Queensland. Booths report as they finish counting, and every vote is counted to the final two candidates.' : JUR.vic ? 'Polls close at 6pm across Victoria. Booths report as they finish counting, and every vote is counted to the final two candidates.' : JUR.nsw ? 'Polls close at 6pm across New South Wales. Booths report as they finish counting; with optional preferential voting, many ballots exhaust before the final count.' : 'Polls close at 6pm in the eastern states, 6:30pm AEST in South Australia and the Northern Territory, and 8pm AEST in Western Australia. Booths report as they finish counting.'}</p>
+            <p>{JUR.listPR ? `Polls have closed across ${JUR.name}. ${listSystemText()} The count is reported constituency by constituency; the bar below follows every party’s vote and seats, and the members coming and going.` : JUR.id !== 'nz' && (JUR.mmp || JUR.fptp || (JUR.hareClark && !['tas', 'act'].includes(JUR.id))) ? `The first count under ${SYSTEM_INFO[systemOf()].name.toLowerCase()}. ${SYSTEM_INFO[systemOf()].desc}` : JUR.mmp ? 'Polls close at 7pm across New Zealand. Advance votes are counted first and released from 7:30pm, then the election-day votes as each voting place finishes. Every voter has two votes: the electorate vote decides the 72 local contests first past the post, and the party vote decides how many seats each party gets in all, topped up from its list.' : JUR.hareClark ? `Polls close at 6pm across ${JUR.name}. Every ${JUR.id === 'tas' ? 'division' : 'electorate'} elects ${JUR.hareClark} members by Hare-Clark: a party wins a seat for each quota (a ${Math.round(100 / (JUR.hareClark + 1) * 10) / 10}% share), and the last places go to preferences.` : JUR.state && !JUR.nsw && !JUR.vic && !JUR.qld ? `Polls close at 6pm across ${JUR.name}. Booths report as they finish counting, and every vote is counted to the final two candidates.` : JUR.qld ? 'Polls close at 6pm across Queensland. Booths report as they finish counting, and every vote is counted to the final two candidates.' : JUR.vic ? 'Polls close at 6pm across Victoria. Booths report as they finish counting, and every vote is counted to the final two candidates.' : JUR.nsw ? 'Polls close at 6pm across New South Wales. Booths report as they finish counting; with optional preferential voting, many ballots exhaust before the final count.' : 'Polls close at 6pm in the eastern states, 6:30pm AEST in South Australia and the Northern Territory, and 8pm AEST in Western Australia. Booths report as they finish counting.'}</p>
             <button
               className="btn primary lg"
               onClick={() => {

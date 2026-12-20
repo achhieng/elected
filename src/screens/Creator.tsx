@@ -9,7 +9,7 @@ import { backgroundsFor, SKILLS, SKILL_BUDGET, BELIEFS, BELIEF_LIMIT, BELIEF_POI
 import { DEFAULT_PARTIES, type Party } from '../data/parties';
 import { applyJurisdiction, partiesInPlay } from '../engine/jurisdiction';
 import { pack } from '../data/statePack';
-import { JUR, JURISDICTIONS, electionPhrase, setUsStateCode, setCaProvCode, statePollingDay, FIRST_STATE_ELECTION, type JurId } from '../engine/jur';
+import { JUR, JURISDICTIONS, electionPhrase, setUsStateCode, setCaProvCode, statePollingDay, FIRST_STATE_ELECTION, isListNation, type JurId } from '../engine/jur';
 import { CA_PROVS, CA_LEGIS } from '../data/canada';
 import { US_LEGIS, usStateCodes } from '../data/usState';
 import { US_STATE_NAMES } from '../data/us';
@@ -145,7 +145,7 @@ function initialState(): CreatorConfig {
   const age = rng.int(29, 55);
   const caQc = JUR.canada && (JUR.id === 'ca' || JUR.code === 'QC');
   const heritage = JUR.nordic
-    ? (JUR.nordic === 'no' ? 'Norwegian' : JUR.nordic === 'se' ? 'Swedish' : 'Danish')
+    ? (JUR.nordic === 'no' ? 'Norwegian' : JUR.nordic === 'se' ? 'Swedish' : JUR.nordic === 'fi' ? 'Finnish' : JUR.nordic === 'kh' ? 'Khmer' : 'Danish')
     : JUR.canada
     ? rng.weighted(HERITAGES, (h) => (h === 'Anglo-American' ? 6 : h === 'French-Canadian' ? (caQc ? 3 : 1) : ['Irish-Australian', 'Scottish-Australian', 'Italian', 'Chinese', 'Indian', 'Punjabi', 'Ukrainian', 'Filipino', 'German', 'First Nations'].includes(h) ? 0.6 : 0))
     : rng.weighted(HERITAGES, (h) => (h === 'Anglo-Australian' ? 6 : h === 'Other' ? 0.3 : 1));
@@ -153,7 +153,8 @@ function initialState(): CreatorConfig {
   const right = seat.state === 'QLD' ? 'LNP' : seat.state === 'NT' ? 'CLP' : 'LIB';
   // Canada: a party of the parliament (the federal parties, or the province's own)
   const caParties = JUR.canada || JUR.nordic ? DEFAULT_PARTIES.filter((x) => x.id !== 'IND' && x.id !== 'OTH' && !x.custom && (x.id !== 'BQ' || seat.state === 'QC')).map((x) => x.id) : [];
-  const party = JUR.nordic ? (rng.chance(0.6) ? rng.pick(['ALP', 'LIB']) : rng.pick(caParties.filter((p) => !DEFAULT_PARTIES.find((x) => x.id === p)?.states))) : JUR.canada ? (rng.chance(0.75) ? rng.pick(['ALP', 'LIB']) : rng.pick(caParties)) : seat.holder === 'NAT' && seat.state !== 'QLD' ? 'NAT' : seat.holder === 'ONP' && rng.chance(0.5) ? 'ONP' : rng.pick(['ALP', right, 'ALP', 'GRN', right]);
+  // Cambodia is played from the opposition the regime keeps off the ballot
+  const party = JUR.oneParty ? 'ALP' : JUR.nordic ? (rng.chance(0.6) ? rng.pick(['ALP', 'LIB']) : rng.pick(caParties.filter((p) => !DEFAULT_PARTIES.find((x) => x.id === p)?.states))) : JUR.canada ? (rng.chance(0.75) ? rng.pick(['ALP', 'LIB']) : rng.pick(caParties)) : seat.holder === 'NAT' && seat.state !== 'QLD' ? 'NAT' : seat.holder === 'ONP' && rng.chance(0.5) ? 'ONP' : rng.pick(['ALP', right, 'ALP', 'GRN', right]);
   const p = DEFAULT_PARTIES.find((x) => x.id === party)!;
   const faction = p.factions.length ? rng.pick(p.factions).id : '';
   return {
@@ -182,6 +183,8 @@ function JurisdictionPicker({ value, onChange, compact, aboutOnly, usState, onUs
     no: 'The Storting: 169 representatives from 19 constituencies, elected by party-list proportional representation with 19 levelling seats, as elected in September 2025: Jonas Gahr Støre’s Labour minority government, with the Progress Party the largest opposition party. You stand on your party’s list in a constituency; the nomination meeting ranks the list by popularity. Fixed four-year terms: the next election is on 10 September 2029, and the local elections on 13 September 2027.',
     se: 'The Riksdag: 349 members from 29 constituencies, elected by party-list proportional representation (310 fixed and 39 adjustment seats), as elected in September 2026: Ulf Kristersson’s Moderate-led minority government with the Christian Democrats and Liberals, supported by the Sweden Democrats. You stand on your party’s ballot paper in a constituency, ranked by the nomination process. The next election, with the regional and municipal elections, is on 8 September 2030.',
     dk: 'The Folketing: 179 members, 175 from ten multi-member constituencies (with 40 compensatory seats) and two each from Greenland and the Faroe Islands, elected by open-list PR in March 2026: Mette Frederiksen’s third government (Social Democrats, Green Left, Moderates and Social Liberals). Personal votes decide who fills a party’s seats. The next election is due by March 2030; the municipal and regional elections in November 2029.',
+    fi: 'The Eduskunta: 200 members from 13 electoral districts, elected by open-list proportional representation (D’Hondt, no threshold), as elected in April 2023: Petteri Orpo’s coalition of the National Coalition Party, the Finns Party, the Swedish People’s Party and the Christian Democrats. Personal votes alone decide who fills a party’s seats. The next parliamentary election is on 18 April 2027, three months after the game opens, with the Social Democrats ahead in the polls; the President (Alexander Stubb, elected in 2024) is next elected in January 2030.',
+    kh: 'The National Assembly: 125 members from 25 provinces, elected by closed-list proportional representation. The Cambodian People’s Party has governed since 1979 and holds 120 seats; Hun Manet succeeded his father Hun Sen as Prime Minister in 2023. The main opposition, the Candlelight Party, was struck off the 2023 ballot. A one-party state plays differently: your party must win the right to stand before it can win votes, organising under surveillance, lawsuits and arrests. The commune elections are on 6 June 2027; the next general election is on 23 July 2028.',
     caprov: 'A provincial legislature: one house elected first past the post, with a Premier. Every province as it stands in December 2026, with its members, parties and last election by riding.',
     us: 'The United States Congress: the House of Representatives (435 districts, first past the post, every two years) and the Senate (100, a third elected every two years), with a Republican President. The midterms are on 3 November 2026; the presidential election on 7 November 2028.',
   };
@@ -189,7 +192,8 @@ function JurisdictionPicker({ value, onChange, compact, aboutOnly, usState, onUs
   const own = JURISDICTIONS[value]?.nation;
   const us = value === 'us' || value === 'usst';
   const ca = value === 'ca' || value === 'caprov';
-  const nordic = value === 'no' || value === 'se' || value === 'dk';
+  // every nation is its own scenario: nothing to pick between
+  const nordic = false as boolean;
   if (aboutOnly) return <p className="tiny muted jur-about" data-noloc>{about[value]}{ca ? ' The House of Commons and your province’s legislature run alongside each other week by week; you can move between them later.' : us ? ' Congress and your state’s legislature run alongside each other week by week; you can move between them later.' : own ? '' : ' Whichever you choose, the other parliaments run alongside it week by week.'}</p>;
   if (nordic)
     return (
@@ -1193,8 +1197,8 @@ function SettingsTab({ cfg, up }: TabProps) {
   const nv = cfg.startVote ?? (j === 'nsw' ? { ALP: 37, COAL: 35.4, GRN: 9.7, ONP: 1.8 } : j === 'qld' ? { ALP: 32.6, COAL: 41.5, GRN: 9.9, ONP: 8 } : j === 'vic' ? { ALP: 36.7, COAL: 34.4, GRN: 11.5, ONP: 0.3 } : j !== 'federal' ? (() => { const p = pack(j).primary; return { ALP: p.ALP, COAL: p.COAL, GRN: p.GRN, ONP: p.ONP }; })() : { ALP: 34.6, COAL: 31.8, GRN: 12.2, ONP: 6.4 });
   return (
     <div className="col" style={{ gap: 4 }}>
-      {j === 'no' || j === 'se' || j === 'dk'
-        ? opt('start', 'Start Date', [['jan2025', 'January 2027 (Now)'], ['year', `${fmtDate(START_DATES.year, { month: 'long', year: 'numeric' })} (Election Year)`], ['campaign', `${fmtDate(START_DATES.campaign, { month: 'long', year: 'numeric' })} (Campaign)`]], `\u2060The ${JURISDICTIONS[j].house} as it stands in December 2026. The next general election: ${fmtDate(statePollingDay(j, FIRST_STATE_ELECTION[j] ?? 2030), { day: 'numeric', month: 'long', year: 'numeric' })}.`)
+      {isListNation(j)
+        ? opt('start', 'Start Date', [['jan2025', START_DATES.year === START_DATES.jan2025 ? 'January 2027 (Now, Election Year)' : 'January 2027 (Now)'], ...((START_DATES.year === START_DATES.jan2025 ? [] : [['year', `${fmtDate(START_DATES.year, { month: 'long', year: 'numeric' })} (Election Year)`]]) as ['year', string][]), ['campaign', `${fmtDate(START_DATES.campaign, { month: 'long', year: 'numeric' })} (Campaign)`]], `\u2060The ${JURISDICTIONS[j].house} as it stands in December 2026. The next general election: ${fmtDate(statePollingDay(j, FIRST_STATE_ELECTION[j] ?? 2030), { day: 'numeric', month: 'long', year: 'numeric' })}.`)
         : j === 'ca' || j === 'caprov'
         ? opt('start', 'Start Date', [...((j === 'ca' ? [['jan2025', 'January 2025 (Trudeau’s last weeks)'], ['term', 'January 2027 (Now)']] : [['jan2025', 'January 2027 (Now)']]) as ['jan2025' | 'term', string][]), ['year' as const, `${fmtDate(START_DATES.year, { month: 'long', year: 'numeric' })} (Election Year)`], ['campaign' as const, `${fmtDate(START_DATES.campaign, { month: 'long', year: 'numeric' })} (Campaign)`]], cfg.settings.start === 'jan2025' && j === 'ca' ? '\u2060January 2025: Justin Trudeau has said he will go. The House elected in 2021 sits with its real MPs; Mark Carney wins the Liberal leadership on 9 March and calls the election for 28 April, with the real candidates in every riding, then the by-elections and floor-crossings of 2025 and 2026 as they happened (unless you change them).' : `\u2060The parliament starts as it stands in December 2026, with its real members. The next ${electionPhrase(j)} is due on ${fmtDate(FIRST_ELECTION)} under the fixed-date law, unless one is called sooner.`)
         : j === 'nsw'
