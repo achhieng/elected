@@ -3,7 +3,9 @@ import { slateWeekly } from './grassroots';
 import { refreshOpposition } from './blocs';
 import { regimeWeekly } from './regime';
 import { presidentWeekly } from './president';
-import { usWeekly, usNoOneNation } from './usa';
+import { usWeekly, usNoOneNation, purgeForeignParties } from './usa';
+import { DEFAULT_PARTIES } from '../data/parties';
+const AU_JURS = ['federal', 'nsw', 'vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt'];
 import { usPrimaryWeekly } from './usPrimary';
 import { steerToReal } from './realSteer';
 import { caRealWeekly, caTrack } from './canadaReal';
@@ -199,6 +201,8 @@ function weekly(s: GameState, rng: Rng) {
   // Canada has no One Nation: its weekly share goes back to the Canadian parties
   if (JUR.canada) usNoOneNation(s);
   fillCandidacies(s, rng);
+  // outside Australia: no Australian party stands, however many years the game has run
+  if (!AU_JURS.includes(JUR.id)) purgeForeignParties(s, DEFAULT_PARTIES.map((p) => p.id));
   breakingTick(s, rng);
   unrestWeekly(s, rng);
   leadershipTick(s, rng);

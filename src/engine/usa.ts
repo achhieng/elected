@@ -618,6 +618,40 @@ const SPECIALS_2025: { date: string; seat: string; cause: string; poll: string }
 ];
 
 /** There is no One Nation in America: any share under its key belongs with the other minor parties. */
+/** Australian parties that have no business outside Australia. In a game set anywhere else, a party
+ *  with one of these labels that is not on the country's own roster is struck off: its candidates are
+ *  withdrawn, its polling share goes back to the parties that are real there, and it stands nowhere.
+ *  (They could reappear years in, through by-elections and the rules for small parties.) */
+const AUSTRALIAN_ONLY = ['ONP', 'AJP', 'SOC', 'TOP', 'FF', 'LCA', 'PF', 'SFF', 'KAP', 'JLN', 'CLP', 'LNP', 'NAT', 'AC', 'CEC', 'LDP', 'DLP', 'UAP', 'VS'];
+export function purgeForeignParties(s: GameState, roster: string[]) {
+  const foreign = AUSTRALIAN_ONLY.filter((id) => !roster.includes(id) && id !== player(s).party);
+  let n = 0;
+  for (const id of foreign) {
+    const party = s.parties[id];
+    if (party && !party.defunct) {
+      party.defunct = true;
+      party.contestAll = false;
+      n++;
+    }
+    for (const seat of Object.values(s.seats)) {
+      if (seat.holder === id) continue;
+      if (seat.candidates[id]) { delete seat.candidates[id]; n++; }
+      if (seat.campaign?.[id]) delete seat.campaign[id];
+      if (seat.localSwing?.[id]) delete seat.localSwing[id];
+    }
+  }
+  const prim = s.national.primary as Record<string, number>;
+  for (const id of foreign) {
+    const v = prim[id];
+    if (!v || id === 'ONP') continue; // One Nation's polling slot is handled where the country has no such bloc
+    prim[id] = 0;
+    const rest = Object.entries(prim).filter(([k]) => k !== id).reduce((x, [, y]) => x + (y || 0), 0) || 1;
+    for (const k of Object.keys(prim)) if (k !== id) prim[k] += (prim[k] / rest) * v;
+    n++;
+  }
+  return n;
+}
+
 export function usNoOneNation(s: GameState) {
   const prim = s.national.primary as Record<string, number>;
   if (prim.ONP) {

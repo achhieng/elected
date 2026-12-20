@@ -10,6 +10,7 @@
 // people stay home. The player's campaign works on all of those, week by week: rallies, turnout
 // drives, fundraisers, ad buys, town halls, debates and endorsements. Polls come out every month,
 // and every week in the final two months.
+import { presRunOpen } from './usa';
 import { JUR } from './jur';
 import { SEATS, SEAT_BY_ID } from './model';
 import { generatePerson, addHistory, fullName } from './people';
@@ -208,10 +209,8 @@ const MONEY_SCALE: Record<UsPOffice, number> = { house: 300000, senate: 2500000,
 /** What a candidate brings beyond their wing, in appeal points. */
 function appeal(s: GameState, r: UsPRace, c: UsPCand) {
   let a = c.x + c.q * 0.32 + (c.inc ? 1.5 : 0) + Math.log1p(c.money / MONEY_SCALE[r.office]) * 0.6 + (c.ads / 100) * 0.7 + c.momentum / 18;
-  for (const id of c.endorse) {
-    const e = endorserById(id);
-    if (e) a += e.w;
-  }
+  // endorsements: the first counts in full, each one after it for less (a tenth name on the list moves nobody)
+  c.endorse.map((id) => endorserById(id)?.w ?? 0).sort((x, y) => y - x).forEach((w, i) => (a += w * Math.pow(0.55, i)));
   if (c.player) {
     const st = s.player.stats;
     a += (st.recognition - 30) / 45 + (st.popularity - 40) / 60 + ((s.player.skills.charisma ?? 5) - 5) * 0.08;
@@ -228,7 +227,7 @@ export function shares(s: GameState, r: UsPRace, area?: string, ids?: string[]):
   for (const [wing, w] of Object.entries(e)) {
     const sc = live.map((c) => {
       let v = affinity(r.party, c.faction, wing) * 3.2 + ap[c.id];
-      for (const id of c.endorse) v += (endorserById(id)?.wings[wing] ?? 0) * 0.25;
+      v += Math.min(0.6, c.endorse.reduce((x, id) => x + (endorserById(id)?.wings[wing] ?? 0) * 0.25, 0));
       if (area && c.home === area) v += r.office === 'president' ? 1.6 : 0.8;
       return v;
     });
@@ -576,6 +575,58 @@ function offerOpenings(s: GameState) {
     });
   }
 }
+/** What is on the ballot next year, as the player would be told on the first of December: the country's
+ *  races, the ones in the player's own state, and the ones the player could enter. */
+export function upNext(s: GameState, year: number) {
+  const pr = s.usPrim;
+  const me = player(s);
+  const st = playerState(s);
+  const races = pr?.races ?? [];
+  const of = (office: UsPOffice) => [...new Set(races.filter((r) => r.office === office).map((r) => `${r.st}${r.special ? '-s' : ''}`))];
+  const mine = (office: UsPOffice) => races.filter((r) => r.office === office && r.st === st && r.party === me.party && !r.winner);
+  const lines: string[] = [];
+  const pres = year % 4 === 0 && races.some((r) => r.office === 'president');
+  if (pres) {
+    const first = races.find((r) => r.office === 'president')?.contests?.[0];
+    lines.push(`The presidency. Both parties choose a nominee state by state${first ? `, starting with ${first.label} on ${fmtDate(first.date)}` : ''}; the general election is in November.`);
+  }
+  const sen = of('senate');
+  const gov = of('governor');
+  lines.push(`Congress: all 435 House seats${sen.length ? ` and ${sen.length} Senate seats` : ''}.${gov.length ? ` ${gov.length} governorships.` : ''}`);
+  const here: string[] = [];
+  for (const r of mine('senate')) { const inc = r.cands.find((c) => c.inc); here.push(`${r.name}: primary ${fmtDate(r.date)}${inc ? `, ${inc.name} running again` : ', an open seat'}`); }
+  for (const r of mine('governor')) { const inc = r.cands.find((c) => c.inc); here.push(`${r.name}: primary ${fmtDate(r.date)}${inc ? `, ${inc.name} running again` : ', an open race'}`); }
+  const own = s.primary?.races.find((r) => r.kind === 'seat' && r.seatId === me.seatId && r.party === me.party);
+  if (me.seatId) here.push(`Your own seat, ${SEAT_BY_ID[me.seatId]?.name ?? 'your district'}${own?.date ? `: primary ${fmtDate(own.date)}` : ''}`);
+  const openHouse = openings(s).filter((o) => o.kind === 'house');
+  if (openHouse.length) here.push(`Open House seats in your party's primaries: ${openHouse.slice(0, 4).map((o) => o.title).join(', ')}`);
+  const canPres = pres && presRunOpen(s).ok;
+  const options = [
+    ...mine('senate').filter((r) => !r.cands.some((c) => c.player)).slice(0, 1).map((r) => ({ id: `race:${r.id}`, label: `Run for the Senate in ${stName(r.st)}`, hint: r.cands.some((c) => c.inc) ? 'A primary challenge to a sitting senator' : 'An open seat' })),
+    ...mine('governor').filter((r) => !r.cands.some((c) => c.player)).slice(0, 1).map((r) => ({ id: `race:${r.id}`, label: `Run for Governor of ${stName(r.st)}`, hint: r.cands.some((c) => c.inc) ? 'A primary challenge to the Governor' : 'An open race' })),
+    ...(canPres ? [{ id: 'president', label: 'Run for President', hint: 'Enter your party’s primaries' }] : []),
+  ];
+  return { lines, here, options, st };
+}
+function upNextBriefing(s: GameState, year: number) {
+  if (s.flags.playerAway || s.flags.spectator) return;
+  const u = upNext(s, year);
+  msg(s, {
+    from: s.chiefOfStaffId,
+    title: `What is up for grabs in ${year}`,
+    body: `${u.lines.join(' ')}\n\nIn ${stName(u.st)}: ${u.here.length ? `${u.here.join('; ')}.` : 'nothing statewide this cycle.'}\n\n${u.options.length ? 'You can enter a primary now, or later from Jobs and Career, up to three weeks before it is held. Running for another office means giving up the seat you hold if you win.' : 'There is no other office open to you this cycle: defend your own seat.'}`,
+    kind: 'info',
+    popup: true,
+    choices: [...u.options, { id: 'stay', label: u.options.length ? 'Stay where I am' : 'Noted' }],
+    eventId: 'usUpNext',
+    data: {},
+  });
+}
+export function resolveUpNext(s: GameState, rng: Rng, choice: string) {
+  if (choice.startsWith('race:')) return enterRace(s, rng, choice.slice(5));
+  if (choice === 'president') return enterUsRun(s, rng, 'president');
+  return 'You will defend the seat you hold.';
+}
 export function resolveOpening(s: GameState, rng: Rng, choice: string, data: Record<string, unknown>) {
   if (choice !== 'run') return 'You let it pass.';
   if (data.seat) return relocateAndRun(s, rng, String(data.seat));
@@ -744,7 +795,8 @@ function endorseRound(s: GameState, rng: Rng, r: UsPRace, p: number) {
     if (live.some((c) => c.endorse.includes(e.id)) || !rng.chance(p * 0.12)) continue;
     const best = live
       .filter((c) => !c.player)
-      .map((c) => ({ c, v: (e.wings[c.faction] ?? 0) * 1.5 + (sh[c.id] ?? 0) * 2 + (c.inc ? (['dleader', 'dsenlead', 'slf', 'gov', 'potus', 'msp'].includes(e.id) ? 2 : 0.5) : 0) + rng.normal(0, 0.4) }))
+      // an endorser looks for its own kind first, then for a winner, and is slower to pile on to a list already long
+      .map((c) => ({ c, v: (e.wings[c.faction] ?? 0) * 1.5 + Math.min(0.6, sh[c.id] ?? 0) * 1.4 - c.endorse.length * 0.3 + (c.inc ? (['dleader', 'dsenlead', 'slf', 'gov', 'potus', 'msp'].includes(e.id) ? 2 : 0.5) : 0) + rng.normal(0, 0.4) }))
       .sort((a, b) => b.v - a.v)[0];
     if (best && best.v > 1.3) giveEndorsement(s, r, best.c, e);
   }
@@ -1171,7 +1223,10 @@ export function usPrimaryWeekly(s: GameState, rng: Rng) {
   const y = yearOf(s.date);
   const year = y % 2 === 0 ? y : y + 1;
   // the season opens on 1 December the year before
-  if ((!s.usPrim || s.usPrim.year < year) && s.date >= `${year - 1}-12-01`) openSeason(s, rng, year);
+  if ((!s.usPrim || s.usPrim.year < year) && s.date >= `${year - 1}-12-01`) {
+    openSeason(s, rng, year);
+    upNextBriefing(s, year);
+  }
   const pr = s.usPrim;
   if (!pr || pr.year !== year) return;
   // the player's own House ballot, made a campaign when it is contested
@@ -1240,18 +1295,20 @@ export function usPrimaryWeekly(s: GameState, rng: Rng) {
         countContest(s, rng, r, k);
         nightRaces.push(r.id);
         nightPres.push(k.label);
-        if (r.cands.some((c) => c.player) || k.label === 'Super Tuesday' || k.states.includes(st)) watch = true;
+        // every presidential contest is offered as a night of its own, in the calendar's order, for both parties
+        if (r.cands.filter((c) => !c.out).length > 1 || r.cands.some((c) => c.player) || k.states.includes(st)) watch = true;
       }
       continue;
     }
     if (!r.result && r.date <= s.date) {
       countStatewide(s, rng, r);
       nightRaces.push(r.id);
-      if (r === myR || r.st === st) watch = true;
+      // a contested Senate or Governor primary anywhere is offered too; the player can skip it at the prompt
+      if (r === myR || r.st === st || r.cands.filter((c) => !c.out).length > 1) watch = true;
     } else if (r.runoff && !r.runoff.result && r.runoff.date <= s.date) {
       countRunoff(s, rng, r);
       nightRaces.push(r.id);
-      if (r === myR || r.st === st) watch = true;
+      watch = true;
     }
   }
   // the district primaries (and, in a state game, the legislature's) the parties hold this week
