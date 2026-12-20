@@ -62,7 +62,7 @@ export function HcPanelLeft({ g, view, onOpen }: { g: GameState; view: ReturnTyp
       .join(' · ');
   };
   const calls = names.filter((e) => ['likely', 'final'].includes(senateStatus(view.counted[e], done)));
-  const word = JUR.id === 'tas' ? 'Divisions' : 'Electorates';
+  const word = JUR.id === 'tas' ? 'Divisions' : JUR.nordic ? 'Constituencies' : 'Electorates';
   return (
     <div data-noloc>
       <div className="en-ph">{word} Called</div>
@@ -79,7 +79,7 @@ export function HcPanelLeft({ g, view, onOpen }: { g: GameState; view: ReturnTyp
           </button>
         ))}
       </div>
-      <div className="en-ph">{word} · {view.n[names[0]]} Members Each</div>
+      <div className="en-ph">{JUR.nordic ? word : `${word} · ${view.n[names[0]]} Members Each`}</div>
       <div className="en-keys">
         {names.map((e) => {
           const r = view.results[e];
@@ -101,7 +101,7 @@ export function HcPanelLeft({ g, view, onOpen }: { g: GameState; view: ReturnTyp
               <span className="tiny num muted">{view.counted[e].toFixed(0)}%</span>
               {status !== 'none' && lead ? (
                 <span className="en-chip" style={{ background: partyColor(g, lead.party) }}>
-                  {senateAbbr(g, senateKey(lead.party))} {lead.quotas.toFixed(2)}Q
+                  {JUR.nordic ? `${g.parties[lead.party]?.abbr ?? lead.party} ${lead.pct.toFixed(0)}%` : `${senateAbbr(g, senateKey(lead.party))} ${lead.quotas.toFixed(2)}Q`}
                 </span>
               ) : (
                 <span className="en-chip off">—</span>

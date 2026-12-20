@@ -9,7 +9,7 @@ import { backgroundsFor, SKILLS, SKILL_BUDGET, BELIEFS, BELIEF_LIMIT, BELIEF_POI
 import { DEFAULT_PARTIES, type Party } from '../data/parties';
 import { applyJurisdiction, partiesInPlay } from '../engine/jurisdiction';
 import { pack } from '../data/statePack';
-import { JUR, JURISDICTIONS, electionPhrase, setUsStateCode, setCaProvCode, statePollingDay, FIRST_STATE_ELECTION, isListNation, type JurId } from '../engine/jur';
+import { JUR, JURISDICTIONS, electionPhrase, setUsStateCode, setCaProvCode, statePollingDay, FIRST_STATE_ELECTION, isListNation, scenarioOf, type JurId } from '../engine/jur';
 import { CA_PROVS, CA_LEGIS } from '../data/canada';
 import { US_LEGIS, usStateCodes } from '../data/usState';
 import { US_STATE_NAMES } from '../data/us';
@@ -48,6 +48,8 @@ function inkOn(hex: string) {
 const rng = new Rng((Date.now() ^ 0x9e3779b9) >>> 0);
 
 function partyAllowedIn(party: string, state: string) {
+  // (Australia's state-by-state party rules: nowhere else, where 'NT' is the Northwest Territories)
+  if (scenarioOf(JUR.id) !== 'au') return true;
   if (party === 'LNP' || party === 'KAP') return state === 'QLD';
   if (party === 'CLP') return state === 'NT';
   if (party === 'CA') return state === 'SA';
@@ -447,6 +449,9 @@ function roleProblem(cfg: CreatorConfig, holder?: string, state?: string): strin
   if (JUR.id === 'nz' && cfg.party === 'TPM' && !cfg.listOnly && !SEAT_BY_ID[cfg.seatId]?.maori && cfg.role === 'candidate') return 'Te Pāti Māori stands candidates only in the Māori electorates. Choose a Māori electorate, or stand on the party list.';
   if (needsSeat && cfg.listOnly && JUR.mmp) {
     if (!SEATS.some((d) => d.list && d.holder === cfg.party)) return 'Your party has no list MPs. Choose an electorate it holds, or start as a candidate.';
+  } else if (cfg.role === 'leader' && JUR.nordic && !SEATS.some((d) => d.holder === cfg.party)) {
+    // a party with no seats at all (Cambodia's opposition, a small party anywhere) is led from outside parliament:
+    // its leader heads its list wherever they choose to stand
   } else if (needsSeat && holder !== cfg.party) {
     // a multi-member constituency: any of its places your party holds will do
     const e = SEAT_BY_ID[cfg.seatId]?.electorate;

@@ -115,7 +115,7 @@ export function nightTalk(g: GameState): TalkLine[] {
   const big = Object.keys(vote).filter((b) => ['ALP', 'COAL', 'GRN'].includes(b));
   const mover = [...big].sort((a, b) => Math.abs(move(b)) - Math.abs(move(a)))[0];
   if (mover && Math.abs(move(mover)) >= 0.5)
-    say(`an-vote-${c10}`, analyst, `With ${counted.toFixed(0)}% counted, ${name(mover)}'s primary vote is ${signed(move(mover))} points ${where}, on ${vote[mover].toFixed(1)}%. That is the number driving tonight.`);
+    say(`an-vote-${c10}`, analyst, `With ${counted.toFixed(0)}% counted, ${name(mover)}${/s$/.test(name(mover)) ? '’' : '’s'} primary vote is ${signed(move(mover))} points ${where}, on ${vote[mover].toFixed(1)}%. That is the number driving tonight.`);
   if (!JUR.hareClark && !JUR.mmp) {
     const lead = ahead[leadBloc] ?? 0;
     say(`an-seats-${lead}`, analyst, lead >= maj ? `${name(leadBloc)} is ahead in ${lead} seats. You need ${maj} to govern in your own right, so on these figures they have a majority.` : `${name(leadBloc)} is ahead in ${lead} seats, ${maj - lead} short of the ${maj} needed for a majority. A hung parliament is very much in play.`);

@@ -11,7 +11,7 @@ import { NzNightPanel, NzListBoard, NZ_ABBR } from './NightNz';
 import { ownPollParties } from '../engine/newParty';
 import { isMobileNow } from '../ui/useMobile';
 import { tint } from '../ui/theme';
-import { COAL_NAME, COAL_SHORT, JUR, coalParty, localZone } from '../engine/jur';
+import { COAL_NAME, COAL_SHORT, JUR, coalParty, localZone, nightOffset } from '../engine/jur';
 import { HcCountGraphic, HcPanelLeft, useHcNightView } from './NightHc';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store';
@@ -80,7 +80,8 @@ function lastFederalHouse(g: GameState) {
 }
 
 export function clock24(clock: number) {
-  const m = clock % 1440;
+  // (the night's clock starts at 1080 wherever the polls close: read it in local time)
+  const m = (((clock + nightOffset()) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
   const mm = Math.floor(m % 60);
   return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
@@ -142,7 +143,7 @@ function tickerItems(g: GameState): TickerItem[] {
   for (const b of (JUR.presidential || JUR.canada || !g.parties.ONP ? ['GRN', 'IND'] : ['GRN', 'ONP', 'IND']) as ('GRN' | 'ONP' | 'IND')[]) {
     const v = prim[b];
     const pv = (last.primary as Record<string, number>)[b];
-    if (v && pv !== undefined && Math.abs(v - pv) >= 1) out.push({ id: 'pr' + b + Math.round(v), text: `${({ GRN: 'Greens', ONP: 'One Nation', IND: 'Independents' } as Record<string, string>)[b]} primary vote ${v > pv ? 'up' : 'down'} ${Math.abs(v - pv).toFixed(1)} to ${v.toFixed(1)}%`, breaking: false });
+    if (v && pv !== undefined && Math.abs(v - pv) >= 1) out.push({ id: 'pr' + b + Math.round(v), text: `${JUR.nordic && b !== 'IND' ? g.parties[b]?.short ?? b : ({ GRN: 'Greens', ONP: 'One Nation', IND: 'Independents' } as Record<string, string>)[b]} ${JUR.noTpp ? 'vote share' : 'primary vote'} ${v > pv ? 'up' : 'down'} ${Math.abs(v - pv).toFixed(1)} to ${v.toFixed(1)}%`, breaking: false });
   }
   // the leaders' own seats, and the closest contests
   for (const [role, pid] of [['Prime Minister', g.government.pmId], ['Opposition Leader', g.government.oppLeaderId]] as const) {
@@ -180,6 +181,12 @@ function tickerItems(g: GameState): TickerItem[] {
     .slice(0, 3)
     .reverse()
     .forEach((m, i) => out.unshift({ id: `ms${m.mark}-${i}`, text: `${m.mark === 100 ? 'COUNT COMPLETE' : `${m.mark}% COUNTED`}: ${m.text}`, breaking: m.mark === 20 || m.mark === 100 }));
+  // Canada's polls close from east to west
+  if (JUR.id === 'ca') {
+    const stages: [number, string][] = [[1080, 'Polls have closed in Newfoundland and Labrador'], [1110, 'Polls have closed in the Maritimes: Nova Scotia, New Brunswick and Prince Edward Island'], [1230, 'Polls have closed from Québec to Alberta: the bulk of the country is now counting'], [1260, 'Polls have closed in British Columbia and Yukon: voting is over across Canada']];
+    for (const [at, text] of stages) if (n.clock >= at && n.clock < at + 30) out.unshift({ id: 'close' + at, text, breaking: false });
+    return out;
+  }
   for (const st of JUR.state ? [STATES[0]] : (['WA', 'SA', 'NSW'] as const)) {
     if (n.clock >= (JUR.state ? 1080 : CLOSE[st]) && n.clock < (JUR.state ? 1080 : CLOSE[st]) + 40) out.unshift({ id: 'close' + st, text: JUR.state ? `Polls have closed across ${JUR.name}` : st === 'NSW' ? 'Polls have closed in the eastern states' : `Polls have now closed in ${STATE_NAMES[st]}`, breaking: false });
   }
@@ -553,7 +560,7 @@ export function ElectionNightScreen() {
                 return (
                   <div key={b} className="en-prim">
                     <span className="sq" style={{ background: col }} />
-                    <span className="grow small">{({ ALP: 'Labor', COAL: COAL_NAME[JUR.id], GRN: 'Greens', ONP: 'One Nation', IND: 'Independents', OTH: 'Others' } as Record<string, string>)[b] ?? g.parties[b]?.short ?? b}</span>
+                    <span className="grow small">{nordicName(g, b) ?? ({ ALP: 'Labor', COAL: COAL_NAME[JUR.id], GRN: 'Greens', ONP: 'One Nation', IND: 'Independents', OTH: 'Others' } as Record<string, string>)[b] ?? g.parties[b]?.short ?? b}</span>
                     <span className="num tiny muted en-votes">{primVotes.votes[b] ? Math.round(primVotes.votes[b]).toLocaleString() : ''}</span>
                     <b className="num small">{v ? v.toFixed(1) : '—'}</b>
                     <span className={`num tiny ${v && v - prev >= 0 ? 'up' : 'down'}`}>{v ? `${v - prev >= 0 ? '+' : '−'}${Math.abs(v - prev).toFixed(1)}` : ''}</span>
@@ -752,7 +759,7 @@ function Feature({ g, keySeats, counted, onOpen }: { g: GameState; keySeats: str
   }
   if (slot === 0 || withResults.length === 0) {
     const lead = (['ALP', 'COAL', 'GRN'] as const)[Math.floor(j / (withResults.length + 1)) % 3];
-    const name = { ALP: 'Labor', COAL: COAL_NAME[JUR.id], GRN: 'Greens' }[lead];
+    const name = nordicName(g, lead) ?? { ALP: 'Labor', COAL: COAL_NAME[JUR.id], GRN: 'Greens' }[lead];
     const col = lead === 'COAL' ? partyColor(g, coalParty()) : partyColor(g, lead);
     const v = prim[lead];
     const sw = v ? v - (last.primary as Record<string, number>)[lead] : 0;
@@ -2076,15 +2083,19 @@ function seatGroups(t: { won: Record<string, number>; likely: Record<string, num
 }
 /** A party's short label in the tally (its own abbreviation, never more than five letters). */
 function tallyAbbr(g: GameState, p: string) {
+  const own = g.parties[p]?.abbr;
+  if (own) return own;
   const sh = g.parties[p]?.short ?? p;
   if (sh.length <= 5) return sh.toUpperCase() === sh ? sh : p.length <= 4 ? p : sh.slice(0, 5);
   return p.length <= 5 ? p : sh.split(/\s+/).map((w) => w[0]).join('').slice(0, 4).toUpperCase();
 }
 
+/** In a list-PR nation every series is a real party: its own short name, not an Australian bloc's. */
+const nordicName = (g: GameState, k: string): string | undefined => (JUR.nordic && k !== 'IND' && k !== 'OTH' ? g.parties[k === 'COAL' ? 'LIB' : k]?.short : undefined);
 const counted0 = (p: Record<string, number>) => Object.values(p).some((v) => v > 0);
 /** A poll group's name, abbreviation and colour, for the two-party contest. */
 export function blocShortName(g: GameState, k: string) {
-  return ({ ALP: 'Labor', COAL: COAL_NAME[JUR.id], GRN: 'Greens', ONP: 'One Nation' } as Record<string, string>)[k] ?? g.parties[k]?.short ?? k;
+  return nordicName(g, k) ?? ({ ALP: 'Labor', COAL: COAL_NAME[JUR.id], GRN: 'Greens', ONP: 'One Nation' } as Record<string, string>)[k] ?? g.parties[k]?.short ?? k;
 }
 export function blocAbbr(k: string) {
   return k === 'COAL' ? COAL_SHORT[JUR.id] : k;
