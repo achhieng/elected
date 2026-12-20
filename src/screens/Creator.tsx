@@ -896,10 +896,10 @@ function PartyTab({ cfg, up, parties, setParties }: TabProps & { parties: Party[
               Social: {cfg.newParty.social < 0 ? 'progressive' : cfg.newParty.social > 0 ? 'conservative' : 'centre'}
               <input type="range" min={-10} max={10} value={cfg.newParty.social} onChange={(e) => up({ newParty: { ...cfg.newParty!, social: +e.target.value } })} />
             </label>
-            {JUR.mmp && (
+            {(JUR.mmp || JUR.nordic) && (
               <div className="field" style={{ gridColumn: '1 / -1' }}>
                 Bloc
-                <BlocPicker value={cfg.newParty.mmpBloc ?? (cfg.newParty.econ < -1 ? 'left' : cfg.newParty.econ > 1 ? 'right' : 'none')} onChange={(b) => up({ newParty: { ...cfg.newParty!, mmpBloc: b } })} />
+                <BlocPicker value={cfg.newParty.mmpBloc ?? (JUR.oneParty ? 'left' : cfg.newParty.econ < -1 ? 'left' : cfg.newParty.econ > 1 ? 'right' : 'none')} onChange={(b) => up({ newParty: { ...cfg.newParty!, mmpBloc: b } })} />
               </div>
             )}
             <p className="tiny muted" style={{ gridColumn: '1 / -1' }}>

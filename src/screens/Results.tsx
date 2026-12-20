@@ -15,7 +15,7 @@ import { SEATS, SEAT_BY_ID, lastFederal, coalitionSeats, MAJORITY } from '../eng
 import { CONCESSIONS, offerConcession, concludeNegotiation, leaningOf, playerCanNegotiate, playerOnCrossbench, declareSupport } from '../engine/election';
 import { fullName } from '../engine/people';
 import { fmtDate } from '../engine/setup';
-import { msg, isLeader } from '../engine/helpers';
+import { msg, isLeader, govLeadIds } from '../engine/helpers';
 import { retire } from '../engine/career';
 import { dissolveParliament } from '../engine/crisis';
 import { nationalTwoParty } from '../engine/model';
@@ -351,7 +351,7 @@ function AuTally({ g, rec, prev }: { g: GameState; rec: ElectionRecord; prev?: E
   const before = (p: string) => prev?.partySeats[p] ?? 0;
   const name = (p: string) => (p === 'IND' ? 'Independents' : p === 'OTH' ? 'Others' : g.parties[p]?.short ?? p);
   const coalP = (p: string) => ['LIB', 'NAT', 'LNP', 'CLP'].includes(p);
-  const gov = (g.phase as string) === 'negotiation' ? [] : g.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'NAT', 'LNP', 'CLP'];
+  const gov = (g.phase as string) === 'negotiation' ? [] : govLeadIds(g);
   const all = Object.keys({ ...seats, ...(prev?.partySeats ?? {}) }).filter((p) => (seats[p] ?? 0) > 0 || before(p) > 0);
   const groups = [
     { key: 'alp', label: 'Labor', parties: all.filter((p) => p === 'ALP') },

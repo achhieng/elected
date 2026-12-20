@@ -1,3 +1,4 @@
+import { govPoll } from '../engine/helpers';
 import { NightBar } from '../ui/NightBar';
 import { listSystemText } from '../engine/listpr';
 import { memberColor, leadColor, partyRank, electorateId } from '../ui/listMap';
@@ -100,7 +101,7 @@ function tickerItems(g: GameState): TickerItem[] {
   const n = g.night!;
   const last = lastFederal(g)!;
   const out: TickerItem[] = [];
-  const govBloc = g.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc = govPoll(g);
   const nm = (b: string) => ({ ALP: 'Labor', LNP: 'the Coalition', GRN: 'the Greens', OTH: 'the crossbench' } as Record<string, string>)[b] ?? b;
   // calls, with the banner commentary
   for (const c of n.calls.slice(0, 24)) {

@@ -1,6 +1,7 @@
 // The election night panel: the analyst, two former party strategists, a political editor and the
 // parties' spokespeople, each reacting to the count as it stands (the vote statewide or nationally,
 // the swing, seats changing hands, the quotas in a multi-member electorate, the player's own race).
+import { govPoll, oppPoll } from '../engine/helpers';
 import { HERITAGE_NAMES } from '../data/heritageNames';
 import { blocOf } from '../data/parties';
 import { COAL_NAME, JUR } from '../engine/jur';
@@ -66,8 +67,8 @@ export function nightTalk(g: GameState): TalkLine[] {
   const counted = countedPct(n);
   if (!last || counted < 0.3) return [];
   const where = JUR.id === 'caprov' ? 'province-wide' : JUR.state && !JUR.nation ? 'statewide' : 'nationally';
-  const govBloc = g.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc = govPoll(g);
+  const oppBloc = oppPoll(g);
   const coalParty = Object.keys(g.parties).find((p) => blocOf(p) === 'COAL' && g.parties[p] && !g.parties[p].defunct) ?? 'LIB';
   const name = (b: string) => (b === 'COAL' ? COAL_NAME[JUR.id] : b === 'ALP' ? 'Labor' : g.parties[b]?.short ?? b);
   const colour = (b: string) => (b === 'COAL' ? coalParty : b);
