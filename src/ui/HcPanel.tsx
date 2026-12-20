@@ -79,7 +79,7 @@ export function HcTickets({ g, o }: { g: GameState; o: HcOutlook }) {
             return (
               <Fragment key={r.personId}>
               {JUR.listPR && i === (o.seats[p] ?? 0) && i > 0 && <div className="hct-cut tiny muted">projected cut-off</div>}
-              <button className={`hct-row ${r.elected ? 'in' : ''} ${person.isPlayer ? 'me' : ''}`} onClick={() => openWiki(`person:${r.personId}`)} title={JUR.listPR ? `Number ${person.listRank ?? i + 1} on the ${name(g, p)} list` : undefined}>
+              <button className={`hct-row ${r.elected ? 'in' : ''} ${person.isPlayer ? 'me' : ''}`} onClick={() => openWiki(`person:${r.personId}`)} title={JUR.listPR ? `Number ${person.listRank ?? i + 1} on the ${name(g, p)} list${person.nomVotes ? `: ${person.nomVotes.toLocaleString()} votes in the members’ nomination ballot` : ''}` : undefined}>
                 <span className="num tiny muted">{JUR.listPR ? `#${i + 1}` : i + 1}</span>
                 <Avatar spec={person.avatar} party={partyColor(g, p)} size={26} rounded="circle" />
                 <span className="grow">
@@ -111,12 +111,28 @@ export function ListNote({ g }: { g: GameState }) {
     <div className="list-note small">
       {pos && e ? (
         <p>
-          You are <b>number {pos}</b> on the {name(g, me.party)} list in {e}. {L.open ? 'Your personal votes on polling day decide where you finish among your party’s candidates.' : 'The list order decides who fills your party’s seats: the nomination meeting ranks the candidates by popularity, standing and experience.'}
+          You are <b>number {pos}</b> on the {name(g, me.party)} list in {e}. {L.open ? 'Your personal votes on polling day decide where you finish among your party’s candidates.' : 'The list order decides who fills your party’s seats.'}{' '}About eight months before each election the members vote on the list: every candidate stands, and the one with the most votes is number one, the next number two, and so on.{me.nomVotes ? ` Last time you won ${me.nomVotes.toLocaleString()} votes.` : ''}
         </p>
       ) : (
         <p className="muted">{L.open ? 'Each party’s candidates are elected in order of their personal votes.' : 'Each party’s candidates are elected in list order, as the nomination meetings ranked them.'}</p>
       )}
-      {pos && lobby && <ActionCard g={g} a={lobby} title="Work The Nomination Meeting" desc="Win over the delegates who rank your party’s list." />}
+      {g.listBallot && g.listBallot.electorate === e && g.listBallot.party === me.party && (
+        <div className="list-ballot">
+          <b className="tiny">The members’ nomination ballot · {g.listBallot.voters.toLocaleString()} voted</b>
+          <ol>
+            {g.listBallot.rows
+              .map((r, i) => ({ r, i }))
+              .filter(({ r, i }) => i < 6 || r.personId === me.id)
+              .map(({ r, i }) => (
+                <li key={r.personId} value={i + 1} className={r.personId === me.id ? 'me' : ''}>
+                  <span>{g.people[r.personId] ? fullName(g.people[r.personId]) : '—'}</span>
+                  <b className="num">{r.votes.toLocaleString()}</b>
+                </li>
+              ))}
+          </ol>
+        </div>
+      )}
+      {pos && lobby && <ActionCard g={g} a={lobby} title="Work The Nomination Ballot" desc="Win over the members who vote on your party’s list." />}
     </div>
   );
 }
