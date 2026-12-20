@@ -744,6 +744,8 @@ export interface GameState {
   local?: import('./localElections').LocalState;
   /** bloc politics: the name of a bloc founded in the game, by side */
   blocNames?: { left?: string; right?: string };
+  /** the local elections have just been counted: the night is offered to be watched (history index) */
+  localNight?: { date: string; at: number };
   /** list PR: the last nomination ballot in the player's own party and constituency */
   listBallot?: import('./listpr').ListBallot;
   /** a dominant-party state (Cambodia): the opposition's standing with the regime */
