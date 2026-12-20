@@ -521,8 +521,8 @@ export const ACTIONS: ActionDef[] = [
     },
   },
   {
-    id: 'nomLobby', name: 'Work The Nomination Meeting', icon: '📋', category: 'Networking',
-    desc: 'Win over the delegates and members who rank your party’s list in your constituency.',
+    id: 'nomLobby', name: 'Work The Nomination Ballot', icon: '📋', category: 'Networking',
+    desc: 'Win over the members who vote on your party’s list in your constituency.',
     cost: () => ({ hours: 8, energy: 8, pc: 2 }), target: 'none',
     hidden: () => !JUR.listPR,
     unavailable: (s) => {
@@ -544,7 +544,8 @@ export const ACTIONS: ActionDef[] = [
       const after = Math.round(me.listRank ?? before);
       const won = e ? SEATS.filter((d) => d.electorate === e && s.seats[d.id].holder === me.party).length : 0;
       const outlook = after <= won ? `Your party holds ${won} seats here: on that, you would be elected.` : `Your party holds ${won} seat${won === 1 ? '' : 's'} here: you need to climb ${after - won} more, or the party needs more votes.`;
-      return after < before ? `The delegates move you up the list from #${before} to #${after}. ${outlook}` : `You make your case to the delegates; you stay #${after} for now. ${outlook}`;
+      const votes = me.nomVotes ? ` On today’s count you would win ${me.nomVotes.toLocaleString()} of the members’ votes.` : '';
+      return after < before ? `More members will vote for you: you move up the list from #${before} to #${after}.${votes} ${outlook}` : `You make your case to the members; you stay #${after} for now.${votes} ${outlook}`;
     },
   },
   {

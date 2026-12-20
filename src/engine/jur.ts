@@ -91,7 +91,7 @@ export interface Jurisdiction {
    *  the national threshold for a party's share of the levelling seats, a local threshold that also
    *  qualifies a party in a constituency (Sweden's 12%), and whether the voters' personal votes reorder
    *  the lists (Denmark's open lists) or the parties' nominations decide who is elected */
-  listPR?: { first: number; threshold: number; local?: number; open: boolean; system: string; levelling: number; /** D'Hondt (divisors 1, 2, 3 …) instead of Sainte-Laguë: Finland and Cambodia */ dhondt?: boolean };
+  listPR?: { first: number; threshold: number; local?: number; open: boolean; system: string; levelling: number; /** D'Hondt (divisors 1, 2, 3 …) instead of Sainte-Laguë: Finland and Cambodia */ dhondt?: boolean; /** the share of a party's voters who also mark a candidate: all of them in Finland, about half in Denmark, a quarter in Sweden, none where lists are closed */ personal?: number };
   /** the Nordic countries: a coalition-and-bloc parliament with a national-language name for the house */
   nordic?: 'no' | 'se' | 'dk' | 'fi' | 'kh';
   /** a dominant-party state (Cambodia): parties can be barred from the ballot, and the opposition organises under pressure (engine/regime.ts) */
@@ -197,31 +197,31 @@ const NORDIC_BASE = { state: true, nsw: false, vic: false, qld: false, unicamera
 const NO: Jurisdiction = {
   ...NORDIC_BASE, id: 'no', hareClark: 9, code: 'NO', short: 'Norway', street: 'Løvebakken', commission: 'Norwegian Directorate of Elections', commissionShort: 'Valgdirektoratet', name: 'Norway', house: 'Storting',
   governor: 'King', baseYear: 2025, baseElection: '2025-09-08', baseLabel: '2025 parliamentary election', govSince: '2025-02-04', upperSince: ['2025-09-08', '2025-09-08'], fixedTerm: true, budgetMonth: 9, budgetDays: [6, 12], gdp: 5300, budgetBase: 9.5,
-  currency: 'NOK ', memberTitle: 'MP', nordic: 'no', listPR: { first: 1.4, threshold: 4, open: false, system: 'Party-list proportional representation in 19 constituencies (the old counties)', levelling: 19 },
+  currency: 'NOK ', memberTitle: 'MP', nordic: 'no', listPR: { personal: 0, first: 1.4, threshold: 4, open: false, system: 'Party-list proportional representation in 19 constituencies (the old counties)', levelling: 19 },
 };
 const SE: Jurisdiction = {
   ...NORDIC_BASE, id: 'se', hareClark: 12, code: 'SE', short: 'Sweden', street: 'Helgeandsholmen', commission: 'Swedish Election Authority', commissionShort: 'Valmyndigheten', name: 'Sweden', house: 'Riksdag',
   governor: 'Speaker', baseYear: 2026, baseElection: '2026-09-13', baseLabel: '2026 general election', govSince: '2026-11-30', upperSince: ['2026-09-28', '2026-09-28'], fixedTerm: true, budgetMonth: 8, budgetDays: [14, 20], gdp: 6700, budgetBase: -1.2,
-  currency: 'SEK ', memberTitle: 'MP', nordic: 'se', listPR: { first: 1.2, threshold: 4, local: 12, open: false, system: 'Party-list proportional representation in 29 constituencies, with personal votes', levelling: 39 },
+  currency: 'SEK ', memberTitle: 'MP', nordic: 'se', listPR: { personal: 0.26, first: 1.2, threshold: 4, local: 12, open: false, system: 'Party-list proportional representation in 29 constituencies, with personal votes', levelling: 39 },
 };
 const DK: Jurisdiction = {
   ...NORDIC_BASE, id: 'dk', hareClark: 17, code: 'DK', short: 'Denmark', street: 'Christiansborg', commission: 'Ministry of the Interior (elections)', commissionShort: 'the Interior Ministry', name: 'Denmark', house: 'Folketing',
   governor: 'King', baseYear: 2026, baseElection: '2026-03-24', baseLabel: '2026 general election', govSince: '2026-06-03', upperSince: ['2026-03-24', '2026-03-24'], fixedTerm: false, budgetMonth: 7, budgetDays: [25, 31], gdp: 2900, budgetBase: 1.5,
-  currency: 'DKK ', memberTitle: 'MP', nordic: 'dk', listPR: { first: 1, threshold: 2, open: true, system: 'Open-list proportional representation in ten multi-member constituencies, with Greenland and the Faroe Islands electing two members each', levelling: 40 },
+  currency: 'DKK ', memberTitle: 'MP', nordic: 'dk', listPR: { personal: 0.52, first: 1, threshold: 2, open: true, system: 'Open-list proportional representation in ten multi-member constituencies, with Greenland and the Faroe Islands electing two members each', levelling: 40 },
 };
 /** Finland: the Eduskunta, 200 members from 13 electoral districts by open-list D'Hondt, no levelling
  *  seats and no threshold; a President elected directly every six years. */
 const FI: Jurisdiction = {
   ...NORDIC_BASE, id: 'fi', hareClark: 15, code: 'FI', short: 'Finland', street: 'Arkadianmäki', commission: 'Ministry of Justice (elections)', commissionShort: 'the Ministry of Justice', name: 'Finland', house: 'Eduskunta',
   governor: 'President', baseYear: 2023, baseElection: '2023-04-02', baseLabel: '2023 parliamentary election', govSince: '2023-06-20', upperSince: ['2023-04-02', '2023-04-02'], fixedTerm: true, budgetMonth: 8, budgetDays: [14, 20], gdp: 280, budgetBase: -3.9,
-  currency: '€', memberTitle: 'MP', nordic: 'fi', electedPresident: true, listPR: { first: 1, threshold: 0, open: true, dhondt: true, system: 'Open-list proportional representation in 13 electoral districts (Åland elects one member)', levelling: 0 },
+  currency: '€', memberTitle: 'MP', nordic: 'fi', electedPresident: true, listPR: { personal: 1, first: 1, threshold: 0, open: true, dhondt: true, system: 'Open-list proportional representation in 13 electoral districts (Åland elects one member)', levelling: 0 },
 };
 /** Cambodia: the National Assembly, 125 members from 25 provinces by closed-list D'Hondt; a dominant-party
  *  state where the ruling party decides who may stand. */
 const KH: Jurisdiction = {
   ...NORDIC_BASE, id: 'kh', hareClark: 5, code: 'KH', short: 'Cambodia', street: 'Phnom Penh', commission: 'National Election Committee', commissionShort: 'the NEC', name: 'Cambodia', house: 'National Assembly', termYears: 5,
   governor: 'King', baseYear: 2023, baseElection: '2023-07-23', baseLabel: '2023 general election', govSince: '2023-08-22', upperSince: ['2023-07-23', '2023-07-23'], fixedTerm: true, budgetMonth: 10, budgetDays: [18, 24], gdp: 50, budgetBase: -3.1,
-  currency: '$', memberTitle: 'MP', nordic: 'kh', oneParty: true, listPR: { first: 1, threshold: 0, open: false, dhondt: true, system: 'Closed-list proportional representation in 25 provinces', levelling: 0 },
+  currency: '$', memberTitle: 'MP', nordic: 'kh', oneParty: true, listPR: { personal: 0, first: 1, threshold: 0, open: false, dhondt: true, system: 'Closed-list proportional representation in 25 provinces', levelling: 0 },
 };
 export const JURISDICTIONS: Record<JurId, Jurisdiction> = { federal: FEDERAL, nsw: NSW, vic: VIC, qld: QLD, wa: WA, sa: SA, tas: TAS, act: ACT, nt: NT, nz: NZ, us: US, usst: USST, ca: CA, caprov: CAPROV, no: NO, se: SE, dk: DK, fi: FI, kh: KH };
 /** The Canadian province played in the Canada Province scenario (two-letter code). */

@@ -96,6 +96,8 @@ export interface Person {
   listRank?: number;
   /** list PR: how hard the candidate has worked the nomination meetings this cycle (raises their list position) */
   nomPush?: number;
+  /** list PR: the votes this candidate won in the party's last nomination ballot */
+  nomVotes?: number;
   first: string;
   last: string;
   gender: 'Female' | 'Male' | 'Non-binary';
@@ -588,6 +590,9 @@ export interface SenateCandidate {
   seatNo?: number;
   /** the count round in which they were elected or excluded */
   round?: number;
+  /** list PR: the place on the party's list, and the personal votes (none on a closed list) */
+  listNo?: number;
+  personal?: number;
 }
 export interface SenateGroup {
   key: string;
@@ -739,6 +744,8 @@ export interface GameState {
   local?: import('./localElections').LocalState;
   /** bloc politics: the name of a bloc founded in the game, by side */
   blocNames?: { left?: string; right?: string };
+  /** list PR: the last nomination ballot in the player's own party and constituency */
+  listBallot?: import('./listpr').ListBallot;
   /** a dominant-party state (Cambodia): the opposition's standing with the regime */
   regime?: import('./regime').Regime;
   /** a directly elected head of state (Finland) */

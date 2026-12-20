@@ -6,6 +6,7 @@ import { HERITAGE_NAMES } from '../data/heritageNames';
 import { fullName } from './people';
 import type { GameState, Person, SenateCandidate, SenateGroup, SenateStateResult } from './types';
 import { SEATS, personalScore } from './model';
+import { JUR } from './jur';
 
 export interface HcCandidate {
   party: string;
@@ -18,6 +19,9 @@ export interface HcCandidate {
   sitting?: boolean;
   /** share of a quota on first preferences */
   quotas: number;
+  /** list PR: the candidate's place on the party's list, and their personal votes (none on a closed list) */
+  listNo?: number;
+  personal?: number;
 }
 
 export interface HcBallot {
@@ -82,6 +86,43 @@ export function hcBallot(
     for (const pl of places) if (winners[pl.id]?.party === party) add(winners[pl.id]?.personId);
     for (const pl of places) add(g.seats[pl.id]?.candidates[party]);
     for (const pl of places) if (g.seats[pl.id]?.holder === party) add(g.seats[pl.id]?.memberId);
+    if (JUR.listPR) {
+      // a party list: every candidate the party nominated here, the elected first, then in the order
+      // the personal votes (open lists) or the list (closed lists) put them
+      const L = JUR.listPR;
+      const wonIds = new Set(Object.values(winners).filter((w) => w.party === party && w.personId).map((w) => w.personId));
+      const place = (p: Person) => places.find((pl) => g.seats[pl.id]?.candidates[party] === p.id)?.id;
+      // down the list in list order: number one, number two, number three …
+      const order = (p: Person) => -(p.listRank ?? 99) + (place(p) ? 0 : -0.5);
+      void L.open;
+      people.sort((a, b) => Number(wonIds.has(b.id)) - Number(wonIds.has(a.id)) || order(b) - order(a));
+      const leaders = new Set(Object.values(g.leaders ?? {}));
+      // personal votes fall away down the list: the head of the list takes a quarter to a half of them,
+      // number two about half of that, and the last names a few hundred. A party leader, a minister or
+      // a well-known sitting member draws more than their place alone would.
+      const steep = L.open ? 1.05 : 1.15;
+      const ws = people.map((p, i) => {
+        const h = hash(`${seed}|${electorate}|${party}|${p.id}`);
+        const noise = 0.82 + ((h % 1000) / 1000) * 0.4;
+        const sits = places.some((pl) => g.seats[pl.id]?.memberId === p.id);
+        const profile = (leaders.has(p.id) ? 1.9 : 1) * (p.portfolio ? 1.25 : 1) * (sits ? 1.2 : 1) * Math.exp(((p.quality ?? 5) - 5) * 0.06);
+        return (profile * noise) / Math.pow(i + 1, steep);
+      });
+      // nobody who missed out polls above a candidate of the same party who got in
+      const nWon = people.filter((p) => wonIds.has(p.id)).length;
+      const floor = nWon ? Math.min(...ws.slice(0, nWon)) : Infinity;
+      for (let i = nWon; i < ws.length; i++) ws[i] = Math.min(ws[i], floor * 0.94);
+      // even a Prime Minister at the head of a list does not take more than half of it
+      const rest = ws.slice(1).reduce((a, b) => a + b, 0);
+      if (ws.length > 2 && ws[0] > rest) ws[0] = rest;
+      const tw = ws.reduce((a, b) => a + b, 0) || 1;
+      const share = L.personal ?? (L.open ? 0.5 : 0);
+      people.forEach((p, i) => {
+        const v = Math.round((votes * ws[i]) / tw);
+        cands.push({ party, name: fullName(p), personId: p.id, votes: v, pct: (pct * ws[i]) / tw, quotas: v / quota, sitting: places.some((pl) => g.seats[pl.id]?.memberId === p.id), listNo: Math.round(p.listRank ?? i + 1), personal: Math.round(v * share) });
+      });
+      if (people.length) continue;
+    }
     const n = Math.max(ticketSize(party, k, pct), Object.values(winners).filter((w) => w.party === party).length, Math.min(k, people.length));
     const won = new Set(Object.values(winners).filter((w) => w.party === party && w.personId).map((w) => w.personId));
     const wonN = Object.values(winners).filter((w) => w.party === party).length;
@@ -215,7 +256,7 @@ export function hcCount(
       quotas: first[p] / Q,
       candidates: ticket[p].map((t): SenateCandidate => {
         const e = elected.find((x) => x.personId === t.id);
-        return { personId: t.id, party: p, status: e ? (t.c.sitting ? 'reelected' : 'elected') : 'notElected', incumbent: t.c.sitting, votes: t.c.votes, seatNo: e?.seatNo, round: roundOf[t.id] };
+        return { personId: t.id, party: p, status: e ? (t.c.sitting ? 'reelected' : 'elected') : 'notElected', incumbent: t.c.sitting, votes: t.c.votes, seatNo: e?.seatNo, round: roundOf[t.id], listNo: t.c.listNo, personal: t.c.personal };
       }),
     }))
     .sort((a, b) => b.votes - a.votes);

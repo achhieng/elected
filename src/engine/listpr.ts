@@ -110,7 +110,41 @@ export function nominationScore(state: GameState, personId: string, electorateSe
   return x + ((h >>> 0) % 1000) / 1000 - 0.5;
 }
 
-/** The nomination meetings: each party ranks its candidates in each constituency by popularity. */
+/** One party's nomination ballot in one constituency: every candidate stands, the members vote, and the tally is the list. */
+export interface ListBallot {
+  date: string;
+  electorate: string;
+  party: string;
+  /** members who voted */
+  voters: number;
+  /** every candidate, in the order they finished */
+  rows: { personId: string; votes: number }[];
+}
+
+/**
+ * The nomination ballot. Every candidate the party has in the constituency stands for every place at
+ * once; each member has one vote; the candidate with the most votes is number one on the list, the
+ * next number two, and so on down. Popularity, standing and experience decide the votes.
+ */
+export function nominationBallot(state: GameState, electorate: string, party: string, cands: string[], ids: string[]): ListBallot {
+  const total = Object.keys(state.seats).length || 1;
+  const members = state.partyOrg?.[party]?.members ?? 1500;
+  // the branch's share of the membership, and the two in three who turn out to vote
+  let h = 2166136261;
+  for (const ch of `${electorate}|${party}|${state.electionDate}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const voters = Math.max(20 + cands.length, Math.round(members * (ids.length / total) * (0.55 + (((h >>> 0) % 100) / 100) * 0.25)));
+  const sc = cands.map((id) => nominationScore(state, id, ids));
+  const top = Math.max(...sc, 0);
+  const w = sc.map((x) => Math.exp((x - top) * 0.42));
+  const tw = w.reduce((a, b) => a + b, 0) || 1;
+  const rows = cands
+    .map((personId, i) => ({ personId, votes: Math.round((voters * w[i]) / tw), sc: sc[i] }))
+    .sort((a, b) => b.votes - a.votes || b.sc - a.sc)
+    .map(({ personId, votes }) => ({ personId, votes }));
+  return { date: state.date, electorate, party, voters: rows.reduce((a, r) => a + r.votes, 0), rows };
+}
+
+/** The nomination meetings: each party ranks its candidates in each constituency by its members' ballot. */
 export function rankLists(state: GameState, electorate?: string, keepReal = false) {
   const places = Object.keys(state.seats);
   const byE: Record<string, string[]> = {};
@@ -124,9 +158,14 @@ export function rankLists(state: GameState, electorate?: string, keepReal = fals
     const parties = new Set(ids.flatMap((id) => Object.keys(state.seats[id].candidates)));
     for (const party of parties) {
       const cands = [...new Set(ids.map((id) => state.seats[id].candidates[party]).filter(Boolean))] as string[];
-      const sorted = keepReal
-        ? cands.sort((a, b) => (state.people[a]?.listRank ?? 99) - (state.people[b]?.listRank ?? 99))
-        : cands.sort((a, b) => nominationScore(state, b, ids) - nominationScore(state, a, ids));
+      const ballot = keepReal ? undefined : nominationBallot(state, e, party, cands, ids);
+      const sorted = ballot ? ballot.rows.map((r) => r.personId) : cands.sort((a, b) => (state.people[a]?.listRank ?? 99) - (state.people[b]?.listRank ?? 99));
+      if (ballot) {
+        for (const r of ballot.rows) if (state.people[r.personId]) state.people[r.personId].nomVotes = r.votes;
+        // the player's own ballot is kept, to be read in full
+        const me = state.people[state.player?.personId ?? ''];
+        if (me && me.party === party && ballot.rows.some((r) => r.personId === me.id)) state.listBallot = ballot;
+      }
       sorted.forEach((pid, i) => {
         const p = state.people[pid];
         if (!p) return;
@@ -170,9 +209,19 @@ export function nominationSeason(s: GameState) {
   if (!me || !me.listRank || !e) return;
   const after = Math.round(me.listRank);
   const won = Object.keys(s.seats).filter((id) => seatElectorate(id) === e && s.seats[id].holder === me.party).length;
+  const B = s.listBallot?.electorate === e && s.listBallot.party === me.party ? s.listBallot : undefined;
+  const mine = B?.rows.find((r) => r.personId === me.id);
+  const nm = (id: string) => `${s.people[id]?.first ?? ''} ${s.people[id]?.last ?? ''}`.trim();
+  const table = B
+    ? B.rows
+        .map((r, i) => ({ r, i }))
+        .filter(({ r, i }) => i < 8 || r.personId === me.id)
+        .map(({ r, i }) => `${i + 1}. ${nm(r.personId)}${r.personId === me.id ? ' (you)' : ''}: ${r.votes.toLocaleString()} votes`)
+        .join('\n')
+    : '';
   msg(s, {
-    from: s.chiefOfStaffId, title: `The nomination meeting: you are #${after} on the list in ${e}`,
-    body: `The ${s.parties[me.party]?.name ?? me.party} in ${e} has ranked its list for the election${before ? ` (you were #${Math.round(before)})` : ''}. ${after <= won ? `The party holds ${won} seats here: at #${after} you would be re-elected on today's numbers.` : `The party holds ${won} seat${won === 1 ? '' : 's'} here: from #${after} you need the party to win more, ${JUR.listPR.open ? 'or to out-poll your running mates in personal votes' : 'or a higher place next time'}.`}`,
+    from: s.chiefOfStaffId, title: `The nomination ballot: you are #${after} on the list in ${e}`,
+    body: `The ${s.parties[me.party]?.name ?? me.party} members in ${e} have voted on the list for the election${before ? ` (you were #${Math.round(before)})` : ''}. Every candidate stood for every place: the one with the most votes is number one, the next number two, and so on down.${B ? ` ${B.voters.toLocaleString()} members voted${mine ? `; you won ${mine.votes.toLocaleString()}` : ''}.\n\n${table}\n\n` : ' '}${after <= won ? `The party holds ${won} seats here: at #${after} you would be ${JUR.listPR.open ? 'well placed' : 're-elected'} on today's numbers.` : `The party holds ${won} seat${won === 1 ? '' : 's'} here: from #${after} you need ${JUR.listPR.open ? 'a strong personal vote, or the party needs more seats' : `the party to win ${after - won} more, or a higher place next time`}.`}${JUR.listPR.open ? ' On polling day the personal votes decide who fills the party’s seats, and a high place on the list brings personal votes with it.' : ' The list order decides who fills the party’s seats.'}`,
     kind: 'info', popup: true,
   });
 }
