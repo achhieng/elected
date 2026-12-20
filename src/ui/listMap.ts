@@ -49,3 +49,12 @@ export function partyRank() {
 }
 /** A constituency's id on the map, from its name. */
 export const electorateId = (seatId: string) => seatId.replace(/-\d+$/, '');
+
+/** Black or white text, whichever reads on a party's colour. */
+export const inkOn = (hex: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16);
+  const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return l > 0.62 ? '#111' : '#fff';
+};

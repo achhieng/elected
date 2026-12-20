@@ -442,7 +442,7 @@ export function SilverFern({ className }: { className?: string }) {
  *  today, the vote (both votes in New Zealand), and the seats in play. */
 function BriefView({ g, b }: { g: GameState; b: PollBrief }) {
   const [all, setAll] = useState(false);
-  const nm = (k: string) => (k === 'OTH' ? 'Others' : k === 'IND' ? 'Independents' : k === 'COAL' ? (JUR.mmp ? g.parties.LIB?.short ?? 'National' : 'Coalition') : g.parties[k]?.short ?? k);
+  const nm = (k: string) => (k === 'OTH' ? 'Others' : k === 'IND' ? 'Independents' : k === 'COAL' ? (JUR.mmp || JUR.noTpp ? g.parties.LIB?.short ?? 'National' : 'Coalition') : g.parties[k]?.short ?? k);
   const pc = (k: string) => (k === 'OTH' ? '#a3a3a3' : partyColor(g, k === 'COAL' ? 'LIB' : k));
   const order = leftRightOrder(g, b.seats.map((x) => x.p), Object.fromEntries(b.seats.map((x) => [x.p, x.n])));
   const strip = [...b.seats].filter((x) => x.n > 0).sort((x, y) => order.indexOf(x.p) - order.indexOf(y.p));
@@ -531,7 +531,7 @@ function BriefView({ g, b }: { g: GameState; b: PollBrief }) {
       </section>
       <div className="b2-cols">
         <section>
-          <div className="b2-h">{JUR.mmp ? 'Party vote' : 'Primary vote'} <span>· poll average · hover for what moved it</span></div>
+          <div className="b2-h">{JUR.mmp ? 'Party vote' : JUR.noTpp ? 'Vote share' : 'Primary vote'} <span>· poll average · hover for what moved it</span></div>
           {rowsOf(b.prim, true)}
         </section>
         <section>
@@ -539,6 +539,25 @@ function BriefView({ g, b }: { g: GameState; b: PollBrief }) {
             <>
               <div className="b2-h">Electorate vote <span>· projected, all 72 electorates</span></div>
               {rowsOf(b.elect)}
+            </>
+          ) : b.blocs ? (
+            <>
+              <div className="b2-h">By bloc <span>· poll average and the seats it would win · {b.majority} for a majority</span></div>
+              {b.blocs.map((x) => (
+                <div key={x.name} className="b2-bloc">
+                  <div className="b2-bloc-top">
+                    <b>{x.name}</b>
+                    <span className="num"><b>{x.n}</b> seats · {x.v.toFixed(1)}%</span>
+                  </div>
+                  <div className="b2-blocbar" title={x.parties.map((p) => `${nm(p)} ${b.seats.find((y) => y.p === p)?.n ?? 0}`).join(' · ')}>
+                    {x.parties.map((p) => {
+                      const n = b.seats.find((y) => y.p === p)?.n ?? 0;
+                      return n ? <i key={p} style={{ width: `${(n / b.house) * 100}%`, background: pc(p) }} /> : null;
+                    })}
+                    <em style={{ left: `${(b.majority / b.house) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
             </>
           ) : b.tpp ? (
             <>
@@ -569,10 +588,10 @@ function BriefView({ g, b }: { g: GameState; b: PollBrief }) {
         <table className="b2-risk">
           <thead>
             <tr>
-              <th>Seat</th>
-              <th>Held by</th>
+              <th>{b.byList ? 'Constituency' : 'Seat'}</th>
+              <th>{b.byList ? 'Seat lost by' : 'Held by'}</th>
               <th>Projected</th>
-              <th className="r">Lead</th>
+              {!b.byList && <th className="r">Lead</th>}
             </tr>
           </thead>
           <tbody>
@@ -580,17 +599,17 @@ function BriefView({ g, b }: { g: GameState; b: PollBrief }) {
               <tr key={r.id} className={r.mine ? 'mine' : ''}>
                 <td>
                   <b>{r.name}</b>
-                  {r.mine && <small> your seat</small>}
+                  {r.mine && <small> {b.byList ? 'your party' : 'your seat'}</small>}
                 </td>
                 <td><i style={{ background: pc(r.holder) }} />{nm(r.holder)}</td>
                 <td>{r.flip ? <b className="b2-gain" style={{ background: pc(r.leader) }}>{nm(r.leader)} gain</b> : <span className="b2-hold"><i style={{ background: pc(r.leader) }} />{nm(r.leader)} holds</span>}</td>
-                <td className="r num">{r.lead.toFixed(1)}</td>
+                {!b.byList && <td className="r num">{r.lead.toFixed(1)}</td>}
               </tr>
             ))}
           </tbody>
         </table>
         {b.risk.length > 8 && <button className="b2-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `+ All ${b.risk.length} seats in play`}</button>}
-        <div className="b2-note">Lead: points between the first two {JUR.mmp || JUR.fptp ? 'candidates' : 'candidates after preferences'}. Changes are since the last brief.</div>
+        <div className="b2-note">{b.byList ? 'Each constituency’s seats are shared among the party lists: a line is one seat passing from one list to another. Changes are since the last brief.' : `Lead: points between the first two ${JUR.mmp || JUR.fptp ? 'candidates' : 'candidates after preferences'}. Changes are since the last brief.`}</div>
       </section>
     </div>
   );

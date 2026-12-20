@@ -365,6 +365,8 @@ function RegionLine({ seatId, proj }: { seatId: string | null; proj: ReturnType<
   }
   const names: Record<string, string> = { ALP: 'ALP', COAL: COAL_SHORT[JUR.id], GRN: 'GRN', ONP: 'ONP', IND: 'IND', OTH: 'Others' };
   if (JUR.mmp) Object.assign(names, { COAL: 'NAT', ALP: 'LAB', ONP: 'NZF', ACTNZ: 'ACT', TPM: 'TPM', TOPNZ: 'TOP', OTH: 'Others' });
+  // abroad: each party's own letters
+  if (JUR.noTpp && !JUR.presidential) for (const k of Object.keys(tot)) if (k !== 'OTH' && k !== 'IND') names[k] = g.parties[k === 'COAL' ? 'LIB' : k]?.abbr ?? names[k] ?? k;
   for (const k of Object.keys(tot)) if (!names[k]) names[k] = g.parties[k]?.short ?? k;
   const parts = Object.entries(tot)
     .map(([b, v]) => [b, v / enrol] as const)
@@ -466,7 +468,7 @@ export function Parliament() {
   const govName = blocPolitics() ? govParties.map((p) => g.parties[p]?.short ?? p).join('–') : gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id];
   const captionFor = (govSeats: number, total: number) => {
     const maj = govSeats - (total - govSeats);
-    return JUR.mmp ? `${govName} ${govParties.length > 1 ? 'coalition' : 'government'}: ${govSeats} of ${total} seats${maj > 0 ? `, a majority of ${maj}` : `, ${Math.floor(total / 2) + 1 - govSeats} short of a majority`}` : maj > 0 ? `${govName} majority of ${maj}` : `${govName} ${gov.type === 'minority' ? 'minority government' : 'government'}, ${Math.floor(total / 2) + 1 - govSeats} short of a majority`;
+    return JUR.mmp ? `${govName} ${govParties.length > 1 ? 'Coalition' : 'Government'}: ${govSeats} of ${total} seats${maj > 0 ? `, a majority of ${maj}` : `, ${Math.floor(total / 2) + 1 - govSeats} short of a majority`}` : maj > 0 ? `${govName} majority of ${maj}` : `${govName} ${gov.type === 'minority' ? 'minority government' : 'government'}, ${Math.floor(total / 2) + 1 - govSeats} short of a majority`;
   };
   const lookToggle = (
     <>
@@ -654,7 +656,7 @@ export function Parliament() {
       <div className="map-tools">
         {toggle}
         {lookToggle}
-        <span className="pt-cap">{JUR.presidential ? `House of Representatives · ${Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] === 'ALP' ? 'Democratic' : 'Republican'} majority` : blocPolitics() ? `${govName} ${govParties.length > 1 ? `${gov.type} coalition` : gov.type} government` : `${gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id]} ${gov.type} government`} · {MAJORITY} seats for a majority</span>
+        <span className="pt-cap">{JUR.presidential ? `House of Representatives · ${Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] === 'ALP' ? 'Democratic' : 'Republican'} majority` : blocPolitics() ? `${govName} ${gov.type === 'majority' ? 'Majority' : 'Minority'}${govParties.length > 1 ? ' Coalition' : ''} Government` : `${gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id]} ${gov.type} government`} · {MAJORITY} {blocPolitics() ? 'Seats For A Majority' : 'seats for a majority'}</span>
       </div>
       {look === 'chamber' ? (
         <Chamber

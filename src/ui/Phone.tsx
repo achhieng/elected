@@ -161,22 +161,24 @@ function ChirpCard({ g, c, go }: { g: GameState; c: Chirp; go: (v: CView) => voi
           </div>
           {orig.poll && (
             <div className="ch-poll">
-              {[
+              {(orig.poll.rows ?? [
                 ['ALP', orig.poll.alp, 'ALP'],
                 ['L/NP', orig.poll.coal, 'LIB'],
                 ['GRN', orig.poll.grn, 'GRN'],
                 ['ONP', orig.poll.onp, 'ONP'],
-              ].map(([k, v, p]) => (
+              ]).map(([k, v, p]) => (
                 <div key={k as string} className="ch-pb">
                   <span>{k as string}</span>
                   <i style={{ width: `${Math.min(100, (v as number) * 2)}%`, background: partyColor(g, p as string) }} />
                   <b>{Math.round(v as number)}</b>
                 </div>
               ))}
-              <div className="ch-tpp">
-                <i style={{ width: `${orig.poll.tpp}%`, background: partyColor(g, 'ALP') }} />
-                <i style={{ width: `${100 - orig.poll.tpp}%`, background: partyColor(g, 'LIB') }} />
-              </div>
+              {!orig.poll.rows && (
+                <div className="ch-tpp">
+                  <i style={{ width: `${orig.poll.tpp}%`, background: partyColor(g, 'ALP') }} />
+                  <i style={{ width: `${100 - orig.poll.tpp}%`, background: partyColor(g, 'LIB') }} />
+                </div>
+              )}
             </div>
           )}
           {gram && (

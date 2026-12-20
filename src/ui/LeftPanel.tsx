@@ -265,7 +265,7 @@ export function NationTab() {
       {(n.surges ?? []).length === 0 && <div className="tiny muted">No party is surging right now.</div>}
       {(n.surges ?? []).map((sg, i) => (
         <div key={i} className={`surge ${sg.dir > 0 ? 'up' : 'down'}`}>
-          <b>{sg.dir > 0 ? '▲' : '▼'}</b> {surgeLabel(sg)}
+          <b>{sg.dir > 0 ? '▲' : '▼'}</b> {surgeLabel(sg, g)}
           <span className="tiny muted"> · {sg.weeks} wk{sg.weeks === 1 ? '' : 's'} left</span>
         </div>
       ))}

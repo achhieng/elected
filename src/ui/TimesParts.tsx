@@ -3,7 +3,7 @@ import { useSticky } from './useSticky';
 // re-orders and flashes as the count moves, the live forecast's two dials, the seat-focused map,
 // the full-page result for one seat, voter trends by state, and the sortable table of states.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { JUR, COAL_SHORT, seatKind } from '../engine/jur';
+import { JUR, COAL_SHORT, seatKind, nightOffset } from '../engine/jur';
 import { partyColor, shade } from './common';
 import { Avatar } from './Avatar';
 import { abbr } from './SeatCard';
@@ -20,14 +20,16 @@ import { blocOfParty } from '../engine/mmp';
 // ---------------------------------------------------------------- words and colours
 export const pct1 = (v: number) => `${v.toFixed(1)}%`;
 export const blocName = (g: GameState, k: string) =>
-  JUR.mmp
+  JUR.nordic && k !== 'IND' && k !== 'OTH' && g.parties[k === 'COAL' ? 'LIB' : k]
+    ? g.parties[k === 'COAL' ? 'LIB' : k].short
+    : JUR.mmp
     ? ({ ALP: 'Labour', COAL: 'National', GRN: 'Greens', ONP: 'NZ First', ACTNZ: 'ACT', TPM: 'Te Pāti Māori', TOPNZ: 'TOP', IND: 'Independents', OTH: 'Others' } as Record<string, string>)[k] ?? g.parties[k]?.short ?? k
     : ({ ALP: 'Labor', COAL: 'Coalition', GRN: 'Greens', ONP: 'One Nation', IND: 'Independents', OTH: 'Others' } as Record<string, string>)[k] ?? g.parties[k]?.short ?? k;
 export const blocColor = (g: GameState, k: string) => (k === 'COAL' ? partyColor(g, JUR.mmp ? 'LIB' : g.parties.LNP && JUR.qld ? 'LNP' : 'LIB') : k === 'OTH' ? '#8a8f98' : k === 'IND' ? '#1fa59a' : partyColor(g, k === 'ONP' && JUR.mmp ? (g.parties.NZF ? 'NZF' : 'ONP') : k));
 export const blocAbbr = (k: string) => (k === 'COAL' ? (JUR.mmp ? 'NAT' : COAL_SHORT[JUR.id]) : JUR.mmp && k === 'ALP' ? 'LAB' : JUR.mmp && k === 'ONP' ? 'NZF' : k === 'ACTNZ' ? 'ACT' : k);
 export const margin = (g: GameState, p: string | undefined, v: number) => (p ? `${abbr(g, p)}+${v < 1 ? v.toFixed(1) : Math.round(v)}` : '—');
 export const clockText = (c: number) => {
-  const m = c % 1440;
+  const m = (((c + nightOffset()) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
   const mm = Math.floor(m % 60);
   return `${h % 12 === 0 ? 12 : h % 12}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'p.m.' : 'a.m.'}`;

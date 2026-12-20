@@ -1,4 +1,5 @@
-// The results of a list-PR election on the Elected Times: a dark map of the constituencies, each in the
+// The results of a list-PR election on the Elected Times, in the paper's own black and white with colour
+// only for the parties: a map of the constituencies, each in the
 // colour of the bloc or party that leads it, with its members as a block of dots; beside it the chamber as
 // a hemicycle with the parties' (or blocs') seats and vote, and the party leaders with their results.
 // Hovering a constituency shows its blocs and parties (seats, votes, share); clicking it opens the
@@ -11,7 +12,7 @@ import { GeoMap } from './GeoMap';
 import { partyColor } from './common';
 import { Avatar } from './Avatar';
 import { hcBallotOf, hcElectorates } from './TimesHc';
-import { blocColor, blocName, leadColor, memberColor, partyRank, sideOf, electorateId, type BlocSide } from './listMap';
+import { blocColor, blocName, leadColor, memberColor, partyRank, sideOf, electorateId, inkOn, type BlocSide } from './listMap';
 import type { TimesData, TSeat } from './timesData';
 import type { GameState } from '../engine/types';
 
@@ -86,7 +87,7 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
   // keyed by the constituency's id on the map (its places' ids without the place number)
   const byEl = useMemo(() => Object.fromEntries(els.filter((e) => e.places[0]).map((e) => [electorateId(e.places[0].id), e])), [els]);
   const rank = useMemo(() => partyRank(), [g.parties]);
-  const blank = '#3a4350';
+  const blank = '#d4d4d0';
   const fill = (id: string) => {
     const s = byId[id];
     return s && decided(s) ? memberColor(g, s.winner!, bloc) : blank;
@@ -94,7 +95,7 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
   const wash = (eid: string) => {
     const e = byEl[eid];
     const first = e?.places[0];
-    if (!first || !first.cands.length) return '#2a3340';
+    if (!first || !first.cands.length) return '#e9e9e6';
     return leadColor(g, Object.fromEntries(first.cands.map((c) => [c.party, c.pct])), bloc);
   };
   // the chamber
@@ -145,7 +146,6 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
           </span>
         </div>
         <GeoMap
-          theme="dark"
           fill={fill}
           rank={(id) => (byId[id] && decided(byId[id]) ? rank(byId[id].winner!) : 999)}
           wash={wash}
@@ -166,7 +166,7 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
                         <span>{blocName(sd)}</span>
                         <em>{hRows.blocs[sd].seats || ''}</em>
                         <span className="num v">{Math.round(hRows.blocs[sd].votes).toLocaleString()}</span>
-                        <b className="num" style={{ color: blocColor(g, sd) }}>{hRows.blocs[sd].pct.toFixed(2)}%</b>
+                        <b className="num">{hRows.blocs[sd].pct.toFixed(2)}%</b>
                         <u><u style={{ width: `${Math.min(100, hRows.blocs[sd].pct)}%`, background: blocColor(g, sd) }} /></u>
                       </div>
                     ))}
@@ -177,7 +177,7 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
                         <span>{ab(g, r.party)}</span>
                         <em>{r.seats || ''}</em>
                         <span className="num v">{Math.round(r.votes).toLocaleString()}</span>
-                        <b className="num" style={{ color: partyColor(g, r.party) }}>{r.pct.toFixed(2)}%</b>
+                        <b className="num">{r.pct.toFixed(2)}%</b>
                         <u><u style={{ width: `${Math.min(100, r.pct * 2)}%`, background: partyColor(g, r.party) }} /></u>
                       </div>
                     ))}
@@ -234,7 +234,7 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
                       <div key={c.name + c.party} className="tl-mp">
                         {per ? <Avatar spec={per.avatar} party={col} size={30} rounded="circle" /> : <span className="tl-noface" style={{ background: col }} />}
                         <span className="tl-mp-n">{c.name}{c.sitting ? '' : <small> new</small>}</span>
-                        <i style={{ background: col }}>{ab(g, c.party)}</i>
+                        <i style={{ background: col, color: inkOn(col) }}>{ab(g, c.party)}</i>
                       </div>
                     );
                   })}
@@ -263,13 +263,13 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
           </svg>
           <div className="tl-legend">
             {(chamberBloc ? [] : inOrder.filter((p) => seatsOf(p) > 0)).map((p) => (
-              <span key={p}><i style={{ background: partyColor(g, p) }} />{ab(g, p)}<b className="num" style={{ color: partyColor(g, p) }}>{seatsOf(p)}</b></span>
+              <span key={p}><i style={{ background: partyColor(g, p) }} />{ab(g, p)}<b className="num">{seatsOf(p)}</b></span>
             ))}
           </div>
           <div className="tl-kicker">By bloc</div>
           <div className="tl-legend blocs">
             {blocTotals.map((b) => (
-              <span key={b.sd}><i style={{ background: blocColor(g, b.sd) }} />{blocName(b.sd)}<b className="num" style={{ color: blocColor(g, b.sd) }}>{b.seats}</b><small className="num">{b.vote.toFixed(1)}%</small></span>
+              <span key={b.sd}><i style={{ background: blocColor(g, b.sd) }} />{blocName(b.sd)}<b className="num">{b.seats}</b><small className="num">{b.vote.toFixed(1)}%</small></span>
             ))}
           </div>
           <table className="tl-table">
@@ -280,9 +280,9 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
               {table.map((p) => (
                 <tr key={p}>
                   <td title={g.parties[p]?.name}><i style={{ background: partyColor(g, p) }} />{ab(g, p)}</td>
-                  <td><span className="tl-pill num" style={{ background: `color-mix(in srgb, ${partyColor(g, p)} 55%, #1a2330)` }}>{seatsOf(p)}</span></td>
+                  <td><span className="tl-pill num" style={{ background: partyColor(g, p), color: inkOn(partyColor(g, p)) }}>{seatsOf(p)}</span></td>
                   <td><Delta v={seatsOf(p) - (prevSeats[p] ?? 0)} /></td>
-                  <td><span className="tl-pill num" style={{ background: `color-mix(in srgb, ${partyColor(g, p)} 55%, #1a2330)` }}>{voteOf(p).toFixed(1)}</span></td>
+                  <td><span className="tl-pill num" style={{ background: `color-mix(in srgb, ${partyColor(g, p)} 16%, #fff)`, color: '#121212' }}>{voteOf(p).toFixed(1)}</span></td>
                   <td><Delta v={prevVoteOf(p) === undefined ? undefined : voteOf(p) - prevVoteOf(p)} digits={1} /></td>
                 </tr>
               ))}
@@ -297,18 +297,18 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
           const col = partyColor(g, p);
           const votes = d.votes[blocOf(p)];
           return (
-            <div key={p} className="tl-leader" style={{ borderColor: col }}>
+            <div key={p} className="tl-leader" style={{ borderLeftColor: col }}>
               <Avatar spec={per.avatar} party={col} size={40} rounded="circle" />
               <div className="tl-leader-n">
-                <b style={{ color: col }}>{per.last}</b>
+                <b>{per.last}</b>
                 <small>{ab(g, p)}</small>
                 <u><u style={{ width: `${Math.min(100, voteOf(p) * 2.6)}%`, background: col }} /></u>
               </div>
               <div className="tl-leader-v">
-                <b className="num" style={{ color: col }}>{voteOf(p).toFixed(2)}%</b>
+                <b className="num">{voteOf(p).toFixed(2)}%</b>
                 {votes ? <small className="num">{Math.round(votes).toLocaleString()}</small> : null}
               </div>
-              <b className="tl-leader-s num" style={{ color: col }}>{seatsOf(p)}</b>
+              <b className="tl-leader-s num" style={{ background: col, color: inkOn(col) }}>{seatsOf(p)}</b>
             </div>
           );
         })}

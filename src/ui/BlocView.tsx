@@ -93,7 +93,7 @@ export function BlocView({ g }: { g: GameState }) {
                     <span className="num muted">{vote(p).toFixed(1)}%</span>
                   </div>
                 ))}
-                <div className={`bv-verdict tiny ${sum(s.parties) >= maj ? 'ok' : ''}`}>{sum(s.parties) >= maj ? 'A majority on its own' : `${maj - sum(s.parties)} short of a majority`}</div>
+                <div className={`bv-verdict tiny ${sum(s.parties) >= maj ? 'ok' : ''}`}>{sum(s.parties) >= maj ? 'A Majority On Its Own' : `${maj - sum(s.parties)} Short Of A Majority`}</div>
               </div>
             ))}
           </div>

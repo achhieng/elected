@@ -4,7 +4,8 @@ import { othersSplit } from '../engine/minorSplit';
 import { abbr } from './SeatCard';
 import { nationalTwoParty } from '../engine/model';
 import { leadershipStability, plotStatus } from '../engine/destab';
-import { COAL_NAME, JUR_TAG, coalParty, type JurId } from '../engine/jur';
+import { COAL_NAME, JUR_TAG, JURISDICTIONS, coalParty, type JurId } from '../engine/jur';
+import { inkOn } from './listMap';
 import { useMemo, useState, type ReactNode } from 'react';
 import { otherProjection } from '../engine/switch';
 import { useStore } from '../store';
@@ -31,10 +32,17 @@ const BLOC: Record<PollBloc, { label: string; colour: string }> = {
 
 /** A poll series' label and colour key: the fixed blocs, or a new party polled in its own right. */
 const isUsW = (w?: GameState) => w?.settings.jurisdiction === 'us' || w?.settings.jurisdiction === 'usst';
+/** A nation whose parties go by their own names and letters (Canada, the Nordic countries, Cambodia): never an Australian label. */
+const isOwnW = (w?: GameState) => {
+  const j = w ? JURISDICTIONS[asJur(w.settings.jurisdiction)] : undefined;
+  return !!j && !!j.noTpp && !isUsW(w);
+};
+const slotOf = (b: string) => (b === 'COAL' ? 'LIB' : b);
 const blocInfo = (b: string, w?: GameState) =>
+  isOwnW(w) && b !== 'IND' && b !== 'OTH' ? { label: w!.parties[slotOf(b)]?.abbr ?? b, colour: slotOf(b) } :
   isUsW(w) && (b === 'ALP' || b === 'COAL') ? { label: b === 'ALP' ? 'Dem.' : 'Rep.', colour: b === 'ALP' ? 'ALP' : 'LIB' } : (BLOC as Record<string, { label: string; colour: string }>)[b] ?? { label: w?.parties[b]?.short ?? b, colour: b };
 /** The name of the left's big party in a report ("Labor", "Democrats"). */
-const leftName = (jur: string) => (jur === 'us' || jur === 'usst' ? 'Democrats' : jur === 'nz' ? 'Left' : 'Labor');
+const leftName = (jur: string, w?: GameState) => (isOwnW(w) ? w!.parties.ALP?.short ?? 'Labour' : jur === 'us' || jur === 'usst' ? 'Democrats' : jur === 'nz' ? 'Left' : 'Labor');
 
 /** ▲/▼ change, coloured; `goodUp` false flips the colours (e.g. inflation). */
 function Delta({ v, digits = 1, goodUp = true, suffix = '' }: { v: number; digits?: number; goodUp?: boolean; suffix?: string }) {
@@ -150,6 +158,7 @@ function Kicker({ jur }: { jur: JurId }) {
 
 function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
   const [othOpen, setOthOpen] = useState(false);
+  const [smallOpen, setSmallOpen] = useState(false);
   const order: PollBloc[] = ['ALP', 'COAL', 'GRN', 'ONP', 'IND', 'OTH'];
   const coal = (list: QR['seats'], k: 'before' | 'after') => list.filter((x) => isCoalition(x.party)).reduce((a, x) => a + x[k], 0);
   const alp = r.seats.find((x) => x.party === 'ALP');
@@ -165,31 +174,62 @@ function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
       <div className="qpoll" key={'p' + sd.jur} data-noloc>
         <span className="qsub"><Kicker jur={sd.jur} /> {sd.jur === 'nz' ? 'Party Vote' : isUsW(sd.world) ? 'Generic Ballot' : 'Primary Vote'}</span>
         <div className="qgrid-rows">
-          {main.flatMap((p) => [
-            <div key={p.bloc} className={`qgr ${p.bloc === 'OTH' ? 'qgr-click' : ''}`} onClick={() => p.bloc === 'OTH' && setOthOpen(!othOpen)}>
-              <span className="qdot" style={{ background: partyColor(sd.world, p.bloc === 'COAL' ? coalParty(sd.jur) : blocInfo(p.bloc, sd.world).colour) }} />
-              <span className="qgr-l" title={sd.jur === 'nz' ? sd.world.parties[p.bloc === 'COAL' ? 'LIB' : p.bloc]?.name : undefined}>{p.bloc === 'OTH' ? (othOpen ? '▾ ' : '▸ ') : ''}{compactName(sd.jur === 'nz' ? nzShort(sd.world, p.bloc) ?? blocInfo(p.bloc, sd.world).label : p.bloc === 'COAL' ? COAL_NAME[sd.jur] : blocInfo(p.bloc, sd.world).label)}</span>
-              <span className="qgr-bar"><i style={{ width: `${Math.min(100, p.after * 2)}%`, background: partyColor(sd.world, p.bloc === 'COAL' ? coalParty(sd.jur) : blocInfo(p.bloc, sd.world).colour) }} /></span>
-              <b className="qgr-v num">{p.after.toFixed(1)}%</b>
-              <Delta v={p.after - p.before} />
-            </div>,
-            ...(p.bloc === 'OTH' && othOpen
-              ? othersSplit(sd.world, p.after).map((o) => (
-                  <div key={'o' + o.name} className="qgr qgr-sub">
-                    <span />
-                    <span className="qgr-l">{o.name}</span>
-                    <span />
-                    <span className="qgr-v num">{o.pct < 0.1 ? '<0.1' : o.pct.toFixed(1)}%</span>
-                    <span />
-                  </div>
-                ))
-              : []),
-          ])}
+          {(() => {
+            // many parties: each with its own letter and name; those under 3% fold into one line
+            const nat = isOwnW(sd.world);
+            const small = nat && main.length > 8 ? main.filter((p) => p.bloc !== 'OTH' && p.bloc !== 'IND' && p.after < 3) : [];
+            const row = (p: QR['primary'][number], sub = false) => {
+              const colour = partyColor(sd.world, p.bloc === 'COAL' ? coalParty(sd.jur) : blocInfo(p.bloc, sd.world).colour);
+              const party = sd.world.parties[slotOf(p.bloc)];
+              const named = nat && p.bloc !== 'OTH' && p.bloc !== 'IND';
+              return [
+                <div key={p.bloc} className={`qgr ${nat ? 'nat' : ''} ${sub ? 'qgr-small' : ''} ${p.bloc === 'OTH' ? 'qgr-click' : ''}`} onClick={() => p.bloc === 'OTH' && setOthOpen(!othOpen)}>
+                  {named ? <span className="qab" style={{ background: colour, color: inkOn(colour) }}>{party?.abbr ?? p.bloc}</span> : <span className="qdot" style={{ background: colour }} />}
+                  <span className="qgr-l" title={sd.jur === 'nz' || nat ? party?.name : undefined}>{p.bloc === 'OTH' ? (othOpen ? '▾ ' : '▸ ') : ''}{named ? party?.short ?? p.bloc : compactName(sd.jur === 'nz' ? nzShort(sd.world, p.bloc) ?? blocInfo(p.bloc, sd.world).label : p.bloc === 'COAL' ? COAL_NAME[sd.jur] : blocInfo(p.bloc, sd.world).label)}</span>
+                  <span className="qgr-bar"><i style={{ width: `${Math.min(100, p.after * 2)}%`, background: colour }} /></span>
+                  <b className="qgr-v num">{p.after.toFixed(1)}%</b>
+                  <Delta v={p.after - p.before} />
+                </div>,
+                ...(p.bloc === 'OTH' && othOpen
+                  ? othersSplit(sd.world, p.after).map((o) => (
+                      <div key={'o' + o.name} className={`qgr qgr-sub ${nat ? 'nat' : ''}`}>
+                        <span />
+                        <span className="qgr-l">{o.name}</span>
+                        <span />
+                        <span className="qgr-v num">{o.pct < 0.1 ? '<0.1' : o.pct.toFixed(1)}%</span>
+                        <span />
+                      </div>
+                    ))
+                  : []),
+              ];
+            };
+            const big = main.filter((p) => !small.includes(p));
+            const tot = small.reduce((a, p) => a + p.after, 0);
+            const was = small.reduce((a, p) => a + p.before, 0);
+            return [
+              ...big.filter((p) => p.bloc !== 'IND' && p.bloc !== 'OTH').flatMap((p) => row(p)),
+              ...(small.length
+                ? [
+                    <div key="small" className="qgr nat qgr-click qgr-fold" onClick={() => setSmallOpen(!smallOpen)}>
+                      <span className="qab fold">{smallOpen ? '▾' : '▸'}</span>
+                      <span className="qgr-l">{small.length} under 3%</span>
+                      <span className="qgr-bar"><i style={{ width: `${Math.min(100, tot * 2)}%`, background: '#9aa3a0' }} /></span>
+                      <b className="qgr-v num">{tot.toFixed(1)}%</b>
+                      <Delta v={tot - was} />
+                    </div>,
+                    ...(smallOpen ? small.flatMap((p) => row(p, true)) : []),
+                  ]
+                : []),
+              ...big.filter((p) => p.bloc === 'IND' || p.bloc === 'OTH').flatMap((p) => row(p)),
+            ];
+          })()}
         </div>
         {(() => {
           // a new two-party contest when a third party outpolls Labor or the Coalition
           const after = Object.fromEntries(sd.primary.map((p) => [p.bloc, p.after]));
           const before = Object.fromEntries(sd.primary.map((p) => [p.bloc, p.before]));
+          // no two-party figure where there is no preference count (first past the post, list PR)
+          if (JURISDICTIONS[sd.jur]?.noTpp) return null;
           const two = sd.jur === 'nz' ? null : nationalTwoParty(after);
           if (two && !two.classic) {
             const was = nationalTwoParty(before);
@@ -210,7 +250,7 @@ function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
           return (
         <div className="qtpp">
           <span className="qtpp-l" style={{ color: partyColor(sd.world, 'ALP') }}>
-            <b className="num">{sd.tpp.after.toFixed(1)}</b> {leftName(sd.jur)} <Delta v={sd.tpp.after - sd.tpp.before} />
+            <b className="num">{sd.tpp.after.toFixed(1)}</b> {leftName(sd.jur, sd.world)} <Delta v={sd.tpp.after - sd.tpp.before} />
           </span>
           <span className="qtpp-bar">
             <i style={{ width: `${sd.tpp.after}%`, background: partyColor(sd.world, 'ALP') }} />
@@ -245,7 +285,7 @@ function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
       ) : (
       <div className="qtiles many">
         {[
-          [leftName(myJur), alp?.after ?? 0, (alp?.after ?? 0) - (alp?.before ?? 0), 'ALP'],
+          [leftName(myJur, g), alp?.after ?? 0, (alp?.after ?? 0) - (alp?.before ?? 0), 'ALP'],
           [COAL_NAME[myJur], coal(r.seats, 'after'), coal(r.seats, 'after') - coal(r.seats, 'before'), coalParty(myJur)],
           // the crossbench party by party, not one "others" lump
           ...r.seats
@@ -281,9 +321,11 @@ function Tracking({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
     if (tt.length < 2) continue;
     const from = tt[0].date;
     const polls = w.polls.filter((p) => p.date >= from && p.date <= (r.to ?? w.date));
-    const keys = (sd.jur === 'nz' ? (Object.keys(tt[tt.length - 1].primary) as PollBloc[]).filter((k) => k !== 'OTH' && k !== 'IND') : (['COAL', 'ALP', 'GRN', 'ONP'] as PollBloc[])).filter((k) => (k !== 'ONP' || w.parties.ONP) && tt.some((x) => (x.primary[k] ?? 0) > 1));
+    // a nation of many parties: the five largest in the polls
+    const top5 = isOwnW(w) ? (Object.entries(tt[tt.length - 1].primary) as [PollBloc, number][]).filter(([k]) => k !== 'OTH' && k !== 'IND' && k !== 'ONP').sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k) : undefined;
+    const keys = (top5 ?? (sd.jur === 'nz' ? (Object.keys(tt[tt.length - 1].primary) as PollBloc[]).filter((k) => k !== 'OTH' && k !== 'IND') : (['COAL', 'ALP', 'GRN', 'ONP'] as PollBloc[]))).filter((k) => (k !== 'ONP' || w.parties.ONP) && tt.some((x) => (x.primary[k] ?? 0) > 1));
     const col = (k: PollBloc) => partyColor(w, k === 'COAL' ? coalParty(sd.jur) : blocInfo(k, w).colour);
-    const nm = (k: PollBloc) => (k === 'COAL' ? COAL_NAME[sd.jur] : sd.jur === 'nz' ? nzShort(sd.world, k) ?? blocInfo(k, sd.world).label : ({ ALP: leftName(sd.jur), GRN: 'Greens', ONP: 'One Nation' } as Record<string, string>)[k] ?? blocInfo(k, sd.world).label);
+    const nm = (k: PollBloc) => (k === 'COAL' ? COAL_NAME[sd.jur] : sd.jur === 'nz' ? nzShort(sd.world, k) ?? blocInfo(k, sd.world).label : isOwnW(w) && k !== 'IND' && k !== 'OTH' ? w.parties[slotOf(k)]?.short ?? k : ({ ALP: leftName(sd.jur, sd.world), GRN: 'Greens', ONP: 'One Nation' } as Record<string, string>)[k] ?? blocInfo(k, sd.world).label);
     const arrow = (d: number, dp = 1) => (Math.abs(d) < 0.05 ? '–' : `${d > 0 ? '▲' : '▼'}${Math.abs(d).toFixed(dp)}`);
     // the end labels read the same figures as the polling rows and "What Moved": the quarter's poll average
     const endText = Object.fromEntries(
@@ -392,7 +434,7 @@ function Projected({ g, r }: { g: GameState; r: QR }) {
             <text x={0} y={-0.32} textAnchor="middle" className="qproj-n">{maj}</text>
             <text x={0} y={-0.12} textAnchor="middle" className="qproj-l">for a majority</text>
           </svg>
-          <div className="qproj-key">
+          <div className={`qproj-key ${list.length > 9 ? 'many' : ''}`}>
             {list.filter((x) => x.after > 0 || x.before > 0).map((x) => {
               const ch = x.after - x.before;
               return (
@@ -419,7 +461,7 @@ function OtherSeats({ g, sd }: { g: GameState; sd: Side }) {
   for (const o of Object.values(proj)) then[o.winner] = (then[o.winner] ?? 0) + 1;
   const side = (m: Record<string, number>, k: 'ALP' | 'COAL' | 'X') => Object.entries(m).filter(([p]) => (k === 'ALP' ? p === 'ALP' : k === 'COAL' ? isCoalition(p) : p !== 'ALP' && !isCoalition(p))).reduce((a, [, n]) => a + n, 0);
   const total = Object.keys(sd.world.seats).length;
-  const tiles: [string, 'ALP' | 'COAL' | 'X', string][] = [[leftName(sd.jur), 'ALP', 'ALP'], [COAL_NAME[sd.jur], 'COAL', coalParty(sd.jur)]];
+  const tiles: [string, 'ALP' | 'COAL' | 'X', string][] = [[leftName(sd.jur, sd.world), 'ALP', 'ALP'], [COAL_NAME[sd.jur], 'COAL', coalParty(sd.jur)]];
   const crossParties = [...new Set([...Object.keys(then), ...Object.keys(now)])].filter((p) => p !== 'ALP' && !isCoalition(p)).sort((a, b) => (then[b] ?? 0) - (then[a] ?? 0));
   return (
     <div className="qcenter" data-noloc>
@@ -469,7 +511,7 @@ export function compactName(n: string | undefined): string {
 }
 /** A bloc's name in a sentence: New Zealand's parties go by their own names. */
 const blocFull = (g: GameState, bloc: PollBloc): string | undefined =>
-  g.settings.jurisdiction === 'nz' && !['IND', 'OTH'].includes(bloc) ? (bloc === 'GRN' ? 'the Greens' : g.parties[bloc === 'COAL' ? 'LIB' : bloc]?.short ?? bloc) : BLOC_FULL[bloc];
+  isOwnW(g) && !['IND', 'OTH'].includes(bloc) ? g.parties[slotOf(bloc)]?.short ?? bloc : g.settings.jurisdiction === 'nz' && !['IND', 'OTH'].includes(bloc) ? (bloc === 'GRN' ? 'the Greens' : g.parties[bloc === 'COAL' ? 'LIB' : bloc]?.short ?? bloc) : BLOC_FULL[bloc];
 
 /** What moved each major party's vote this quarter, cause by cause, as diverging bars. */
 function whyPages(g: GameState, r: QR): ReactNode[] {

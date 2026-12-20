@@ -423,15 +423,21 @@ export function ReactionList({ reactions }: { reactions: { group: string; label:
 /** Where the Budget-night swing went, party by party. */
 function SpreadRows({ g, spread }: { g: GameState; spread: Record<string, number> }) {
   const party: Record<string, string> = { ALP: 'ALP', COAL: g.parties.LIB ? 'LIB' : 'LNP', GRN: 'GRN', ONP: 'ONP', IND: 'IND', OTH: 'OTH' };
-  const rows = Object.entries(spread).filter(([, v]) => Math.abs(v) >= 0.02).sort((a, b) => b[1] - a[1]);
+  // a bloc with no party behind it in this country (One Nation abroad) is counted with the others
+  const merged: Record<string, number> = {};
+  for (const [k, v] of Object.entries(spread)) {
+    const key = k === 'IND' || k === 'OTH' || g.parties[party[k] ?? k] ? k : 'OTH';
+    merged[key] = (merged[key] ?? 0) + v;
+  }
+  const rows = Object.entries(merged).filter(([, v]) => Math.abs(v) >= 0.02).sort((a, b) => b[1] - a[1]);
   const max = Math.max(0.1, ...rows.map(([, v]) => Math.abs(v)));
   return (
     <div className="ar-spread">
       <span className="tiny muted">Where the votes went</span>
       {rows.map(([k, v]) => (
         <div key={k} className="ar-sp-row small">
-          <span>{k === 'IND' ? 'Independents' : k === 'OTH' ? 'Others' : g.parties[party[k]]?.short ?? k}</span>
-          <span className="ar-sp-bar"><i className={v >= 0 ? 'up' : 'down'} style={{ width: `${(Math.abs(v) / max) * 50}%`, [v >= 0 ? 'left' : 'right']: '50%', background: k === 'OTH' || k === 'IND' ? undefined : partyColor(g, party[k]) } as React.CSSProperties} /></span>
+          <span>{k === 'IND' ? 'Independents' : k === 'OTH' ? 'Others' : g.parties[party[k] ?? k]?.short ?? k}</span>
+          <span className="ar-sp-bar"><i className={v >= 0 ? 'up' : 'down'} style={{ width: `${(Math.abs(v) / max) * 50}%`, [v >= 0 ? 'left' : 'right']: '50%', background: k === 'OTH' || k === 'IND' ? undefined : partyColor(g, party[k] ?? k) } as React.CSSProperties} /></span>
           <b className={`num ${v >= 0 ? 'pos-t' : 'neg-t'}`}>{v >= 0 ? '+' : '−'}{Math.abs(v).toFixed(2)}</b>
         </div>
       ))}

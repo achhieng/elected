@@ -1520,6 +1520,8 @@ function PollGraphs({ jur, w }: { jur: Jur; w: GameState }) {
 
 function PollTable({ w, jur }: { w: GameState; jur: Jur }) {
   if (jur === 'nz') return <NzPollTable w={w} />;
+  // outside Australia each column is a real party under its own letters
+  const own = !!JURISDICTIONS[jur]?.noTpp;
   return (
     <table className="data" data-noloc>
       <thead>
@@ -1527,16 +1529,16 @@ function PollTable({ w, jur }: { w: GameState; jur: Jur }) {
           <th>Date</th>
           <th>Pollster</th>
           <th className="r">Sample</th>
-          <th className="r">ALP</th>
-          <th className="r">{COAL_SHORT[JUR.id]}</th>
-          <th className="r">GRN</th>
-          {w.parties.ONP && <th className="r">ONP</th>}
+          <th className="r" style={own ? { color: w.parties.ALP?.color } : undefined}>{own ? seriesShort(w, 'ALP') : 'ALP'}</th>
+          <th className="r" style={own ? { color: w.parties.LIB?.color } : undefined}>{own ? seriesShort(w, 'COAL') : COAL_SHORT[JUR.id]}</th>
+          {(!own || w.parties.GRN) && <th className="r" style={own ? { color: w.parties.GRN?.color } : undefined}>{own ? seriesShort(w, 'GRN') : 'GRN'}</th>}
+          {w.parties.ONP && <th className="r" style={own ? { color: w.parties.ONP?.color } : undefined}>{own ? seriesShort(w, 'ONP') : 'ONP'}</th>}
           {ownPollParties(w).map((k) => (
             <th key={k} className="r" style={{ color: w.parties[k]?.color }}>{seriesShort(w, k)}</th>
           ))}
           <th className="r">Oth</th>
           {!JURISDICTIONS[jur]?.noTpp && <th className="r">2PP ALP</th>}
-          <th className="r">{jur === 'federal' ? 'PM Net' : 'Premier Net'}</th>
+          <th className="r">{jur === 'us' ? 'President Net' : jur === 'usst' ? 'Governor Net' : jur === 'federal' || (JURISDICTIONS[jur]?.nation && jur !== 'caprov') ? 'PM Net' : 'Premier Net'}</th>
         </tr>
       </thead>
       <tbody>
@@ -1547,7 +1549,7 @@ function PollTable({ w, jur }: { w: GameState; jur: Jur }) {
             <td className="r num">{p.sample.toLocaleString()}</td>
             <td className="r num">{p.primary.ALP.toFixed(1)}</td>
             <td className="r num">{p.primary.COAL.toFixed(1)}</td>
-            <td className="r num">{p.primary.GRN.toFixed(1)}</td>
+            {(!own || w.parties.GRN) && <td className="r num">{p.primary.GRN.toFixed(1)}</td>}
             {w.parties.ONP && <td className="r num">{p.primary.ONP.toFixed(1)}</td>}
             {ownPollParties(w).map((k) => (
               <td key={k} className="r num">{(p.primary as Record<string, number>)[k] !== undefined ? (p.primary as Record<string, number>)[k].toFixed(1) : '–'}</td>
