@@ -1,4 +1,4 @@
-import { setUsStateCode, setCaProvCode } from './engine/jur';
+import { setUsStateCode, setCaProvCode, isListNation, type Scenario } from './engine/jur';
 import { CA_PROVS } from './data/canada';
 const CA_LEGIS_CODES: string[] = CA_PROVS;
 import { UNIS_BY_STATE, TAFE_BY_STATE, NZ_UNIS, NZ_POLYTECHS } from './data/names';
@@ -106,8 +106,8 @@ export interface Toast {
 interface Store {
   screen: Screen;
   /** the country chosen on the title screen (Australia, New Zealand) */
-  scenario: 'au' | 'nz' | 'us' | 'ca' | 'nordic';
-  setScenario: (s: 'au' | 'nz' | 'us' | 'ca' | 'nordic') => void;
+  scenario: Scenario;
+  setScenario: (s: Scenario) => void;
   game: GameState | null;
   modal: Modal;
   /** another parliament's election result open in the archive: the whole screen switches to that parliament's tables while it is open */
@@ -271,7 +271,7 @@ export const useStore = create<Store>((set, get) => ({
     if (screen === 'creator') {
       registerSystems(null);
       const sc = get().scenario;
-      applyJurisdiction(sc === 'nz' ? 'nz' : sc === 'us' ? 'us' : sc === 'ca' ? 'ca' : sc === 'nordic' ? 'no' : 'federal');
+      applyJurisdiction(sc === 'nz' ? 'nz' : sc === 'us' ? 'us' : sc === 'ca' ? 'ca' : isListNation(sc) ? sc : 'federal');
     }
     set({ screen });
   },

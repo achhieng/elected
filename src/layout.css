@@ -15636,3 +15636,38 @@ input[type="range"] { accent-color: var(--ink, #121212); }
 @media (max-width: 900px) { .le-grid, .le-next { grid-template-columns: 1fr; } }
 .lb-paper .lb-col.on { background: color-mix(in srgb, #f3d34a 14%, transparent); }
 .lb-paper .lb-n { width: 18px; text-align: right; margin-right: 6px; }
+
+/* ---- the regime (Cambodia) and the presidency (Finland), above the local elections */
+.rg { border: 1px solid var(--line, #d8dedb); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; background: var(--panel-2, #f6f8f7); }
+.rg-head { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+.rg-head h3 { margin: 2px 0 6px; font-size: 17px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rg-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8a5a00; font-weight: 700; }
+.rg-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.rg-status.barred, .rg-status.dissolved { color: #a3242b; }
+.rg-status.registered { color: #1f6b4a; }
+.rg-jail { background: #2b2b2b; color: #fff; padding: 6px 10px; border-radius: 6px; font-weight: 600; margin: 6px 0 0; }
+.rg-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.rg-meter-top { display: flex; justify-content: space-between; font-size: 12px; }
+.rg-track { height: 7px; border-radius: 4px; background: rgba(0, 0, 0, .12); overflow: hidden; }
+.rg-track i { display: block; height: 100%; border-radius: 4px; }
+.rg-moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin-top: 12px; }
+.rg-log { margin-top: 10px; font-size: 12.5px; }
+.rg-log summary { cursor: pointer; font-weight: 700; }
+.rg-log ul { margin: 6px 0 0; padding-left: 0; list-style: none; max-height: 190px; overflow: auto; }
+.rg-log li { padding: 3px 0 3px 10px; border-left: 3px solid #9aa5a0; margin-bottom: 3px; }
+.rg-log li.bad { border-left-color: #a3242b; }
+.rg-log li.good { border-left-color: #1f6b4a; }
+.pr-field { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 10px; font-size: 13px; }
+.pr-cand { display: inline-flex; align-items: center; gap: 5px; }
+.pr-hist { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 8px; }
+.pr-el h4 { margin: 8px 0 4px; font-size: 13px; }
+.pr-won td { font-weight: 700; }
+@media (max-width: 820px) { .rg-head { grid-template-columns: 1fr; } }
+
+/* ---- list PR maps: current / projected, party / bloc */
+.lm-sub { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lm-sub .segctl { display: inline-flex; }
+.lm-key { display: inline-flex; gap: 10px; font-size: 12px; align-items: center; }
+.lm-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.lm-key i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.geo-blocks circle { transition: fill .25s; }
