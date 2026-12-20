@@ -34,6 +34,8 @@ export interface Party {
   custom?: boolean;
   /** stands a candidate in every seat it can */
   contestAll?: boolean;
+  /** a minor party not polled nationally: its usual vote (%) where it stands, and the share of seats it contests */
+  fringe?: { share: number; cover: number };
   /** a state-based party that has decided to run nationally */
   national?: boolean;
   /** elections in a row without a House or Senate seat */
