@@ -205,7 +205,7 @@ export function MapArea() {
     <main className={`map-area ${mode === 'presel' ? 'presel-mode' : ''}`}>
       <div className="map-tools">
         <div className="mm-bar" role="toolbar" aria-label="Map mode">
-          {(JUR.mmp ? MMP_MODES : MODES).map((m, i) => {
+          {(JUR.mmp ? MMP_MODES : JUR.noTpp ? MODES.filter((x) => x.id !== 'swing') : MODES).map((m, i) => {
             const on = m.id === 'renters' ? isDemo(mode) : mode === m.id;
             return (
               <button key={m.id} className={`mm-btn ${on ? 'on' : ''}`} onClick={() => setMode(m.id === 'renters' ? (isDemo(mode) ? mode : lastDemo) : m.id)} aria-pressed={on} aria-label={m.name} data-tip-title={m.name} data-tip={m.id === 'renters' ? 'The people of each seat: renters, age, birthplace, degrees, income and jobs.' : MODE_TIP[m.id]} data-tip-key={m.id === 'presel' ? `${i + 1} · P` : i < 9 ? String(i + 1) : undefined}>

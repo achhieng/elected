@@ -330,6 +330,8 @@ function AusResultsTable({ g, e, prev, compact }: { g: GameState; e: ElectionRec
           <td className="r num">{SEATS.length}</td>
           <td />
         </tr>
+        {!JUR.noTpp && (
+        <>
         <tr className="head2">
           <td colSpan={7} data-noloc>{JUR.mmp ? 'Bloc vote (party vote of the Left and Right blocs)' : 'Two-party-preferred vote'}</td>
         </tr>
@@ -346,6 +348,8 @@ function AusResultsTable({ g, e, prev, compact }: { g: GameState; e: ElectionRec
             <td colSpan={2} />
           </tr>
         ))}
+        </>
+        )}
         <tr className="foot">
           <td colSpan={7}>
             Turnout {e.turnout.toFixed(2)}%{e.real ? ' · Source: Australian Electoral Commission' : ''}
@@ -727,7 +731,7 @@ export function ElectionInfobox({ g, e, prev }: { g: GameState; e: ElectionRecor
             <InfoRow label={JUR.mmp ? '\u2060Party Vote' : 'Primary Vote'} cols={grp} cell={(c) => (c.row.votes === maxVotes ? <b className="num">{c.row.votes.toLocaleString()}</b> : <span className="num">{c.row.votes.toLocaleString()}</span>)} />
             <InfoRow label="Percentage" cols={grp} cell={(c) => (c.row.votes === maxVotes ? <b>{c.row.pct.toFixed(2)}%</b> : `${c.row.pct.toFixed(2)}%`)} />
             <InfoRow label="Swing" cols={grp} cell={(c) => (c.row.swing === undefined ? '—' : arrow(c.row.swing, 2, ' pp'))} />
-            {!JUR.mmp && grp.some((c) => c.key === 'ALP' || c.key === 'COAL') && (
+            {!JUR.mmp && !JUR.noTpp && grp.some((c) => c.key === 'ALP' || c.key === 'COAL') && (
               <>
                 <InfoRow label="TPP" cols={grp} cell={(c) => {
                   const v = c.key === 'ALP' ? e.tpp : c.key === 'COAL' ? 100 - e.tpp : undefined;
@@ -813,7 +817,7 @@ export function ResultsMap({ g, e }: { g: GameState; e: ElectionRecord }) {
       <div className="wp-map-tip tiny">
         {r && d ? (
           <>
-            <b>{d.name}</b> ({d.state}): <span style={{ color: partyColor(g, r.winner) }}>{g.parties[r.winner]?.short ?? r.winner}</span> {r.tcp[0] ? `${r.tcp[0].pct.toFixed(1)}%` : ''} · {g.parties.ALP?.short ?? 'ALP'} 2PP {r.tppAlp.toFixed(1)}%
+            <b>{d.name}</b> ({d.state}): <span style={{ color: partyColor(g, r.winner) }}>{g.parties[r.winner]?.short ?? r.winner}</span> {r.tcp[0] ? `${r.tcp[0].pct.toFixed(1)}%` : ''}{JUR.noTpp ? '' : ` · ${g.parties.ALP?.short ?? 'ALP'} 2PP ${r.tppAlp.toFixed(1)}%`}
             {mode === 'senate' && e.senate?.states[d.state] && <> · Senate: {e.senate.states[d.state].elected.map((x) => g.parties[x.party]?.short ?? x.party).join(', ')}</>}
           </>
         ) : (

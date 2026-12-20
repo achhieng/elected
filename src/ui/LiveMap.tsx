@@ -282,7 +282,7 @@ function LiveMapInner({
   const rolled = useMemo(() => (JUR.mmp ? seats.filter((s) => rollOf(s) === roll) : seats), [seats, roll]);
   const inArea = useMemo(() => new Set(rolled.map((s) => s.id)), [rolled]);
   seatsRef.current = rolled;
-  const canTpp = !JUR.mmp && !JUR.hareClark;
+  const canTpp = !JUR.mmp && !JUR.hareClark && !JUR.noTpp;
   const canTcp = !JUR.mmp && !JUR.hareClark && !JUR.fptp;
 
   // every polling place in the election with a spot on the map
@@ -711,7 +711,7 @@ function drawOverlay(
  *  polling place, and how the polling places are coloured. */
 export function LiveButtons({ layer, setLayer, colour, setColour }: { layer: Layer; setLayer: (l: Layer) => void; colour: BoothColour; setColour: (c: BoothColour) => void }) {
   if (JUR.hareClark || JUR.presidential || JUR.canada) return null;
-  const canTpp = !JUR.mmp;
+  const canTpp = !JUR.mmp && !JUR.noTpp;
   const canTcp = !JUR.mmp && !JUR.fptp;
   const how: BoothColour = colour === 'tcp' && !canTcp ? 'primary' : colour === 'tpp' && !canTpp ? 'primary' : colour;
   return (

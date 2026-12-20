@@ -82,7 +82,7 @@ export function PollChart({ g, mode }: { g: GameState; mode: Mode }) {
       ? [
           { key: 'COAL', name: COAL_NAME[(g.settings.jurisdiction ?? 'federal') as JurId], color: coal },
           { key: 'ALP', name: seriesName(g, 'ALP'), color: partyColor(g, 'ALP') },
-          ...(g.parties.ONP || !JUR_IS_US(g) ? [{ key: 'ONP', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP') }] : []),
+          ...(g.parties.ONP ? [{ key: 'ONP', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP') }] : []),
           { key: 'GRN', name: seriesName(g, 'GRN'), color: partyColor(g, 'GRN') },
           // new parties, polled in their own right from the week they were founded
           ...ownPollParties(g).map((k) => ({ key: k, name: g.parties[k]?.short ?? k, color: partyColor(g, k) })),

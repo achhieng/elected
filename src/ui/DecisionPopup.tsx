@@ -691,13 +691,13 @@ function ByResultCard({ g, id }: { g: GameState; id: string }) {
             </div>
             {r.swing !== undefined && <span className="tiny">{Math.abs(r.swing).toFixed(1)}% swing {r.swing >= 0 ? 'to' : 'against'} {name(r.winner)}</span>}
           </div>
-          <div className="byr-foot small">
+          {!JUR.noTpp && <div className="byr-foot small">
             <span>Two-party preferred</span>
             <b className="num">
               Labor {r.tppAlp.toFixed(1)} · {g.parties.LNP && d?.state === 'QLD' ? 'LNP' : 'Coalition'} {(100 - r.tppAlp).toFixed(1)}
               {tppSwing !== undefined && <span className={tppSwing >= 0 ? 'pos-t' : 'neg-t'}> ({Math.abs(tppSwing).toFixed(1)}% to {tppSwing >= 0 ? 'Labor' : 'the Coalition'})</span>}
             </b>
-          </div>
+          </div>}
         </>
       )}
     </div>

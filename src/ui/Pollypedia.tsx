@@ -47,6 +47,19 @@ function L({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 
+/** First past the post (America, Canada): who won how many seats, largest first, and the popular vote. */
+function WinnersSentence({ g, e }: { g: GameState; e: ElectionRecord }) {
+  const order = Object.entries(e.partySeats as Record<string, number>).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const nm = (p: string) => g.parties[p]?.short ?? p;
+  const pv = Object.entries(e.primary as Record<string, number>).filter(([k]) => k !== 'IND' && k !== 'OTH').sort((a, b) => b[1] - a[1]);
+  return (
+    <>
+      {order.map(([p, n], i) => `${i === 0 ? '' : i === order.length - 1 ? ' and ' : ', '}the ${nm(p)} won ${n}`).join('').replace(/^the/, 'The')}
+      {pv[0] ? ` seats. On the popular vote the ${pv[0][0] === 'COAL' ? nm('LIB') : nm(pv[0][0])} led with ${pv[0][1].toFixed(2)}%${pv[1] ? `, ahead of the ${pv[1][0] === 'COAL' ? nm('LIB') : nm(pv[1][0])} on ${pv[1][1].toFixed(2)}%` : ''}.` : ' seats.'}
+    </>
+  );
+}
+
 function PersonL({ g, id }: { g: GameState; id?: string }) {
   const p = id ? g.people[id] : undefined;
   if (!p) return <span>an unnamed candidate</span>;
@@ -430,7 +443,7 @@ function MainPage({ g }: { g: GameState }) {
           <p>
             The {ord((PARLIAMENT_NO[g.elections[0]?.id ?? ''] ?? PARLIAMENT_NO[JUR.id] ?? (g.elections[0]?.id === 'fed-2022' ? 47 : 48)) + g.elections.filter((e) => e.kind === 'federal').length - 1)} {JUR.territory ? 'Assembly' : 'Parliament'} has {JUR.mmp ? (
               <>
-                a {[gov.party, ...(gov.partners ?? [])].map((p) => g.parties[p]?.short ?? p).join('–')} {(gov.partners ?? []).length ? 'coalition' : gov.type} government led by <PersonL g={g} id={gov.pmId} />.{' '}
+                a {[gov.party, ...(gov.partners ?? [])].map((p) => (g.parties[p]?.short ?? p).replace(/(als|ives|eens|rats|cans|ians)$/, (m) => m.slice(0, -1))).join('–')} {(gov.partners ?? []).length ? 'coalition' : gov.type === 'majority' && (counts[gov.party] ?? 0) * 2 <= SEATS.length ? 'caretaker' : gov.type} government led by <PersonL g={g} id={gov.pmId} />.{' '}
                 {Object.entries(counts)
                   .filter(([, n]) => n > 0)
                   .sort((a, b) => b[1] - a[1])
@@ -476,7 +489,7 @@ function MainPage({ g }: { g: GameState }) {
           <ul className="wlist">
             <li><L to="list:pm">Prime Minister of Australia</L> · <L to="list:cabinet">Cabinet</L></li>
             <li><L to="list:opposition">Leader of the Opposition</L> · <L to="list:shadow">Shadow Cabinet</L></li>
-            <li><L to="list:leadership">Leadership elections and spills</L>{g.leadershipHistory?.length ? ` (${g.leadershipHistory.length})` : ''}</li>
+            <li><L to="list:leadership">{JUR.canada || JUR.noTpp ? 'Leadership elections' : 'Leadership elections and spills'}</L>{g.leadershipHistory?.length ? ` (${g.leadershipHistory.length})` : ''}</li>
           </ul>
           <h3 className="wsec">In the News</h3>
           <ul className="wlist">
@@ -1063,14 +1076,14 @@ function ResultTable({ g, e, r, prev, prevE }: { g: GameState; e: ElectionRecord
           <tr className="sum"><td colSpan={3} className="r">Total formal votes</td><td className="r num">{r.formal.toLocaleString()}</td><td className="r num">{(100 - r.informal).toFixed(2)}</td><td className="r num">{prev ? sw(prev.informal - r.informal) : ''}</td></tr>
           <tr className="sum"><td colSpan={3} className="r">Informal votes</td><td className="r num">{informalVotes.toLocaleString()}</td><td className="r num">{r.informal.toFixed(2)}</td><td className="r num">{prev ? sw(r.informal - prev.informal) : ''}</td></tr>
           <tr className="sum"><td colSpan={3} className="r">Turnout</td><td className="r num">{total.toLocaleString()}</td><td className="r num">{r.turnout.toFixed(2)}</td><td className="r num">{prev ? sw(r.turnout - prev.turnout) : ''}</td></tr>
-          {!classic && (
+          {!classic && !JUR.noTpp && !JUR.fptp && (
             <>
               <tr className="sub-head"><td colSpan={6}>Notional two-party-preferred count</td></tr>
               {tpp.map((t) => row('p' + t.party, t.party, t.personId, Math.round((t.pct / 100) * r.formal), t.pct, t.swing))}
             </>
           )}
-          <tr className="sub-head"><td colSpan={6}>{classic ? 'Two-party-preferred result' : 'Two-candidate-preferred result'}</td></tr>
-          {r.tcp.map((t) => row('t' + t.party, t.party, t.personId, t.votes, t.pct, tcpSwing(t.party, t.pct)))}
+          {!JUR.noTpp && !JUR.fptp && <tr className="sub-head"><td colSpan={6}>{classic ? 'Two-party-preferred result' : 'Two-candidate-preferred result'}</td></tr>}
+          {!JUR.noTpp && !JUR.fptp && r.tcp.map((t) => row('t' + t.party, t.party, t.personId, t.votes, t.pct, tcpSwing(t.party, t.pct)))}
           <tr className="outcome">
             <td style={{ background: partyColor(g, r.winner), padding: 0 }} />
             <td colSpan={5}>
@@ -1498,7 +1511,7 @@ function ElectionArticle({ g, e }: { g: GameState; e: ElectionRecord }) {
           ) : (
           <>
           The <b>{e.label}</b> was held on {fmtDate(e.date)} to elect all {SEATS.length} members of the House of Representatives{e.senate || e.real ? ` and ${JUR.upperVacancies} of the ${JUR.upperTotal} senators` : ''}.
-          {' '}Labor won {alp} seats and the Liberal–National Coalition {coal}, with {SEATS.length - alp - coal} going to the crossbench. Labor's two-party-preferred vote was {e.tpp.toFixed(2)}%{tppSwing !== undefined ? `, a swing of ${Math.abs(tppSwing).toFixed(2)} points ${tppSwing >= 0 ? 'to' : 'against'} Labor` : ''}.
+          {' '}{JUR.noTpp ? <WinnersSentence g={g} e={e} /> : <>Labor won {alp} seats and the Liberal–National Coalition {coal}, with {SEATS.length - alp - coal} going to the crossbench. Labor's two-party-preferred vote was {e.tpp.toFixed(2)}%{tppSwing !== undefined ? `, a swing of ${Math.abs(tppSwing).toFixed(2)} points ${tppSwing >= 0 ? 'to' : 'against'} Labor` : ''}.</>}
           {e.real ? (e.id === 'wa-2021' || e.id === 'sa-2022' ? ` District results are notional: the ${e.id === 'wa-2021' ? '2025' : '2026'} result swung back to the ${e.id === 'wa-2021' ? '2021' : '2022'} statewide vote on the new boundaries, each district held by the party that held its area at the start of 2025 (after the by-elections and defections of the term). Statewide figures are as the voters returned them. The people in this world are fictional characters.` : e.id === 'fed-2022' ? ' Results are the 2022 result recalculated on the boundaries used in 2025 (the AEC notional result, from the swings it published for 2025): Labor 52.1% of the two-party vote. The people in this world are fictional characters.' : ' Vote and seat figures for this election are the official AEC results; the people in this world are fictional characters.') : ''}
           </>
           )}
@@ -1509,7 +1522,7 @@ function ElectionArticle({ g, e }: { g: GameState; e: ElectionRecord }) {
         <PartyResultsTable g={g} e={e} prev={prev} />
         <h3 className="wh3">Results by {seatKind().one}</h3>
         <WikiResultsMap g={g} e={e} />
-        {!JUR.mmp && (
+        {!JUR.mmp && !JUR.noTpp && (
         <>
         <h2 className="wh2">Two-Party-Preferred by {JUR.state ? 'Region' : 'State and Territory'}</h2>
         {!(tpp.pair[0] === 'ALP' && tpp.pair[1] === 'COAL') && (

@@ -143,7 +143,7 @@ function write(g: GameState, d: TimesData, m: number): string[] {
   }
   if (m === 75) {
     out.push(`Three-quarters counted. ${close.length ? `The closest races left: ${list(close.slice(0, 4).map((s) => `${s.name} (${pn(g, s.winner)} ${JUR.mmp || JUR.fptp ? `by ${fptpGap(s)}` : `on a margin of ${s.lead.toFixed(1)}%`})`))}. ${JUR.mmp ? 'Special votes, counted over the next fortnight, usually lean to the Left.' : 'Postal and early votes still to come usually favour the Coalition.'}` : 'There are few genuinely close seats left.'}`);
-    const minors = (['GRN', 'ONP', 'IND'] as const).map((k) => ({ k, now: d.primary[k], was: d.primaryPrev[k] })).filter((x) => x.now !== undefined && x.was !== undefined && Math.abs(x.now - x.was!) >= 1);
+    const minors = (['GRN', 'ONP', 'IND'] as const).filter((k) => k === 'IND' || g.parties[k]).map((k) => ({ k, now: d.primary[k], was: d.primaryPrev[k] })).filter((x) => x.now !== undefined && x.was !== undefined && Math.abs(x.now - x.was!) >= 1);
     if (minors.length) out.push(`Beyond the majors: ${list(minors.map((x) => `${bloc(g, x.k)} ${x.now! > x.was! ? 'up' : 'down'} ${Math.abs(x.now! - x.was!).toFixed(1)} to ${x.now!.toFixed(1)}%`))}.`);
     const mv = trendMoves(g, d).slice(0, 2);
     if (mv.length) out.push(`The demographic story holds: ${list(mv.map((x) => `${low(x.label)} ${x.ch > 0 ? 'moving towards' : 'moving away from'} ${JUR.mmp ? 'the Left' : twoA} by ${Math.abs(x.ch).toFixed(1)} points`))}.`);

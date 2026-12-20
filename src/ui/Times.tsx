@@ -570,9 +570,9 @@ function MapBlock({ g, d, seats, sel, setSel, area, onOpenEl }: { g: GameState; 
         <div className="tt-legend">
           {mode === 'shift' ? (
             <>
-              <b>SHIFT IN MARGIN ({shiftKind === 'seat' ? '2CP' : JUR.mmp ? 'BLOC' : '2PP'})</b>
+              <b>SHIFT IN MARGIN{JUR.noTpp ? '' : ` (${shiftKind === 'seat' ? '2CP' : JUR.mmp ? 'BLOC' : '2PP'})`}</b>
               {/* New Zealand's electorates are first past the post: there is no two-candidate count to show */}
-              {!JUR.mmp && !JUR.fptp && (
+              {!JUR.mmp && !JUR.fptp && !JUR.noTpp && (
                 <div className="tt-seg tt-shiftkind">
                   <button className={shiftKind === 'two' ? 'on' : ''} onClick={() => setShiftKind('two')}>2PP</button>
                   <button className={shiftKind === 'seat' ? 'on' : ''} onClick={() => setShiftKind('seat')}>2CP</button>
@@ -1287,7 +1287,7 @@ function Forecast({ g, d, S, chance, hist, zone }: { g: GameState; d: TimesData;
         caption={<><b style={{ color: chance.a > 0.5 ? S.a.color : chance.b > 0.5 ? S.b.color : '#555' }}>{fav}</b><br /><small>{S.a.short} {Math.round(chance.a * 100)}% · {JUR.mmp ? 'no majority' : 'hung'} {Math.round(chance.hung * 100)}% · {S.b.short} {Math.round(chance.b * 100)}%</small></>}
       />
       <MarginDial
-        title={JUR.mmp ? 'Estimated bloc margin' : d.two.classic ? 'Estimated two-party margin' : 'Estimated two-candidate margin'}
+        title={JUR.mmp ? 'Estimated bloc margin' : JUR.noTpp ? 'Estimated lead' : d.two.classic ? 'Estimated two-party margin' : 'Estimated two-candidate margin'}
         m={m * 2}
         lo={m * 2 - sd * 2}
         hi={m * 2 + sd * 2}
@@ -1364,7 +1364,7 @@ function Trends({ g, d, S }: { g: GameState; d: TimesData; S: ReturnType<typeof 
   const isGroup = (sec: TrendSection) => sec.title.startsWith('Voter groups');
   const shown = now.filter((sec) => !sec.title || (part === 'groups') === isGroup(sec));
   const prevOf = (sec: TrendSection) => prev.find((x) => x.title === sec.title);
-  const [mode, setMode] = useState<'two' | 'parties'>('two');
+  const [mode, setMode] = useState<'two' | 'parties'>(JUR.noTpp ? 'parties' : 'two');
   // the parties left to right as they stand
   const lr = (k: string) => {
     const p = g.parties[k === 'COAL' ? 'LIB' : k];
@@ -1392,12 +1392,12 @@ function Trends({ g, d, S }: { g: GameState; d: TimesData; S: ReturnType<typeof 
         )}
         {view === 'all' && (
           <div className="tt-seg">
-            <button className={mode === 'two' ? 'on' : ''} onClick={() => setMode('two')} title={nz ? 'Left, Right and the parties with neither' : 'The two-party-preferred vote'}>{nz ? 'Blocs' : d.two.classic ? '2PP' : '2CP'}</button>
+            {!JUR.noTpp && <button className={mode === 'two' ? 'on' : ''} onClick={() => setMode('two')} title={nz ? 'Left, Right and the parties with neither' : 'The two-party-preferred vote'}>{nz ? 'Blocs' : d.two.classic ? '2PP' : '2CP'}</button>}
             <button className={mode === 'parties' ? 'on' : ''} onClick={() => setMode('parties')}>Party</button>
           </div>
         )}
       </div>
-      <p className="tt-sub">See the preliminary <u>Elected Times Voter Trends</u> estimates for the {new Date(d.date).getFullYear()} {nz ? 'party vote' : d.two.classic ? 'two-party-preferred vote' : `${aN}–${bN} contest`}{view === 'areas' ? `, ${JUR.id === 'federal' ? 'state' : 'region'} by ${JUR.id === 'federal' ? 'state' : 'region'}` : ''}.</p>
+      <p className="tt-sub">See the preliminary <u>Elected Times Voter Trends</u> estimates for the {new Date(d.date).getFullYear()} {nz ? 'party vote' : JUR.noTpp ? 'popular vote' : d.two.classic ? 'two-party-preferred vote' : `${aN}–${bN} contest`}{view === 'areas' ? `, ${JUR.id === 'federal' ? 'state' : 'region'} by ${JUR.id === 'federal' ? 'state' : 'region'}` : ''}.</p>
       {view === 'all' && mode === 'parties' ? (() => {
         const keys = [...new Set(shown.flatMap((sec) => sec.rows.flatMap((r) => Object.keys(r.primary))))].filter((k) => now[0].rows[0].primary[k] > 0.3).sort((x, y) => lr(x) - lr(y));
         return (
@@ -1767,6 +1767,18 @@ export function NationalVote({ g, d }: { g: GameState; d: TimesData }) {
                 <small>Other: parties that sit with neither bloc, and the minor parties. {dl !== undefined && `The Left ${dl >= 0 ? 'gained' : 'lost'} ${Math.abs(dl).toFixed(1)} and the Right ${dr! >= 0 ? 'gained' : 'lost'} ${Math.abs(dr!).toFixed(1)} since ${d.prevYear}.`}</small>
               </>
             );
+          })() : JUR.noTpp && !JUR.presidential ? (() => {
+            // first past the post: every party on its own vote, no two-party count
+            const pv = (Object.entries(d.primary) as [string, number][]).filter(([k, v]) => k !== 'OTH' && v > 0).sort((x, y) => y[1] - x[1]).slice(0, 5);
+            const rest = Math.max(0, 100 - pv.reduce((a, [, v]) => a + v, 0));
+            return (
+              <>
+                <b className="tt-gh">Popular vote</b>
+                <div className="tt-2pp-bar">{pv.map(([k, v]) => <i key={k} style={{ width: `${v}%`, background: blocColor(g, k) }} />)}<i style={{ width: `${rest}%`, background: '#b5b5b5' }} /></div>
+                <div className="tt-pv-l">{pv.map(([k, v]) => <span key={k} style={{ color: blocColor(g, k) }}>{blocName(g, k)} <b>{v.toFixed(1)}</b></span>)}</div>
+                <small>Seats are won {JUR.canada ? 'riding by riding' : 'district by district'}: the most votes wins, majority or not.</small>
+              </>
+            );
           })() : (
             <>
           <b className="tt-gh">{JUR.presidential ? 'Democrats v Republicans' : d.two.classic ? 'Two-party preferred' : `Two-candidate preferred: ${blocName(g, d.two.a)} v ${blocName(g, d.two.b)}`}</b>
@@ -1984,7 +1996,7 @@ function Carousel({ g, d, S, zone }: { g: GameState; d: TimesData; S: ReturnType
     if (swings[0] && Math.abs(swings[0].shift!) > 2) out.push({ who: R(2), t, text: `The biggest swing so far is in ${swings[0].name}: ${Math.abs(swings[0].shift!).toFixed(1)} points more ${swings[0].shift! > 0 ? (JUR.mmp ? 'Labour' : 'Labor') : JUR.mmp ? 'National' : 'Coalition'} than last time.${swings[1] ? ` ${swings[1].name} is not far behind, at ${Math.abs(swings[1].shift!).toFixed(1)} points.` : ''}` });
     if (close[0] && close[0].lead < 1.5 && d.live) out.push({ who: R(3), t, text: `A razor-thin margin separates the candidates in ${close[0].name}: ${nm(close[0].winner)} leads on a margin of ${close[0].lead.toFixed(1)}% with ${Math.round(close[0].pctIn)}% counted. ${close[0].pctIn < 80 ? 'Postal and early votes still to come could decide it.' : 'It may not be known until the postal votes are in.'}` });
     if (pv.length) out.push({ who: R(4), t, text: `On the ${JUR.mmp ? 'party vote' : 'primary vote'}, ${blocName(g, pv[0][0])} leads on ${pv[0][1].toFixed(1)}%${pv[1] ? `, ahead of ${blocName(g, pv[1][0])} on ${pv[1][1].toFixed(1)}%` : ''}.${!d.two.classic ? ` The national count is now ${blocName(g, d.two.a)} against ${blocName(g, d.two.b)}: the old two-party contest has broken.` : ''}` });
-    for (const k of ['GRN', 'ONP', 'IND'] as const) {
+    for (const k of (['GRN', 'ONP', 'IND'] as const).filter((k) => k === 'IND' || g.parties[k])) {
       const now = d.primary[k];
       const was = d.primaryPrev[k];
       if (now !== undefined && was !== undefined && Math.abs(now - was) >= 1.5) out.push({ who: R(k === 'GRN' ? 1 : 2), t, text: `${blocName(g, k)} ${now > was ? 'are having a strong night' : 'are going backwards'}: ${now.toFixed(1)}% of the vote, ${now > was ? 'up' : 'down'} ${Math.abs(now - was).toFixed(1)} points on ${d.prevYear ?? 'last time'}.` });

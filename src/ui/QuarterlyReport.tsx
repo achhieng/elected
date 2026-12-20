@@ -158,7 +158,7 @@ function Polling({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
   for (const sd of sides(g, r).filter((x) => view === 'all' || x.jur === view)) {
     const own = sd.primary.filter((p) => !order.includes(p.bloc)).map((p) => p.bloc);
     // largest first, independents and others at the foot
-    const ranked = [...order.slice(0, 4), ...own].filter((k) => !(isUsW(sd.world) && k === 'ONP')).map((k) => sd.primary.find((p) => p.bloc === k)).filter((p): p is QR['primary'][number] => !!p).sort((a, b) => b.after - a.after);
+    const ranked = [...order.slice(0, 4), ...own].filter((k) => k !== 'ONP' || sd.world?.parties.ONP).map((k) => sd.primary.find((p) => p.bloc === k)).filter((p): p is QR['primary'][number] => !!p).sort((a, b) => b.after - a.after);
     const main = [...ranked, ...order.slice(4).map((k) => sd.primary.find((p) => p.bloc === k)).filter((p): p is QR['primary'][number] => !!p)];
     const cn = COAL_NAME[sd.jur];
     pages.push(
@@ -281,7 +281,7 @@ function Tracking({ g, r, view }: { g: GameState; r: QR; view: 'all' | Jur }) {
     if (tt.length < 2) continue;
     const from = tt[0].date;
     const polls = w.polls.filter((p) => p.date >= from && p.date <= (r.to ?? w.date));
-    const keys = (sd.jur === 'nz' ? (Object.keys(tt[tt.length - 1].primary) as PollBloc[]).filter((k) => k !== 'OTH' && k !== 'IND') : (['COAL', 'ALP', 'GRN', 'ONP'] as PollBloc[])).filter((k) => tt.some((x) => (x.primary[k] ?? 0) > 1));
+    const keys = (sd.jur === 'nz' ? (Object.keys(tt[tt.length - 1].primary) as PollBloc[]).filter((k) => k !== 'OTH' && k !== 'IND') : (['COAL', 'ALP', 'GRN', 'ONP'] as PollBloc[])).filter((k) => (k !== 'ONP' || w.parties.ONP) && tt.some((x) => (x.primary[k] ?? 0) > 1));
     const col = (k: PollBloc) => partyColor(w, k === 'COAL' ? coalParty(sd.jur) : blocInfo(k, w).colour);
     const nm = (k: PollBloc) => (k === 'COAL' ? COAL_NAME[sd.jur] : sd.jur === 'nz' ? nzShort(sd.world, k) ?? blocInfo(k, sd.world).label : ({ ALP: leftName(sd.jur), GRN: 'Greens', ONP: 'One Nation' } as Record<string, string>)[k] ?? blocInfo(k, sd.world).label);
     const arrow = (d: number, dp = 1) => (Math.abs(d) < 0.05 ? '–' : `${d > 0 ? '▲' : '▼'}${Math.abs(d).toFixed(dp)}`);
@@ -479,7 +479,7 @@ function whyPages(g: GameState, r: QR): ReactNode[] {
   // the main parties, and any new party polled in its own right (the player's first)
   const own = r.primary.map((p) => p.bloc).filter((b) => !(b in BLOC)).sort((a) => (a === g.people[g.player.personId]?.party ? -1 : 1));
   // the minor parties too: a surge in Others is something to see and answer
-  const blocs: PollBloc[] = [...new Set<PollBloc>([govBloc, govBloc === 'ALP' ? 'COAL' : 'ALP', ...own, 'GRN', 'ONP', 'OTH'])].filter((b) => r.primary.some((p) => p.bloc === b));
+  const blocs: PollBloc[] = [...new Set<PollBloc>([govBloc, govBloc === 'ALP' ? 'COAL' : 'ALP', ...own, 'GRN', ...(g.parties.ONP ? ['ONP' as PollBloc] : []), 'OTH'])].filter((b) => r.primary.some((p) => p.bloc === b));
   // older reports: the economy and new laws only
   if (!items.length) {
     const rows = [{ label: 'The economy', v: { [govBloc]: (d?.economy ?? 0) * 0.9 } }, ...(d?.laws ?? []).map((x) => ({ label: x.title.replace(/ \d{4}$/, ''), v: { [govBloc]: x.value * 0.9 } }))];

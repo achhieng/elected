@@ -163,7 +163,7 @@ function seatFrom(g: GameState, id: string, r: SeatResult | undefined, prev: Sea
   }
   const prevMargin = prev ? (prev.tcp.length >= 2 ? prev.tcp[0].pct - 50 : ((prev.candidates[0]?.pct ?? 0) - ([...prev.candidates].sort((a, b) => b.pct - a.pct)[1]?.pct ?? 0)) / 2) : undefined;
   const prevCands = prev ? [...prev.candidates].sort((a, b) => b.pct - a.pct).map((c) => ({ party: c.party, personId: c.personId, pct: c.pct, votes: c.votes })) : undefined;
-  const tppSwing = tpp !== undefined && prev?.tppAlp !== undefined && !JUR.mmp && !JUR.hareClark && !JUR.presidential ? tpp - prev.tppAlp : undefined;
+  const tppSwing = tpp !== undefined && prev?.tppAlp !== undefined && !JUR.mmp && !JUR.hareClark && !JUR.noTpp ? tpp - prev.tppAlp : undefined;
   // where there is no two-party count (first past the post, Hare-Clark): Labor against the main party of the right
   let shift = tppSwing;
   if (shift === undefined && prevCands && cands.length && status !== 'awaiting') {

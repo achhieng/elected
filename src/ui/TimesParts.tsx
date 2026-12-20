@@ -758,7 +758,7 @@ export function SeatTrends({ g, s, pv, held }: { g: GameState; s: TSeat; a?: str
   const ca = t0 ? blocOf(t0, g.parties) : undefined, cb = t1 ? blocOf(t1, g.parties) : undefined;
   const canTcp = !!ca && !!cb && ca !== cb && !JUR.mmp;
   const classic = canTcp && ((ca === 'ALP' && cb === 'COAL') || (ca === 'COAL' && cb === 'ALP'));
-  const [mode, setMode] = useState<'tpp' | 'tcp' | 'party'>(canTcp && !classic ? 'tcp' : 'tpp');
+  const [mode, setMode] = useState<'tpp' | 'tcp' | 'party'>(JUR.noTpp ? 'party' : canTcp && !classic ? 'tcp' : 'tpp');
   // party by party: the same groups, each split across every party standing, left to right
   const partySecs: TrendSection[] = useMemo(() => {
     const prim: Record<string, number> = {};
@@ -785,7 +785,7 @@ export function SeatTrends({ g, s, pv, held }: { g: GameState; s: TSeat; a?: str
       )}
       <div className="tt-seg">
         {canTcp && !classic && <button className={mode === 'tcp' ? 'on' : ''} onClick={() => setMode('tcp')}>2CP</button>}
-        <button className={mode === 'tpp' ? 'on' : ''} onClick={() => setMode('tpp')}>{JUR.mmp ? 'Blocs' : '2PP'}</button>
+        {!JUR.noTpp && <button className={mode === 'tpp' ? 'on' : ''} onClick={() => setMode('tpp')}>{JUR.mmp ? 'Blocs' : '2PP'}</button>}
         <button className={mode === 'party' ? 'on' : ''} onClick={() => setMode('party')}>Party</button>
       </div>
     </div>
@@ -980,7 +980,7 @@ export function AreaTable({ g, d, a, b, onArea }: { g: GameState; d: TimesData; 
   // a party with no votes anywhere (it stood nowhere) gets no column
   const shown = [...blocs, 'OTH'].filter((k) => k === 'ALP' || k === 'COAL' || rows.some((r) => (r.prim[k] ?? 0) >= 0.05));
   // first past the post in America: no two-party column, no two-party swing
-  const twoCols = !JUR.presidential;
+  const twoCols = !JUR.noTpp;
   const chips = (m: Record<string, number>, sign: string) => {
     const e = order.filter((k) => m[k]);
     return e.length ? e.map((k) => <span key={k} style={{ color: col(k), fontWeight: 700, marginLeft: 4 }}>{sign}{m[k]} {ab(k)}</span>) : '—';
@@ -1140,7 +1140,7 @@ export function seatNotes(g: GameState, s: TSeat, d: TimesData): string[] {
   );
   if (s.cands[0] && s.tcp[0] && s.cands[0].party !== s.tcp[0].party && !JUR.mmp && !JUR.fptp)
     out.push(`${pn(s.cands[0].party)} leads on first preferences (${s.cands[0].pct.toFixed(1)}%), but ${pn(s.tcp[0].party)} is ahead once preferences are distributed.`);
-  if (s.tppSwing !== undefined && d.twoPrev !== undefined && d.two.classic) {
+  if (!JUR.noTpp && s.tppSwing !== undefined && d.twoPrev !== undefined && d.two.classic) {
     const nat = d.two.pct - d.twoPrev;
     const sw = s.tppSwing;
     out.push(`The two-party swing here is ${Math.abs(sw).toFixed(1)}% to ${sw >= 0 ? 'Labor' : 'the Coalition'}, ${Math.abs(sw - nat) < 1 ? 'in line with' : Math.sign(sw) === Math.sign(nat) && Math.abs(sw) > Math.abs(nat) ? 'bigger than' : 'against the run of'} the ${JUR.state ? 'statewide' : 'national'} swing (${Math.abs(nat).toFixed(1)}% to ${nat >= 0 ? 'Labor' : 'the Coalition'}).`);
@@ -1262,7 +1262,7 @@ export function countRows(g: GameState, s: TSeat, d: TimesData): { k: string; v:
       });
     } else out.push(turnoutRow());
   } else if (s.pctIn >= 99.95) out.push(turnoutRow());
-  if (s.tppSwing !== undefined && d.twoPrev !== undefined && d.two.classic) {
+  if (!JUR.noTpp && s.tppSwing !== undefined && d.twoPrev !== undefined && d.two.classic) {
     const nat = d.two.pct - d.twoPrev;
     const sw = s.tppSwing;
     const to = (x: number) => (x >= 0 ? 'Labor' : 'the Coalition');

@@ -1273,6 +1273,19 @@ function PollOverview({ g, jur, w, mine, proj }: { g: GameState; jur: Jur; w: Ga
           {(() => {
             // the contest the polls now show: Labor v the Coalition, or whichever party has passed one of them
             const two = nationalTwoParty(avg.primary as Record<string, number>);
+            // first past the post (America, Canada) or proportional representation: no two-party count,
+            // just the two parties leading on the vote
+            if (JURISDICTIONS[jur]?.noTpp) {
+              const nm2 = (k: string) => (k === 'COAL' ? COAL_NAME[jur] : seriesName(w, k));
+              const top = Object.entries(avg.primary as Record<string, number>).filter(([k]) => k !== 'IND' && k !== 'OTH').sort((x, y) => y[1] - x[1]);
+              const [a1, b1] = top;
+              return (
+                <>
+                  <div className="big-num">{nm2(a1[0])} {a1[1].toFixed(1)} – {b1[1].toFixed(1)} {nm2(b1[0])}</div>
+                  <div className="small muted">Popular vote · {nm2(a1[0])} ahead by {(a1[1] - b1[1]).toFixed(1)} points</div>
+                </>
+              );
+            }
             if (two.classic)
               return (
                 <>
@@ -1450,6 +1463,7 @@ function PollGraphs({ jur, w }: { jur: Jur; w: GameState }) {
           <b className="small">{(jur === 'us' || jur === 'usst') ? (jur === 'usst' ? 'Generic Ballot' : 'Generic Congressional Ballot') : JURISDICTIONS[jur]?.mmp ? 'Party Vote' : 'Primary Vote'}</b>
           <PollChart g={w} mode="primary" />
         </div>
+        {!JURISDICTIONS[jur]?.noTpp && (
         <div className="card">
           <div className="pc-head">
             <b className="small">{(jur === 'us' || jur === 'usst') ? 'Generic Ballot: Democrats v Republicans' : JURISDICTIONS[jur]?.mmp ? 'Bloc Vote: Left v Right' : twoMode === 'tcp' ? 'Two-Candidate Preferred (the leading two)' : 'Two-Party Preferred'}</b>
@@ -1468,6 +1482,7 @@ function PollGraphs({ jur, w }: { jur: Jur; w: GameState }) {
             return <div className="small pc-two">The contest has changed: on these polls it is <b>{nm(two.a)} {two.pct.toFixed(1)}</b> v <b>{nm(two.b)} {(100 - two.pct).toFixed(1)}</b> after preferences, with {nm([two.a, two.b].find((x) => x !== 'ALP' && x !== 'COAL') ?? two.b)} displacing {two.a === 'ALP' || two.b === 'ALP' ? `the ${COAL_NAME[jur]}` : 'Labor'} as a major party.</div>;
           })()}
         </div>
+        )}
         <div className="card">
           <b className="small">Leader Approval</b>
           {ta.length > 1 ? (
@@ -1512,12 +1527,12 @@ function PollTable({ w, jur }: { w: GameState; jur: Jur }) {
           <th className="r">ALP</th>
           <th className="r">{COAL_SHORT[JUR.id]}</th>
           <th className="r">GRN</th>
-          <th className="r">ONP</th>
+          {w.parties.ONP && <th className="r">ONP</th>}
           {ownPollParties(w).map((k) => (
             <th key={k} className="r" style={{ color: w.parties[k]?.color }}>{seriesShort(w, k)}</th>
           ))}
           <th className="r">Oth</th>
-          <th className="r">2PP ALP</th>
+          {!JURISDICTIONS[jur]?.noTpp && <th className="r">2PP ALP</th>}
           <th className="r">{jur === 'federal' ? 'PM Net' : 'Premier Net'}</th>
         </tr>
       </thead>
@@ -1530,12 +1545,12 @@ function PollTable({ w, jur }: { w: GameState; jur: Jur }) {
             <td className="r num">{p.primary.ALP.toFixed(1)}</td>
             <td className="r num">{p.primary.COAL.toFixed(1)}</td>
             <td className="r num">{p.primary.GRN.toFixed(1)}</td>
-            <td className="r num">{p.primary.ONP.toFixed(1)}</td>
+            {w.parties.ONP && <td className="r num">{p.primary.ONP.toFixed(1)}</td>}
             {ownPollParties(w).map((k) => (
               <td key={k} className="r num">{(p.primary as Record<string, number>)[k] !== undefined ? (p.primary as Record<string, number>)[k].toFixed(1) : '–'}</td>
             ))}
             <td className="r num">{(p.primary.IND + p.primary.OTH).toFixed(1)}</td>
-            <td className="r num"><b>{p.tpp.toFixed(1)}</b></td>
+            {!JURISDICTIONS[jur]?.noTpp && <td className="r num"><b>{p.tpp.toFixed(1)}</b></td>}
             <td className="r num">{p.pmApproval - (100 - p.pmApproval - 12) > 0 ? '+' : ''}{p.pmApproval - (100 - p.pmApproval - 12)}</td>
           </tr>
         ))}
@@ -2241,13 +2256,15 @@ function Metrics({ onClose }: P) {
           <b className="small">{JUR.presidential ? "President's Approval" : JUR.state ? "Premier's Approval" : "Prime Minister's Approval"}</b>
           <TrackChart label="Leader approval" marker={50} dates={t.map((x) => x.date)} series={[{ key: 'pm', name: g.people[g.government.pmId]?.last ?? 'Leader', color: partyColor(g, g.people[g.government.pmId]?.party), values: t.map((x) => x.pmApproval) }]} />
         </div>
+        {!JUR.noTpp && (
         <div className="card">
           <b className="small">{JUR.presidential ? 'Generic Ballot (Two-Party)' : 'Two-Party Preferred'}</b>
           <TrackChart label="Two-party preferred" marker={50} dates={t.map((x) => x.date)} series={[{ key: 'alp', name: seriesName(g, 'ALP'), color: partyColor(g, 'ALP'), values: t.map((x) => x.tpp) }, { key: 'coal', name: COAL_NAME[asJur(g.settings.jurisdiction)], color: partyColor(g, coalParty(asJur(g.settings.jurisdiction))), values: t.map((x) => 100 - x.tpp) }]} />
         </div>
+        )}
         <div className="card">
           <b className="small">Minor Parties</b>
-          <TrackChart label="Minor parties" dates={t.map((x) => x.date)} series={[{ key: 'grn', name: seriesName(g, 'GRN'), color: partyColor(g, 'GRN'), values: t.map((x) => x.primary.GRN) }, g.parties.ONP ? { key: 'onp', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP'), values: t.map((x) => x.primary.ONP) } : { key: 'lbt', name: seriesName(g, 'LBT'), color: partyColor(g, 'LBT'), values: t.map((x) => (x.primary as Record<string, number>).LBT ?? 0) }]} />
+          <TrackChart label="Minor parties" dates={t.map((x) => x.date)} series={[{ key: 'grn', name: seriesName(g, 'GRN'), color: partyColor(g, 'GRN'), values: t.map((x) => x.primary.GRN) }, g.parties.ONP ? { key: 'onp', name: seriesName(g, 'ONP'), color: partyColor(g, 'ONP'), values: t.map((x) => x.primary.ONP) } : JUR.canada ? { key: 'ndp', name: seriesName(g, 'NDP'), color: partyColor(g, 'NDP'), values: t.map((x) => (x.primary as Record<string, number>).NDP ?? 0) } : { key: 'lbt', name: seriesName(g, 'LBT'), color: partyColor(g, 'LBT'), values: t.map((x) => (x.primary as Record<string, number>).LBT ?? 0) }]} />
         </div>
         <div className="card">
           <b className="small">Economy Now</b>
@@ -2379,7 +2396,7 @@ function BriefingFacts({ g }: { g: GameState }) {
     <div className="brief-facts">
       <div className="brief-polls">
         <span className="tiny muted">Poll Average</span>
-        <b className="small">Labor {now.primary.ALP.toFixed(1)} ({d('ALP') >= 0 ? '+' : ''}{d('ALP').toFixed(1)}) · Coalition {now.primary.COAL.toFixed(1)} ({d('COAL') >= 0 ? '+' : ''}{d('COAL').toFixed(1)}) · Greens {now.primary.GRN.toFixed(1)} · 2PP Labor {now.tpp.toFixed(1)}</b>
+        <b className="small">Labor {now.primary.ALP.toFixed(1)} ({d('ALP') >= 0 ? '+' : ''}{d('ALP').toFixed(1)}) · Coalition {now.primary.COAL.toFixed(1)} ({d('COAL') >= 0 ? '+' : ''}{d('COAL').toFixed(1)}) · Greens {now.primary.GRN.toFixed(1)}{JUR.noTpp ? '' : ` · 2PP Labor ${now.tpp.toFixed(1)}`}</b>
         {month && <span className="tiny muted">Changes over the past four weeks</span>}
       </div>
       {upcoming.length > 0 && (
