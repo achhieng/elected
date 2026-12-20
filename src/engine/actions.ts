@@ -1,3 +1,5 @@
+import { daysToLocal, localCampaign } from './localElections';
+import { rankLists } from './listpr';
 import { leadBid, runForLeadership } from './usLeadership';
 import { enterUsRun } from './usPrimary';
 import { senateRunOpen, presRunOpen, declareRun, campaignTrail, usRun } from './usa';
@@ -458,6 +460,53 @@ export const ACTIONS: ActionDef[] = [
       const cut = listCutoff(s, after.party);
       const outlook = !cut ? 'The party is polling below the threshold, so no list place is safe yet.' : after.place <= cut ? `On current polling the list elects about ${cut}: you would be in.` : `On current polling the list elects about ${cut}: you need to climb ${after.place - cut} more.`;
       return after.place < before.place ? `The ranking committee moves you up from #${before.place} to #${after.place} of ${after.of}. ${outlook}` : `You make your case, but you stay at #${after.place} for now. ${outlook}`;
+    },
+  },
+  {
+    id: 'localCampaign', name: 'Campaign For The Local Elections', icon: '🏘️', category: 'Campaign',
+    desc: 'Door-knock, stand at the stalls and speak at the council meetings for your party’s local candidates.',
+    cost: () => ({ hours: 10, energy: 10, money: 1500 }), target: 'none',
+    hidden: () => !JUR.nordic,
+    unavailable: (s) => {
+      const d = daysToLocal(s);
+      if (d === undefined) return 'No local elections here';
+      if (d > 150) return `The local campaign starts about five months out (${d} days to go)`;
+      if (playerParty(s) === 'IND') return 'Independents have no local lists to campaign for';
+      return null;
+    },
+    run: (s, rng) => {
+      const gain = localCampaign(s, 0.12 + skill(s, 'oration') * 0.02 + skill(s, 'charisma') * 0.015 + rng.next() * 0.08);
+      s.player.stats.localPopularity = Math.min(100, s.player.stats.localPopularity + 1);
+      s.player.stats.recognition = Math.min(100, s.player.stats.recognition + 0.5);
+      practise(s, 'oration', 1);
+      return gain > 0.001 ? `Your party's local vote +${gain.toFixed(2)} points nationally, and your own profile grows.` : 'You have done all a campaigner can: the local result now rests with the national mood.';
+    },
+  },
+  {
+    id: 'nomLobby', name: 'Work The Nomination Meeting', icon: '📋', category: 'Networking',
+    desc: 'Win over the delegates and members who rank your party’s list in your constituency.',
+    cost: () => ({ hours: 8, energy: 8, pc: 2 }), target: 'none',
+    hidden: () => !JUR.listPR,
+    unavailable: (s) => {
+      const me = player(s);
+      if (playerParty(s) === 'IND') return 'Independents stand no list';
+      if (!me.listRank) return 'You are not on a list';
+      if (Math.round(me.listRank) <= 1) return 'You already head the list';
+      if (s.writsIssued) return 'The lists are locked in for this election';
+      return null;
+    },
+    run: (s, rng) => {
+      const me = player(s);
+      const before = Math.round(me.listRank ?? 99);
+      const gain = 0.6 + skill(s, 'networking') * 0.1 + skill(s, 'persuasion') * 0.07 + rng.next() * 0.8;
+      me.nomPush = (me.nomPush ?? 0) + gain;
+      practise(s, 'networking', 1);
+      const e = SEAT_BY_ID[me.seatId ?? '']?.electorate;
+      rankLists(s, e);
+      const after = Math.round(me.listRank ?? before);
+      const won = e ? SEATS.filter((d) => d.electorate === e && s.seats[d.id].holder === me.party).length : 0;
+      const outlook = after <= won ? `Your party holds ${won} seats here: on that, you would be elected.` : `Your party holds ${won} seat${won === 1 ? '' : 's'} here: you need to climb ${after - won} more, or the party needs more votes.`;
+      return after < before ? `The delegates move you up the list from #${before} to #${after}. ${outlook}` : `You make your case to the delegates; you stay #${after} for now. ${outlook}`;
     },
   },
   {

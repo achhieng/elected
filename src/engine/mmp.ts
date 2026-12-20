@@ -4,6 +4,7 @@
 // rest of a party's entitlement comes from its list. A party that wins more electorates than it is
 // entitled to keeps them all, and the House grows by the difference (an overhang). Electorates won
 // by independents, or by parties that do not qualify, come off the 120 before the share-out.
+import { NORDIC_GOV, NORDIC_PARTIES } from '../data/nordic';
 import { isCoalition } from '../data/parties';
 import type { GameState } from './types';
 import { JUR } from './jur';
@@ -124,7 +125,7 @@ export const NZ_RIGHT = ['LIB', 'ACTNZ', 'ONP'];
  * that adopts MMP by law (Australia's, or a state's) splits Labor and the Greens from the Coalition.
  */
 export function mmpBlocs(): { left: string[]; right: string[] } {
-  const base = JUR.id === 'nz' ? { left: NZ_LEFT, right: NZ_RIGHT } : { left: ['ALP', 'GRN'], right: ['LIB', 'LNP', 'NAT', 'CLP'] };
+  const base = JUR.id === 'nz' ? { left: NZ_LEFT, right: NZ_RIGHT } : JUR.nordic ? { left: NORDIC_GOV[JUR.nordic].left, right: NORDIC_GOV[JUR.nordic].right } : { left: ['ALP', 'GRN'], right: ['LIB', 'LNP', 'NAT', 'CLP'] };
   const ids = Object.keys(BLOC_OF);
   if (!ids.length) return base;
   // parties that have chosen (or changed) their bloc
@@ -153,6 +154,7 @@ export function barOrder(parties: string[]): string[] {
 export function seatOrder(): string[] {
   const B = mmpBlocs();
   if (JUR.id === 'nz') return NZ_SEAT_ORDER;
+  if (JUR.nordic) return [...B.left.slice().reverse(), 'IND', 'OTH', ...nordicCentre(), ...B.right];
   return [...[...B.left].reverse(), 'IND', 'OTH', 'ONP', ...[...B.right].reverse()];
 }
 /**
@@ -211,4 +213,38 @@ export function seatSplit(s: Pick<GameState, 'seats'>, isList: (id: string) => b
     else r.elect++;
   }
   return out;
+}
+
+/** The Nordic parties outside both blocs (the Moderates in Denmark, Greenland's Naleraq). */
+export function nordicCentre(): string[] {
+  if (!JUR.nordic) return [];
+  const B = mmpBlocs();
+  return NORDIC_PARTIES[JUR.nordic].map((p) => p.id).filter((p) => !B.left.includes(p) && !B.right.includes(p));
+}
+/** Coalition-and-bloc politics: New Zealand under MMP, and the Nordic parliaments. */
+export const blocPolitics = () => !!JUR.mmp || !!JUR.nordic;
+
+/**
+ * The Nordic way of governing: the larger bloc's main party leads, usually in a minority. It takes into
+ * cabinet the partners it already had (if they are still in the bloc and the House), or else the next
+ * largest parties of its bloc until the cabinet holds about two-fifths of the House (at most three
+ * partners); the rest of its bloc supports it from outside.
+ */
+export function nordicCabinet(seats: Record<string, number>, side: 'left' | 'right', current?: { bloc: string; partners?: string[] }): { partners: string[]; support: string[] } {
+  const B = mmpBlocs();
+  const bloc = (side === 'left' ? B.left : B.right).filter((p) => (seats[p] ?? 0) > 0);
+  const lead = bloc[0];
+  const house = Object.values(seats).reduce((a, b) => a + b, 0);
+  const same = current && (current.bloc === 'labor') === (side === 'left');
+  let partners = same ? (current!.partners ?? []).filter((p) => (seats[p] ?? 0) > 0) : [];
+  if (!same || !partners.length) {
+    partners = [];
+    let n = seats[lead] ?? 0;
+    for (const p of bloc.slice(1).sort((a, b) => (seats[b] ?? 0) - (seats[a] ?? 0))) {
+      if (n >= house * 0.4 || partners.length >= 3) break;
+      partners.push(p);
+      n += seats[p] ?? 0;
+    }
+  }
+  return { partners, support: bloc.slice(1).filter((p) => !partners.includes(p)) };
 }

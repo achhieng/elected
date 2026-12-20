@@ -1,11 +1,11 @@
 // Which parliament the game is set in. Kept free of imports so any module can read it;
 // engine/jurisdiction.ts swaps the data (seats, map, parties, policies) to match.
-export type JurId = 'federal' | 'nsw' | 'vic' | 'qld' | 'wa' | 'sa' | 'tas' | 'act' | 'nt' | 'nz' | 'us' | 'usst' | 'ca' | 'caprov';
+export type JurId = 'federal' | 'nsw' | 'vic' | 'qld' | 'wa' | 'sa' | 'tas' | 'act' | 'nt' | 'nz' | 'us' | 'usst' | 'ca' | 'caprov' | 'no' | 'se' | 'dk';
 /** Every parliament of the Australia scenario, federal first. */
 export const JUR_IDS: JurId[] = ['federal', 'nsw', 'vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt'];
 /** The scenarios: a country, and the parliaments played in it. */
-export type Scenario = 'au' | 'nz' | 'us' | 'ca';
-export const scenarioOf = (j: JurId | undefined): Scenario => (j === 'nz' ? 'nz' : j === 'us' || j === 'usst' ? 'us' : j === 'ca' || j === 'caprov' ? 'ca' : 'au');
+export type Scenario = 'au' | 'nz' | 'us' | 'ca' | 'nordic';
+export const scenarioOf = (j: JurId | undefined): Scenario => (j === 'nz' ? 'nz' : j === 'us' || j === 'usst' ? 'us' : j === 'ca' || j === 'caprov' ? 'ca' : j === 'no' || j === 'se' || j === 'dk' ? 'nordic' : 'au');
 /** The state and territory parliaments. */
 export type StateJur = Exclude<JurId, 'federal'>;
 
@@ -82,6 +82,14 @@ export interface Jurisdiction {
   noTpp?: boolean;
   /** what a member of this house is called ("MP", "MPP", "MNA", "MHA", "MLA") */
   memberTitle?: string;
+  /** party-list proportional representation in multi-member constituencies (Norway, Sweden, Denmark):
+   *  the first divisor of the modified Sainte-Laguë count (1.4 in Norway, 1.2 in Sweden, 1 in Denmark),
+   *  the national threshold for a party's share of the levelling seats, a local threshold that also
+   *  qualifies a party in a constituency (Sweden's 12%), and whether the voters' personal votes reorder
+   *  the lists (Denmark's open lists) or the parties' nominations decide who is elected */
+  listPR?: { first: number; threshold: number; local?: number; open: boolean; system: string; levelling: number };
+  /** the Nordic countries: a coalition-and-bloc parliament with a national-language name for the house */
+  nordic?: 'no' | 'se' | 'dk';
 }
 
 const FEDERAL: Jurisdiction = {
@@ -175,7 +183,25 @@ const CAPROV: Jurisdiction = {
   house: 'Legislative Assembly', leader: 'Premier', governor: 'Lieutenant Governor', election: 'provincial election', baseLabel: '2025 provincial election', baseElection: '2025-02-27',
   govSince: '2018-06-29', upperSince: ['2025-02-27', '2025-02-27'], budgetMonth: 2, budgetDays: [16, 22], gdp: 1190, budgetBase: -1.2, memberTitle: 'MPP',
 };
-export const JURISDICTIONS: Record<JurId, Jurisdiction> = { federal: FEDERAL, nsw: NSW, vic: VIC, qld: QLD, wa: WA, sa: SA, tas: TAS, act: ACT, nt: NT, nz: NZ, us: US, usst: USST, ca: CA, caprov: CAPROV };
+/** Norway: the Storting, 169 representatives from 19 constituencies by list PR (modified Sainte-Laguë,
+ *  first divisor 1.4), 19 levelling seats; fixed four-year terms and no dissolution. */
+const NORDIC_BASE = { state: true, nsw: false, vic: false, qld: false, unicameral: true, territory: false, upperRegions: false, optionalPreferential: false, upper: 'Senate', upperShort: 'Senate', upperTotal: 0, upperVacancies: 0, leader: 'Prime Minister', election: 'general election', termYears: 4, nation: true, noTpp: true };
+const NO: Jurisdiction = {
+  ...NORDIC_BASE, id: 'no', hareClark: 9, code: 'NO', short: 'Norway', street: 'Løvebakken', commission: 'Norwegian Directorate of Elections', commissionShort: 'Valgdirektoratet', name: 'Norway', house: 'Storting',
+  governor: 'King', baseYear: 2025, baseElection: '2025-09-08', baseLabel: '2025 parliamentary election', govSince: '2025-02-04', upperSince: ['2025-09-08', '2025-09-08'], fixedTerm: true, budgetMonth: 9, budgetDays: [6, 12], gdp: 5300, budgetBase: 9.5,
+  currency: 'NOK ', memberTitle: 'MP', nordic: 'no', listPR: { first: 1.4, threshold: 4, open: false, system: 'Party-list proportional representation in 19 constituencies (the old counties)', levelling: 19 },
+};
+const SE: Jurisdiction = {
+  ...NORDIC_BASE, id: 'se', hareClark: 12, code: 'SE', short: 'Sweden', street: 'Helgeandsholmen', commission: 'Swedish Election Authority', commissionShort: 'Valmyndigheten', name: 'Sweden', house: 'Riksdag',
+  governor: 'Speaker', baseYear: 2026, baseElection: '2026-09-13', baseLabel: '2026 general election', govSince: '2026-11-30', upperSince: ['2026-09-28', '2026-09-28'], fixedTerm: true, budgetMonth: 8, budgetDays: [14, 20], gdp: 6700, budgetBase: -1.2,
+  currency: 'SEK ', memberTitle: 'MP', nordic: 'se', listPR: { first: 1.2, threshold: 4, local: 12, open: false, system: 'Party-list proportional representation in 29 constituencies, with personal votes', levelling: 39 },
+};
+const DK: Jurisdiction = {
+  ...NORDIC_BASE, id: 'dk', hareClark: 17, code: 'DK', short: 'Denmark', street: 'Christiansborg', commission: 'Ministry of the Interior (elections)', commissionShort: 'the Interior Ministry', name: 'Denmark', house: 'Folketing',
+  governor: 'King', baseYear: 2026, baseElection: '2026-03-24', baseLabel: '2026 general election', govSince: '2026-06-03', upperSince: ['2026-03-24', '2026-03-24'], fixedTerm: false, budgetMonth: 7, budgetDays: [25, 31], gdp: 2900, budgetBase: 1.5,
+  currency: 'DKK ', memberTitle: 'MP', nordic: 'dk', listPR: { first: 1, threshold: 2, open: true, system: 'Open-list proportional representation in ten multi-member constituencies, with Greenland and the Faroe Islands electing two members each', levelling: 40 },
+};
+export const JURISDICTIONS: Record<JurId, Jurisdiction> = { federal: FEDERAL, nsw: NSW, vic: VIC, qld: QLD, wa: WA, sa: SA, tas: TAS, act: ACT, nt: NT, nz: NZ, us: US, usst: USST, ca: CA, caprov: CAPROV, no: NO, se: SE, dk: DK };
 /** The Canadian province played in the Canada Province scenario (two-letter code). */
 export let CA_PROV_CODE = 'ON';
 export function setCaProvCode(code: string) {
@@ -281,16 +307,20 @@ export function statePollingDay(id: JurId, year: number) {
     // Canada: the third Monday in October four years on (15 October 2029); a province by its own rule
     case 'ca': return sameRuleIn('2029-10-15', year);
     case 'caprov': return sameRuleIn(CA_NEXT[CA_PROV_CODE] ?? '2029-10-15', year);
+    // Norway: the second Monday in September; Sweden: the second Sunday in September; Denmark: within four years
+    case 'no': return sameRuleIn('2029-09-10', year);
+    case 'se': return sameRuleIn('2030-09-08', year);
+    case 'dk': return year === 2030 ? '2030-03-12' : sameRuleIn('2030-03-12', year);
     default: return nswPollingDay(year);
   }
 }
 /** The first general election year after the game's base, per state. */
-export const FIRST_STATE_ELECTION: Partial<Record<JurId, number>> = { ca: 2029, caprov: 2029, us: 2026, nz: 2026, nsw: 2027, vic: 2026, qld: 2028, wa: 2029, sa: 2030, tas: 2029, act: 2028, nt: 2028 };
+export const FIRST_STATE_ELECTION: Partial<Record<JurId, number>> = { no: 2029, se: 2030, dk: 2030, ca: 2029, caprov: 2029, us: 2026, nz: 2026, nsw: 2027, vic: 2026, qld: 2028, wa: 2029, sa: 2030, tas: 2029, act: 2028, nt: 2028 };
 
 /** Each parliament's general election, by name. */
 export const ELECTION_NAME: Record<JurId, string> = {
   federal: 'Federal Election', nsw: 'NSW State Election', vic: 'Victorian State Election', qld: 'Queensland State Election', wa: 'WA State Election', sa: 'SA State Election',
-  tas: 'Tasmanian State Election', act: 'ACT Election', nt: 'NT Election', nz: 'New Zealand General Election', us: 'US General Election', usst: 'State Election', ca: 'Canadian Federal Election', caprov: 'Provincial Election',
+  tas: 'Tasmanian State Election', act: 'ACT Election', nt: 'NT Election', nz: 'New Zealand General Election', us: 'US General Election', usst: 'State Election', ca: 'Canadian Federal Election', caprov: 'Provincial Election', no: 'Norwegian Parliamentary Election', se: 'Swedish General Election', dk: 'Danish General Election',
 };
 /** The banner shown when a general election is called, in that parliament's colours. */
 export function calledBanner(jur: JurId, snap = false, date?: string) {
@@ -300,15 +330,15 @@ export function calledBanner(jur: JurId, snap = false, date?: string) {
 export const calledTitle = (jur: JurId, snap = false) => `⁠${snap ? 'Snap Election: ' : ''}The ${ELECTION_NAME[jur]} Has Been Called`;
 
 /** How a parliament's stories are labelled in another parliament's news and calendar. */
-export const JUR_TAG: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'Victoria', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmania', act: 'ACT', nt: 'NT', nz: 'New Zealand', us: 'United States', usst: 'State', ca: 'Canada', caprov: 'Province' };
+export const JUR_TAG: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'Victoria', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmania', act: 'ACT', nt: 'NT', nz: 'New Zealand', us: 'United States', usst: 'State', ca: 'Canada', caprov: 'Province', no: 'Norway', se: 'Sweden', dk: 'Denmark' };
 /** The short code a breaking leadership story is filed under ("VIC: …"). */
-export const NEWS_TAG: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'VIC', qld: 'QLD', wa: 'WA', sa: 'SA', tas: 'TAS', act: 'ACT', nt: 'NT', nz: 'NZ', us: 'US', usst: 'STATE', ca: 'CANADA', caprov: 'PROV' };
+export const NEWS_TAG: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'VIC', qld: 'QLD', wa: 'WA', sa: 'SA', tas: 'TAS', act: 'ACT', nt: 'NT', nz: 'NZ', us: 'US', usst: 'STATE', ca: 'CANADA', caprov: 'PROV', no: 'NORWAY', se: 'SWEDEN', dk: 'DENMARK' };
 /** A parliament as an adjective ("the Victorian campaign"). */
-export const JUR_ADJ: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'Victorian', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmanian', act: 'ACT', nt: 'Territory', nz: 'New Zealand', us: 'American', usst: 'State', ca: 'Federal', caprov: 'Provincial' };
+export const JUR_ADJ: Record<JurId, string> = { federal: 'Federal', nsw: 'NSW', vic: 'Victorian', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmanian', act: 'ACT', nt: 'Territory', nz: 'New Zealand', us: 'American', usst: 'State', ca: 'Federal', caprov: 'Provincial', no: 'Norwegian', se: 'Swedish', dk: 'Danish' };
 /** The word for a party branch in that parliament ("Campaign For Victorian Labor"). */
-export const STATE_WORD: Record<JurId, string> = { federal: 'Australian', nsw: 'NSW', vic: 'Victorian', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmanian', act: 'ACT', nt: 'Territory', nz: 'New Zealand', us: 'American', usst: 'State', ca: 'Canadian', caprov: 'Provincial' };
+export const STATE_WORD: Record<JurId, string> = { federal: 'Australian', nsw: 'NSW', vic: 'Victorian', qld: 'Queensland', wa: 'WA', sa: 'SA', tas: 'Tasmanian', act: 'ACT', nt: 'Territory', nz: 'New Zealand', us: 'American', usst: 'State', ca: 'Canadian', caprov: 'Provincial', no: 'Norwegian', se: 'Swedish', dk: 'Danish' };
 /** A parliament's general election in a phrase ("the Victoria state election", "the ACT election"). */
-export const electionPhrase = (j: JurId) => (j === 'federal' || j === 'ca' ? 'federal election' : j === 'caprov' ? `${JURISDICTIONS.caprov.name} provincial election` : j === 'usst' ? `${JURISDICTIONS.usst.name} state election` : j === 'nz' || j === 'us' ? 'general election' : JURISDICTIONS[j].territory ? `${JUR_ADJ[j] === 'Territory' ? 'Northern Territory' : JUR_ADJ[j]} election` : `${placeName(j)} state election`);
+export const electionPhrase = (j: JurId) => (j === 'federal' || j === 'ca' ? 'federal election' : j === 'caprov' ? `${JURISDICTIONS.caprov.name} provincial election` : j === 'usst' ? `${JURISDICTIONS.usst.name} state election` : j === 'nz' || j === 'us' || j === 'se' || j === 'dk' ? 'general election' : j === 'no' ? 'parliamentary election' : JURISDICTIONS[j].territory ? `${JUR_ADJ[j] === 'Territory' ? 'Northern Territory' : JUR_ADJ[j]} election` : `${placeName(j)} state election`);
 /** The head of government's title in a parliament. */
 export const leaderTitle = (j: JurId) => JURISDICTIONS[j].leader;
 /** What the general election elects, for calendars ("state election (House of Assembly and half the Legislative Council)"). */
@@ -316,6 +346,9 @@ export function electionScope(j: JurId) {
   if (j === 'federal') return 'election (House and half-Senate)';
   if (j === 'nz') return 'general election (House of Representatives, by MMP)';
   if (j === 'ca') return 'federal election (the House of Commons)';
+  if (j === 'no') return 'parliamentary election (the Storting, by list PR)';
+  if (j === 'se') return 'general election (the Riksdag, by list PR, with the regional and municipal elections)';
+  if (j === 'dk') return 'general election (the Folketing, by list PR)';
   if (j === 'caprov') return `provincial election (the ${JURISDICTIONS.caprov.house})`;
   if (j === 'us') return 'general election (the House, a third of the Senate, governors; the President every four years)';
   if (j === 'usst') return `state election (the ${JURISDICTIONS.usst.house}${JURISDICTIONS.usst.unicameral ? '' : ` and part of the ${JURISDICTIONS.usst.upper}`}; the Governor in some years)`;
@@ -324,7 +357,7 @@ export function electionScope(j: JurId) {
   return `${J.election} (${J.house}${upper})`;
 }
 /** The name for the Liberal–National side in a parliament ("the LNP" in Queensland, "the CLP" in the Territory). */
-export const COAL_NAME: Record<JurId, string> = { federal: 'Coalition', nsw: 'Coalition', vic: 'Coalition', qld: 'LNP', wa: 'Liberal–National', sa: 'Liberals', tas: 'Liberals', act: 'Liberals', nt: 'CLP', nz: 'National', us: 'Republicans', usst: 'Republicans', ca: 'Conservatives', caprov: 'Conservatives' };
+export const COAL_NAME: Record<JurId, string> = { federal: 'Coalition', nsw: 'Coalition', vic: 'Coalition', qld: 'LNP', wa: 'Liberal–National', sa: 'Liberals', tas: 'Liberals', act: 'Liberals', nt: 'CLP', nz: 'National', us: 'Republicans', usst: 'Republicans', ca: 'Conservatives', caprov: 'Conservatives', no: 'Progress', se: 'Moderates', dk: 'Venstre' };
 /** The number of the current parliament at the base election (the 58th Parliament of NSW ...). */
 export const PARLIAMENT_NO: Partial<Record<string, number>> = { nz: 54, nsw: 58, vic: 60, qld: 58, wa: 42, sa: 56, tas: 52, act: 11, nt: 15, 'wa-2021': 41, 'sa-2022': 55 };
 /** Labor's two-party swing at the base election, where one was published. */
@@ -339,12 +372,12 @@ export function budgetWhen(j: JurId) {
 /** The government's formal name, as the Budget papers carry it. */
 export const GOV_NAME: Record<JurId, string> = {
   federal: 'Commonwealth of Australia', nsw: 'New South Wales Government', vic: 'Victorian Government', qld: 'Queensland Government', wa: 'Government of Western Australia',
-  sa: 'Government of South Australia', tas: 'Tasmanian Government', act: 'ACT Government', nt: 'Northern Territory Government', nz: 'New Zealand Government', us: 'United States Government', usst: 'State Government', ca: 'Government of Canada', caprov: 'Provincial Government',
+  sa: 'Government of South Australia', tas: 'Tasmanian Government', act: 'ACT Government', nt: 'Northern Territory Government', nz: 'New Zealand Government', us: 'United States Government', usst: 'State Government', ca: 'Government of Canada', caprov: 'Provincial Government', no: 'Government of Norway', se: 'Government of Sweden', dk: 'Government of Denmark',
 };
 /** Days before polling day the campaign formally starts (NSW 60; the writs elsewhere). */
-export const CAMPAIGN_DAYS = (j: JurId) => (j === 'nsw' ? 60 : j === 'federal' ? 36 : j === 'nz' ? 42 : j === 'us' || j === 'usst' ? 63 : j === 'ca' ? 37 : j === 'caprov' ? 29 : 40);
+export const CAMPAIGN_DAYS = (j: JurId) => (j === 'nsw' ? 60 : j === 'federal' ? 36 : j === 'nz' ? 42 : j === 'us' || j === 'usst' ? 63 : j === 'ca' ? 37 : j === 'caprov' ? 29 : j === 'dk' ? 21 : j === 'no' || j === 'se' ? 42 : 40);
 /** The debt (% of the economy) voters in each state are used to before it starts to worry them. */
-const DEBT_COMFORT: Partial<Record<JurId, number>> = { ca: 45, caprov: 30, us: 100, usst: 15, nz: 45, nsw: 20, vic: 24, qld: 12, wa: 9, sa: 20, tas: 17, act: 22, nt: 36 };
+const DEBT_COMFORT: Partial<Record<JurId, number>> = { no: 30, se: 40, dk: 40, ca: 45, caprov: 30, us: 100, usst: 15, nz: 45, nsw: 20, vic: 24, qld: 12, wa: 9, sa: 20, tas: 17, act: 22, nt: 36 };
 export const debtComfort = (j: JurId = JUR.id) => DEBT_COMFORT[j] ?? 20;
 /** The time zone a state counts its votes in, on a date (daylight saving from October to early April). */
 export function localZone(j: JurId, date: string) {
@@ -361,6 +394,9 @@ export function localZone(j: JurId, date: string) {
       if (z === 'C' && CA_PROV_CODE === 'SK') return 'CST';
       return `${z}${dst ? 'D' : 'S'}T`;
     }
+    case 'no':
+    case 'se':
+    case 'dk': return date.slice(5, 7) >= '04' && date.slice(5, 10) < '10-26' ? 'CEST' : 'CET';
     case 'qld': return 'AEST';
     case 'wa': return 'AWST';
     case 'nt': return 'ACST';
@@ -369,7 +405,7 @@ export function localZone(j: JurId, date: string) {
   }
 }
 /** The short label for the Liberal–National side in a parliament's tallies. */
-export const COAL_SHORT: Record<JurId, string> = { federal: 'L/NP', nsw: 'L/NP', vic: 'L/NP', qld: 'LNP', wa: 'L/NP', sa: 'LIB', tas: 'LIB', act: 'LIB', nt: 'CLP', nz: 'NAT', us: 'REP', usst: 'REP', ca: 'CPC', caprov: 'PC' };
+export const COAL_SHORT: Record<JurId, string> = { federal: 'L/NP', nsw: 'L/NP', vic: 'L/NP', qld: 'LNP', wa: 'L/NP', sa: 'LIB', tas: 'LIB', act: 'LIB', nt: 'CLP', nz: 'NAT', us: 'REP', usst: 'REP', ca: 'CPC', caprov: 'PC', no: 'FrP', se: 'M', dk: 'V' };
 /** The party whose colours the Liberal–National side wears in a parliament (the LNP, the CLP, the Liberals). */
 export const coalParty = (j: JurId = JUR.id) => (j === 'qld' ? 'LNP' : j === 'nt' ? 'CLP' : 'LIB');
 
@@ -381,5 +417,7 @@ export function seatKind(id: JurId = JUR.id): { one: string; many: string } {
   if (id === 'us') return { one: 'Congressional District', many: 'Congressional Districts' };
   if (id === 'usst') return { one: 'District', many: 'Districts' };
   if (id === 'ca' || id === 'caprov') return { one: 'Riding', many: 'Ridings' };
+  if (id === 'no' || id === 'se') return { one: 'Constituency', many: 'Constituencies' };
+  if (id === 'dk') return { one: 'Multi-member Constituency', many: 'Multi-member Constituencies' };
   return { one: 'Electoral District', many: 'Electoral Districts' };
 }

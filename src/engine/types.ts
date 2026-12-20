@@ -92,6 +92,10 @@ export type PersonKind = 'politician' | 'candidate' | 'aspirant' | 'journalist' 
 
 export interface Person {
   id: string;
+  /** list PR (Norway, Sweden, Denmark): the candidate's position on their party's list in their constituency */
+  listRank?: number;
+  /** list PR: how hard the candidate has worked the nomination meetings this cycle (raises their list position) */
+  nomPush?: number;
   first: string;
   last: string;
   gender: 'Female' | 'Male' | 'Non-binary';
@@ -728,6 +732,8 @@ export interface Negotiation {
 }
 
 export interface GameState {
+  /** the Nordic local elections: their results and the next date */
+  local?: import('./localElections').LocalState;
   /** the United States: the President, the governors and the statewide races */
   us?: import('./usa').UsData;
   /** the United States: the statewide and presidential primaries, and the player's primary campaign */

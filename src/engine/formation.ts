@@ -11,12 +11,14 @@
 // The first sitting: the House elects its Speaker, then votes on a motion of confidence in the new
 // government. If that fails the Governor-General (or Governor) sends for the Leader of the
 // Opposition if they can command the House; otherwise Parliament is dissolved for a snap election.
+import { blocPolitics } from './mmp';
+import { NORDIC_GOV } from '../data/nordic';
 import { SEATS, SEAT_BY_ID, MAJORITY, lastFederal, coalitionSeats } from './model';
 import { addHistory, fullName } from './people';
 import { clamp, isLeader, log, msg, news, partyName, player, withRng } from './helpers';
 import { ideologyOf, ideologyDistance } from './ideology';
 import { isCoalition } from '../data/parties';
-import { mmpBlocs } from './mmp';
+import { mmpBlocs, nordicCabinet } from './mmp';
 import { JUR } from './jur';
 import { addDays } from './setup';
 import { formGovernment } from './election';
@@ -113,7 +115,7 @@ const sideOfLead = (s: GameState): Side => (s.government.bloc === 'labor' ? 'lef
 export function playerSide(s: GameState): Side | undefined {
   const me = player(s);
   if (!isMember(s, me)) return undefined;
-  if (JUR.mmp) {
+  if (blocPolitics()) {
     const B = mmpBlocs();
     if (B.left.includes(me.party) && me.party === B.left[0]) return 'left';
     if (B.right.includes(me.party) && me.party === B.right[0]) return 'right';
@@ -139,10 +141,10 @@ export function startFormation(s: GameState, rng: Rng) {
   const rec = lastFederal(s)!;
   const seats = rec.partySeats;
   const house = Object.values(seats).reduce((a, b) => a + b, 0);
-  const majority = JUR.mmp ? Math.floor(house / 2) + 1 : MAJORITY;
+  const majority = blocPolitics() ? Math.floor(house / 2) + 1 : MAJORITY;
   const B = mmpBlocs();
-  const inLeft = (p: string) => (JUR.mmp ? B.left.includes(p) : p === 'ALP');
-  const inRight = (p: string) => (JUR.mmp ? B.right.includes(p) : isCoalition(p));
+  const inLeft = (p: string) => (blocPolitics() ? B.left.includes(p) : p === 'ALP');
+  const inRight = (p: string) => (blocPolitics() ? B.right.includes(p) : isCoalition(p));
   const base = { left: 0, right: 0 } as Record<Side, number>;
   for (const [p, n] of Object.entries(seats)) {
     if (inLeft(p)) base.left += n;
@@ -217,7 +219,7 @@ export function unitVerdict(s: GameState, u: FormationUnit): { side: Side | 'non
   const best = l.score >= r.score ? { side: 'left' as Side, ...l } : { side: 'right' as Side, ...r };
   if (best.score < 1.4) return { side: 'none', kind: 'none' };
   // a party bigger than the side it leans to will not prop that side up as its junior partner
-  if (!JUR.mmp && u.seats > f.base[best.side]) {
+  if (!blocPolitics() && u.seats > f.base[best.side]) {
     const alt = best.side === 'left' ? r : l;
     const altSide: Side = best.side === 'left' ? 'right' : 'left';
     if (u.seats <= f.base[altSide] && alt.score >= 1.4) return { side: altSide, kind: 'cs' };
@@ -241,7 +243,7 @@ function aiOffers(s: GameState, side: Side) {
       .sort((a, b) => b.a - a.a)
       .slice(0, need > 0 ? 2 : 1)
       .map((x) => x.id);
-    const coalition = JUR.mmp && u.seats >= 4 && need > 0;
+    const coalition = blocPolitics() && u.seats >= 4 && need > 0;
     (f.offers[u.id] = f.offers[u.id] ?? {})[side] = { kind: coalition ? 'coalition' : 'cs', items: coalition ? [...items, 'min1', ...(u.seats >= 8 ? ['min2'] : [])] : items };
   }
 }
@@ -275,8 +277,8 @@ export function declarePosition(s: GameState, side: Side | 'none', kind: Kind, d
   f.myChoice = { side, kind: side === 'none' ? 'none' : kind, demands: demands.slice(0, 4) };
   return side === 'none' ? 'You will sit on the crossbench and judge each bill on its merits.' : `You will ${kind === 'coalition' ? 'join' : 'give confidence and supply to'} the ${side === 'left' ? leftName(s) : rightName(s)} side${demands.length ? `, in return for ${demands.map((d) => ITEM(d)?.name.toLowerCase()).filter(Boolean).join(', ')}` : ''}.`;
 }
-export const leftName = (s: GameState) => (JUR.mmp ? 'Left' : partyName(s, 'ALP'));
-export const rightName = (s: GameState) => (JUR.mmp ? 'Right' : 'Coalition');
+export const leftName = (s: GameState) => (JUR.nordic ? NORDIC_GOV[JUR.nordic].leftName : JUR.mmp ? 'Left' : partyName(s, 'ALP'));
+export const rightName = (s: GameState) => (JUR.nordic ? NORDIC_GOV[JUR.nordic].rightName : JUR.mmp ? 'Right' : JUR.noTpp ? partyName(s, 'LIB') : 'Coalition');
 
 /** Where everyone ends up if the talks end now: each side's total. */
 export function projection(s: GameState) {
@@ -343,12 +345,15 @@ function installGovernment(s: GameState, rng: Rng, side: Side) {
   const units = f ? f.units.filter((u) => u.side === side) : [];
   const B = mmpBlocs();
   const seats = lastFederal(s)!.partySeats;
-  const blocPartners = JUR.mmp ? (side === 'left' ? B.left : B.right).slice(1).filter((p) => (seats[p] ?? 0) > 0) : [];
+  const nc = JUR.nordic ? nordicCabinet(seats, side, s.government) : undefined;
+  const blocPartners = nc ? nc.partners : blocPolitics() ? (side === 'left' ? B.left : B.right).slice(1).filter((p) => (seats[p] ?? 0) > 0) : [];
   const coalitionUnits = units.filter((u) => u.kind === 'coalition' && u.party !== 'IND').map((u) => u.party);
-  const conf = units.filter((u) => u.kind === 'cs' || u.party === 'IND').flatMap((u) => u.members);
+  // the Nordic bloc parties outside cabinet support the government from the floor
+  const blocSupport = nc ? SEATS.filter((d) => nc.support.includes(s.seats[d.id].holder)).map((d) => s.seats[d.id].memberId) : [];
+  const conf = [...units.filter((u) => u.kind === 'cs' || u.party === 'IND').flatMap((u) => u.members), ...blocSupport];
   const total = (f?.base[side] ?? 0) + units.reduce((a, u) => a + u.seats, 0);
   const majority = f?.majority ?? MAJORITY;
-  const csSeats = units.filter((u) => u.kind !== 'coalition' || u.party === 'IND').reduce((a, u) => a + u.seats, 0);
+  const csSeats = units.filter((u) => u.kind !== 'coalition' || u.party === 'IND').reduce((a, u) => a + u.seats, 0) + (nc ? nc.support.reduce((a, p) => a + (seats[p] ?? 0), 0) : 0);
   formGovernment(s, rng, bloc, total - csSeats >= majority ? 'majority' : 'minority', conf, [...blocPartners, ...coalitionUnits]);
   // the deals: extra Cabinet posts, the Speaker's chair
   const extra: Record<string, number> = {};
@@ -440,6 +445,11 @@ export function openParliament(s: GameState, rng: Rng) {
   };
   s.firstSitting = sitting;
   if (sp) log(s, { kind: 'world', text: `The ${JUR.house} elected ${fullName(sp)} Speaker${contested ? ` (${sitting.speakerVotes!.for}–${sitting.speakerVotes!.against})` : ' unopposed'}` });
+  // the Nordic parliaments: negative parliamentarism. A government stands unless a majority votes against it
+  if (JUR.nordic && c.noes < Math.floor(houseN / 2) + 1) {
+    c.passed = true;
+    sitting.confidence = c;
+  }
   if (c.passed) {
     log(s, { kind: 'election', text: `The ${JUR.house} expressed confidence in the new government, ${c.ayes}–${c.noes}${c.abstain ? ` with ${c.abstain} abstaining` : ''}` });
     return;
@@ -460,6 +470,11 @@ export function openParliament(s: GameState, rng: Rng) {
     news(s, { outlet: 'Commonwealth Broadcasting Service', headline: `${JUR.governor} commissions ${fullName(s.people[s.government.pmId])} after the government falls`, tone: 'neutral' });
     log(s, { kind: 'election', text: `The ${JUR.governor} commissioned ${fullName(s.people[s.government.pmId])}, who won a confidence vote ${c2.ayes}–${c2.noes}` });
     if (c2.passed) return;
+  }
+  // Norway's Storting cannot be dissolved, and a Nordic minority government is tolerated: the larger side governs
+  if (JUR.nordic) {
+    log(s, { kind: 'election', text: `No majority voted the government out: it governs as a minority, seeking support vote by vote` });
+    return;
   }
   sitting.outcome = 'dissolved';
   sitting.snap = true;

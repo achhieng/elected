@@ -1,6 +1,8 @@
 // How a multi-member electorate (Hare-Clark, or STV after a reform) is shaping up: each party's
 // vote in quotas, the seats it is projected to win, its ticket ranked by personal vote, and where
 // the player stands on their own party's ticket.
+import { JUR } from './jur';
+import { listRankOf } from './listpr';
 import { SEATS, SEAT_BY_ID, personalScore } from './model';
 import type { GameState } from './types';
 
@@ -31,7 +33,8 @@ export function hcOutlook(g: GameState, seatId: string, proj: Proj): HcOutlook |
   if (!d?.electorate) return undefined;
   const places = SEATS.filter((x) => x.electorate === d.electorate);
   const k = places.length;
-  const Q = 100 / (k + 1);
+  // list PR has no quota: a seat's worth of the vote is about a k-th of it
+  const Q = JUR.listPR ? 100 / k : 100 / (k + 1);
   const prim = proj[places[0].id]?.prim ?? {};
   const seats: Record<string, number> = {};
   for (const x of places) if (proj[x.id]) seats[proj[x.id].winner] = (seats[proj[x.id].winner] ?? 0) + 1;
@@ -40,7 +43,9 @@ export function hcOutlook(g: GameState, seatId: string, proj: Proj): HcOutlook |
   for (const party of parties) {
     const seen = new Set<string>();
     const rows: HcTicketRow[] = [];
-    for (const x of [...places].sort((a, b) => personalScore(g, b.id, party) - personalScore(g, a.id, party))) {
+    // list PR: the list order (Denmark's open lists: the personal votes, the list order behind them)
+    const order = (id: string) => (JUR.listPR ? (JUR.listPR.open ? personalScore(g, id, party) - listRankOf(g, id, party) * 0.35 : -listRankOf(g, id, party) * 10) : personalScore(g, id, party));
+    for (const x of [...places].sort((a, b) => order(b.id) - order(a.id))) {
       const pid = g.seats[x.id].candidates[party];
       if (!pid || seen.has(pid) || !g.people[pid]) continue;
       seen.add(pid);

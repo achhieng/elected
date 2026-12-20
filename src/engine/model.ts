@@ -7,6 +7,7 @@ import type { JurId } from './jur';
 import seatsJson from '../data/seats.json';
 import { SEAT_LISTS, STATE_CODE } from '../data/allSeats';
 import { fringeVote } from '../data/fringe';
+import { listPRCount, listRankOf, setElectorateLookup } from './listpr';
 import { JUR, nswExhaust } from './jur';
 import { blocOf, isCoalition, OWN_POLL, OWN_TPP, PRIMARY_2025, type PollBloc } from '../data/parties';
 import { seatAffinity } from './newParty';
@@ -199,6 +200,7 @@ export interface ModelOpts {
   nationalOverride?: Record<PollBloc, number>;
 }
 
+setElectorateLookup((id) => SEAT_BY_ID[id]?.electorate);
 /** The members' places in a Hare-Clark electorate (every seat of the electorate a place belongs to). */
 export function electorateSeats(seatId: string): SeatData[] {
   const e = SEAT_BY_ID[seatId]?.electorate;
@@ -339,6 +341,10 @@ function localFlow(f: FlowFn, boost?: Record<string, number>): FlowFn {
  * is excluded and its votes flow on by preference. Returns the parties elected, the biggest
  * delegations first, and how close the last place was.
  */
+/** The count of a multi-member constituency: list PR (the Nordic countries) or Hare-Clark. */
+export function multiCount(prim: Record<string, number>, k: number, flow: FlowFn, national?: Record<string, number>) {
+  return JUR.listPR ? listPRCount(prim, k, national) : hareClarkCount(prim, k, flow);
+}
 export function hareClarkCount(prim: Record<string, number>, k: number, flow: FlowFn) {
   const total = Object.values(prim).reduce((a, b) => a + Math.max(0, b), 0) || 1;
   const Q = total / (k + 1);
@@ -382,7 +388,7 @@ function hareClarkOutcome(state: Pick<GameState, 'parties' | 'deals' | 'seats'>,
   const k = d.members ?? JUR.hareClark;
   const adj = state.seats[seatId]?.calib?.hc;
   const p2 = adj ? norm(Object.fromEntries(Object.entries(prim).map(([p, v]) => [p, Math.max(0.01, v + (adj[p] ?? 0))]))) : prim;
-  const c = hareClarkCount(p2, k, f);
+  const c = multiCount(p2, k, f, (state as Partial<GameState>).national?.primary as Record<string, number> | undefined);
   // which of the party's candidates take its seats: the sitting members first, then the
   // strongest (Hare-Clark ballots rotate candidates, so personal votes decide it)
   const assign = hareClarkAssign(state, d.electorate!, c.count);
@@ -465,7 +471,9 @@ export function hareClarkAssign(state: Pick<GameState, 'seats'>, electorate: str
   }
   const free = new Set(places);
   for (const party of parties) {
-    const best = [...free].sort((a, b) => personalScore(state, b, party) - personalScore(state, a, party) || a.localeCompare(b)).slice(0, count[party]);
+    // a party keeps the places it already holds first, then its strongest candidates' places
+    const keep = (id: string) => (state.seats[id]?.holder === party ? 50 : 0);
+    const best = [...free].sort((a, b) => personalScore(state, b, party) + keep(b) - personalScore(state, a, party) - keep(a) || a.localeCompare(b)).slice(0, count[party]);
     for (const id of best) {
       out[id] = party;
       free.delete(id);
@@ -489,7 +497,9 @@ export function hareClarkPeople(state: Pick<GameState, 'seats'>, electorate: str
       const pid = state.seats[id]?.candidates[party];
       if (!pid || seen.has(pid)) continue;
       seen.add(pid);
-      cands.push({ id: pid, score: personalScore(state, id, party), place: id });
+      // list PR: the list order decides (Denmark's open lists: the personal votes, with the list order behind them)
+      const score = JUR.listPR ? (JUR.listPR.open ? personalScore(state, id, party) - listRankOf(state, id, party) * 0.35 : -listRankOf(state, id, party) * 10 + personalScore(state, id, party) * 0.01) : personalScore(state, id, party);
+      cands.push({ id: pid, score, place: id });
     }
     const top = cands.sort((a, b) => b.score - a.score || a.place.localeCompare(b.place)).slice(0, won.length);
     const free = won.filter((id) => !top.some((c) => c.place === id));
@@ -635,7 +645,7 @@ export function calibrate(state: GameState) {
       const base = state.seats[data.id].memberId ? modelPrimaries(state, data.id) : data.primaries;
       for (let i = 0; i < 80; i++) {
         const p2 = norm(Object.fromEntries(Object.entries(base).map(([p, v]) => [p, Math.max(0.01, v + (adj[p] ?? 0))])));
-        const got = hareClarkCount(p2, data.members ?? JUR.hareClark, flow).count;
+        const got = multiCount(p2, data.members ?? JUR.hareClark, flow).count;
         const keys = new Set([...Object.keys(want), ...Object.keys(got)]);
         const over = [...keys].filter((p) => (got[p] ?? 0) > (want[p] ?? 0));
         const under = [...keys].filter((p) => (got[p] ?? 0) < (want[p] ?? 0));

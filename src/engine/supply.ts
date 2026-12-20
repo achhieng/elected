@@ -9,6 +9,7 @@
 // blockers' resolve wears down. If supply has still not passed when the money runs out, the
 // Governor-General dismisses the government, commissions the Leader of the Opposition as caretaker
 // on condition of an immediate election, and dissolves Parliament.
+import { blocPolitics } from './mmp';
 import { usShutdown } from './usa';
 import { JUR } from './jur';
 import { addDays, fmtDate } from './setup';
@@ -200,7 +201,7 @@ function dismissal(s: GameState, rng: Rng, c: SupplyCrisis) {
   end(s, c, `The ${gg()} dismissed the government and called an election. ${opp ? fullName(opp) : 'The Leader of the Opposition'} leads a caretaker government until polling day.`);
   // the caretaker government, then the dissolution
   const bloc = s.government.bloc === 'labor' ? 'coalition' : 'labor';
-  if (!JUR.mmp) formGovernment(s, rng, bloc, 'minority', []);
+  if (!blocPolitics()) formGovernment(s, rng, bloc, 'minority', []);
   dissolveParliament(s, `supply in the ${c.where} (the ${gg()} dismissed the government)`);
   // the dismissed side is fired up; voters split
   pressure(s, s.government.bloc === 'labor' ? 'COAL' : 'ALP', 0.3, 'Supply crisis');
@@ -377,7 +378,7 @@ function gotoGG(s: GameState, rng: Rng, c: SupplyCrisis, lostConfidence: boolean
   const opp = s.people[s.government.oppLeaderId];
   const recent = (new Date(s.date).getTime() - new Date(s.government.since).getTime()) / DAY < 200;
   // early in a hung parliament, the Governor-General can find another government rather than call an election
-  if (isMinority(s) && recent && opp && !JUR.mmp && rng.chance(0.5)) {
+  if (isMinority(s) && recent && opp && !blocPolitics() && rng.chance(0.5)) {
     note(s, c, 'gg', gg(), `Declined to dissolve Parliament so soon after an election, and sent for ${fullName(opp)} to see whether they can command the House.`, 'bad');
     end(s, c, `The ${gg()} refused a dissolution and commissioned ${fullName(opp)}, who won the confidence of the House.`);
     formGovernment(s, rng, s.government.bloc === 'labor' ? 'coalition' : 'labor', 'minority', s.government.confidence ?? []);

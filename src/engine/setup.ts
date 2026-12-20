@@ -1,3 +1,5 @@
+import { localOf } from './localElections';
+import { rankLists } from './listpr';
 import { allocateCoalition } from './coalition';
 import { electSpeaker } from './speaker';
 import { DIRECTIONS, ensurePartyPlatform, startPolling } from './newParty';
@@ -95,6 +97,9 @@ export const STATE_STARTS: Partial<Record<JurId, { year: string; campaign: strin
   nz: { year: '2026-01-05', campaign: '2026-09-21' },
   us: { year: '2026-01-05', campaign: '2026-09-01' },
   ca: { year: '2029-01-01', campaign: '2029-08-20' },
+  no: { year: '2029-01-01', campaign: '2029-07-30' },
+  se: { year: '2030-01-07', campaign: '2030-07-27' },
+  dk: { year: '2029-07-02', campaign: '2030-02-19' },
 };
 /** Start dates and polling day for each parliament: NSW votes on 27 March 2027, Victoria on 28 November 2026. */
 export function setStartDates(id: JurId) {
@@ -103,6 +108,8 @@ export function setStartDates(id: JurId) {
   // Canada: the House of Commons from January 2025 (Trudeau's last weeks) or now; the provinces from now
   if (id === 'ca') Object.assign(START_DATES, { jan2025: WORLD_START, term: '2027-01-04', ...st });
   else if (id === 'caprov') Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
+  // the Nordic parliaments: as they stand in December 2026
+  else if (id === 'no' || id === 'se' || id === 'dk') Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
   else if (st) Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', ...st });
   else Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', year: '2028-01-03', campaign: '2028-04-10' });
   FIRST_ELECTION = id === 'federal' ? '2028-05-20' : statePollingDay(id, FIRST_STATE_ELECTION[id] ?? 2027);
@@ -287,6 +294,12 @@ export function newGame(cfgIn: CreatorConfig): GameState {
   let cfg = cfgIn;
   // a sitting list MP takes one of the party's list places (the generated list MP there makes way)
   const sittingRole = ['backbencher', 'frontbencher', 'leader'].includes(cfg.role);
+  // a multi-member constituency: a sitting member takes one of the places their party holds there
+  const el = SEAT_BY_ID[cfg.seatId]?.electorate;
+  if (sittingRole && el && SEAT_BY_ID[cfg.seatId].holder !== cfg.party) {
+    const place = SEATS.find((d) => d.electorate === el && d.holder === cfg.party);
+    if (place) cfg = { ...cfg, seatId: place.id };
+  }
   if (cfg.listOnly && sittingRole && JUR.mmp) {
     const place = SEATS.find((d) => d.list && d.holder === cfg.party);
     if (place) cfg = { ...cfg, seatId: place.id };
@@ -436,7 +449,9 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     if (byElection) m.firstElected = +byElection.slice(0, 4);
     // Canada: the real member for the riding (as the House or the legislature lists them)
     const real = statePre && JUR.id === 'ca' ? CA_PRE[d.id]?.m ?? undefined : (d as { member?: string }).member;
-    if (JUR.canada && real) nameAs(m, real, rng);
+    if ((JUR.canada || JUR.nordic) && real) nameAs(m, real, rng);
+    // list PR: the member's place on their party's list in the constituency
+    if (JUR.listPR) m.listRank = (d as { listRank?: number }).listRank ?? 1;
     s.memberId = m.id;
     s.firstTermHolder = m.firstElected >= by;
     if (d.list) addHistory(m, JUR.baseElection, `Elected as a ${parties[s.holder]?.name ?? s.holder} list MP at the ${JUR.baseLabel}`);
@@ -465,7 +480,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     return p;
   };
   // Canada: the real leaders, by name (a leader without a seat leads from outside the House)
-  const caLead = JUR.canada ? (statePre && JUR.id === 'ca' ? CA_LEADERS_JAN2025 : pack().leaders ?? {}) : undefined;
+  const caLead = JUR.canada || JUR.nordic ? (statePre && JUR.id === 'ca' ? CA_LEADERS_JAN2025 : pack().leaders ?? {}) : undefined;
   const caLeader = (party: string, fallback: () => Person) => {
     const name = caLead?.[party];
     if (!name) return fallback();
@@ -481,7 +496,8 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   const coalMps = mpsOf(['LIB', 'LNP', 'CLP']);
   // a state that starts with a Coalition government (Queensland: the LNP since October 2024)
   const coalGov = JUR.state && pack().government === 'coalition';
-  const govMps = coalGov ? (JUR.mmp ? [...coalMps, ...mpsOf(['ACTNZ', 'ONP'])] : coalMps) : alpMps;
+  const nordicPartners: string[] = JUR.nordic ? ((pack() as unknown as { partners?: string[] }).partners ?? []) : [];
+  const govMps = coalGov ? (JUR.mmp ? [...coalMps, ...mpsOf(['ACTNZ', 'ONP'])] : [...coalMps, ...mpsOf(nordicPartners)]) : [...alpMps, ...mpsOf(nordicPartners)];
   const oppMps = coalGov ? alpMps : coalMps;
   const safe = alpMps.filter((p) => SEAT_BY_ID[p.seatId!].tppAlp > 58);
   // the Prime Minister leads the largest governing party (a coalition partner's MPs serve under them)
@@ -495,7 +511,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   if (!coalGov && opp.party !== 'LIB') state.leaders[opp.party] = opp.id;
   const natMps = mpsOf('NAT');
   if (natMps.length) setLeader('NAT', best(natMps), 'Leader of The Nationals');
-  if (JUR.canada) {
+  if (JUR.canada || JUR.nordic) {
     // the other parties' leaders: their member who leads, or the leader outside the House
     for (const party of pack().inPlay) {
       if (party === 'ALP' || party === 'LIB' || party === 'IND' || !state.parties[party]) continue;
@@ -555,7 +571,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   const deputy = (party: string | string[], exclude: string) => best(mpsOf(party).filter((p) => p.id !== exclude));
   const partyDeputy = deputy(coalGov ? ['LIB', 'LNP', 'CLP'] : 'ALP', pm.id);
   // New Zealand's coalition: the Deputy Prime Minister is the leader of a partner party (ACT's, from 2025)
-  const partnerLeader = JUR.mmp ? state.people[state.leaders[coalGov ? 'ACTNZ' : 'GRN']] : undefined;
+  const partnerLeader = JUR.mmp ? state.people[state.leaders[coalGov ? 'ACTNZ' : 'GRN']] : nordicPartners.length ? state.people[state.leaders[nordicPartners[0]]] : undefined;
   const dpm = partnerLeader ?? partyDeputy;
   dpm.office = 'Deputy Prime Minister';
   if (partnerLeader) partyDeputy.office = `Deputy Leader of the ${state.parties[pm.party]?.short ?? 'Government'} Party`;
@@ -586,11 +602,15 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   // the crossbenchers who give it confidence and supply
   const govSeats = SEATS.filter((d) => (coalGov ? isCoalition(state.seats[d.id].holder) : state.seats[d.id].holder === 'ALP')).length;
   // MMP: the governing bloc is a coalition (National, ACT and New Zealand First since 2023)
-  const partners = JUR.mmp ? (coalGov ? ['ACTNZ', 'ONP'] : ['GRN']).filter((p) => SEATS.some((d) => state.seats[d.id].holder === p)) : [];
+  const partners = (JUR.mmp ? (coalGov ? ['ACTNZ', 'ONP'] : ['GRN']) : nordicPartners).filter((p) => SEATS.some((d) => state.seats[d.id].holder === p));
   const blocSeats = govSeats + SEATS.filter((d) => partners.includes(state.seats[d.id].holder)).length;
-  const minority = JUR.mmp ? blocSeats < Math.floor(SEATS.length / 2) + 1 : JUR.state && (pack().govType === 'minority' || govSeats < Math.floor(SEATS.length / 2) + 1);
+  const minority = JUR.mmp || JUR.nordic ? blocSeats < Math.floor(SEATS.length / 2) + 1 : JUR.state && (pack().govType === 'minority' || govSeats < Math.floor(SEATS.length / 2) + 1);
   const confidence: string[] = [];
-  if (minority && !JUR.mmp) {
+  if (minority && JUR.nordic) {
+    // the support parties' MPs give the minority government confidence and budgets
+    const sup = (pack() as unknown as { support?: string[] }).support ?? [];
+    confidence.push(...mpsOf(sup).map((p) => p.id));
+  } else if (minority && !JUR.mmp) {
     // Labor governs with the Greens' support; a Liberal minority with enough of the crossbench
     const need = Math.floor(SEATS.length / 2) + 1 - govSeats;
     const pool = coalGov ? mpsOf(['IND', 'SFF', 'JLN']) : mpsOf('GRN');
@@ -616,7 +636,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   electSpeaker(state, 'when the Parliament first met');
 
   // New Zealand's coalition: the partners hold ministries in proportion to their seats
-  if (JUR.mmp) allocateCoalition(state);
+  if (JUR.mmp || (JUR.nordic && partners.length)) allocateCoalition(state);
 
   // ---- candidates for the next election ---------------------------------------
   for (const d of SEATS) {
@@ -644,6 +664,8 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     for (const [p, party] of Object.entries(parties)) if (standsIn(party, d.id) && !want.includes(p) && p !== holder) want.push(p);
     // Victoria 2026: One Nation and the Socialists stand in every district
     if (JUR.vic) for (const p of ['ONP', 'SOC']) if (parties[p] && !want.includes(p) && p !== holder) want.push(p);
+    // list PR: every party standing in the constituency puts a full list, one candidate per place
+    if (JUR.listPR) want.splice(0, want.length, ...Object.keys(d.primaries).filter((p) => p !== 'OTH' && p !== holder && parties[p] && (!parties[p].states || parties[p].states!.includes(d.state))));
     for (const p of want) {
       const minor = MINOR_PARTIES.includes(p);
       const q = p === 'IND' ? ((d.primaries.IND ?? 0) > 8 ? rng.range(5, 8) : rng.range(3, 6)) : minor ? rng.range(2, 5) : rng.range(3, 7);
@@ -760,6 +782,15 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   };
   pp.quality = Math.round((cfg.skills.charisma + cfg.skills.oration + cfg.skills.debate + cfg.skills.networking) / 4 + 2);
 
+  // list PR: a new candidate takes a place on their party's list that no sitting member of theirs holds
+  if (JUR.listPR && cfg.role === 'candidate') {
+    const e = SEAT_BY_ID[cfg.seatId]?.electorate;
+    const free = SEATS.filter((d) => d.electorate === e && state.seats[d.id].holder !== playerParty);
+    if (state.seats[cfg.seatId].holder === playerParty && free.length) {
+      cfg = { ...cfg, seatId: free[free.length - 1].id };
+      pp.seatId = cfg.seatId;
+    }
+  }
   // apply the starting role
   const seat = state.seats[cfg.seatId];
   const seatName = SEAT_BY_ID[cfg.seatId].name;
@@ -922,6 +953,18 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   trackOffices(state);
   syncFactionShares(state);
   if (!state.speakerId) electSpeaker(state, 'when the Parliament first met');
+  // list PR: the lists as the parties nominated them (the sitting members in their real order, the new
+  // candidates behind them; the player behind their party's sitting members)
+  if (JUR.listPR) {
+    const me = state.people[state.player.personId];
+    if (me && cfg.role === 'candidate') {
+      const e = SEAT_BY_ID[me.seatId ?? '']?.electorate;
+      me.listRank = SEATS.filter((d) => d.electorate === e && state.seats[d.id].holder === playerParty).length + 0.5;
+    }
+    rankLists(state, undefined, true);
+  }
+  // the Nordic local councils, as last elected
+  if (JUR.nordic) localOf(state);
   return state;
 }
 

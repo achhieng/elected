@@ -1,3 +1,4 @@
+import { blocPolitics } from './mmp';
 import { postElectionTeam } from './reshuffle';
 import { allocateCoalition, offerToPlayer } from './coalition';
 import { electionWinBonus } from './decisions';
@@ -10,7 +11,7 @@ import { eligibleSeats, realignAfterElection } from './realign';
 import { isCoalition, blocOf, BLOCS, MINOR_PARTIES, type PollBloc } from '../data/parties';
 import { PORTFOLIOS } from '../data/creator';
 import { contestHolder, SEATS, SEAT_BY_ID, STATES, hareClarkPeople, flowFor, modelPrimaries, seatOutcome, normalise, coalitionSeats, MAJORITY, lastFederal, listPlace, seatStateDefaults, syncListPlaces } from './model';
-import { allocate, blocShare, placeOrder, mmpGovernment, listElectorates } from './mmp';
+import { allocate, blocShare, placeOrder, mmpGovernment, listElectorates, nordicCabinet } from './mmp';
 import { createNight, advanceNight } from './night';
 import { runStv, type StvGroup } from './stv';
 import { generatePerson, addHistory, fullName, newId, ageOf } from './people';
@@ -314,7 +315,9 @@ function applyResults(s: GameState, rng: Rng) {
     s.lastResult = {
       personal: wasMP
         ? `You lost ${SEAT_BY_ID[playerSeat!].name}. ${partyName(s, r.winner)} won it with ${r.tcp[0].pct.toFixed(1)}%.`
-        : JUR.mmp || JUR.fptp
+        : JUR.listPR
+          ? `You were not elected in ${SEAT_BY_ID[playerSeat!].name}: the ${partyName(s, myParty)} won ${Object.values(seats).filter((x) => SEAT_BY_ID[x.seatId]?.electorate === SEAT_BY_ID[playerSeat!].electorate && x.winner === myParty).length} seat(s) there, and you were #${Math.round(me.listRank ?? 99)} on its ${JUR.listPR.open ? 'list (personal votes decide the order)' : 'list'}.`
+          : JUR.mmp || JUR.fptp
           ? `You fell short in ${SEAT_BY_ID[playerSeat!].name} with ${(r.candidates.find((c) => c.party === myParty)?.pct ?? 0).toFixed(1)}% of the electorate vote${myPlace ? `, and your list place (${myPlace}) was too low to bring you in` : ''}.`
           : `You fell short in ${SEAT_BY_ID[playerSeat!].name}${mine ? ` with ${mine.pct.toFixed(1)}% after preferences` : ` (${(r.candidates.find((c) => c.party === myParty)?.pct ?? 0).toFixed(1)}% of first preferences)`}.`,
     };
@@ -345,14 +348,14 @@ function applyResults(s: GameState, rng: Rng) {
   const alp = partySeats.ALP ?? 0;
   const coal = coalitionSeats(partySeats);
   const house = Object.values(partySeats).reduce((a, b) => a + b, 0);
-  const summary = JUR.mmp || JUR.presidential
+  const summary = blocPolitics() || JUR.presidential || JUR.noTpp
     ? Object.entries(partySeats)
         .sort((a, b) => b[1] - a[1])
         .map(([p, n]) => `${s.parties[p]?.short ?? p} ${n}`)
         .join(' · ')
     : `Labor ${alp} · Coalition ${coal} · Crossbench ${house - alp - coal}`;
   s.lastResult.summary = summary;
-  log(s, { kind: 'election', text: JUR.presidential ? `${year} ${JUR.election}: House ${summary}.` : `${year} ${JUR.election}: ${summary}. Two-party-preferred ${tpp.toFixed(1)}% to Labor.` });
+  log(s, { kind: 'election', text: JUR.presidential ? `${year} ${JUR.election}: House ${summary}.` : JUR.noTpp ? `${year} ${JUR.election}: ${summary}.` : `${year} ${JUR.election}: ${summary}. Two-party-preferred ${tpp.toFixed(1)}% to Labor.` });
   for (const id of changed) log(s, { kind: 'election', text: `${SEAT_BY_ID[id].name}: ${partyName(s, seats[id].winner)} gain from ${partyName(s, seats[id].prevHolder)}`, seats: [id] });
 
   // replace leaders who lost their seats
@@ -400,11 +403,18 @@ function applyResults(s: GameState, rng: Rng) {
       s.government.deputyId = s.us.vpId;
     }
     usNewCongress(s);
-  } else if (JUR.mmp) {
+  } else if (blocPolitics()) {
     // coalition government is the rule under MMP: a bloc with a majority forms one; otherwise the
     // parties outside the blocs decide, in talks
     const m = mmpGovernment(partySeats, house);
-    if (m.type === 'majority') {
+    if (JUR.nordic && m.type === 'majority') {
+      // a bloc with a majority: its main party governs with the partners it chooses, the rest support it
+      const c = nordicCabinet(partySeats, m.bloc === 'labor' ? 'left' : 'right', s.government);
+      const cab = [m.bloc === 'labor' ? 'ALP' : 'LIB', ...c.partners].reduce((a, p) => a + (partySeats[p] ?? 0), 0);
+      const sup = SEATS.filter((d) => c.support.includes(s.seats[d.id].holder)).map((d) => s.seats[d.id].memberId);
+      formGovernment(s, rng, m.bloc, cab >= Math.floor(house / 2) + 1 ? 'majority' : 'minority', sup, c.partners);
+      openParliament(s, rng);
+    } else if (m.type === 'majority') {
       formGovernment(s, rng, m.bloc, m.type, [], m.partners);
       openParliament(s, rng);
     } else startFormation(s, rng);
@@ -498,7 +508,7 @@ export function formGovernment(s: GameState, rng: Rng, bloc: 'labor' | 'coalitio
   const shadow = build(oppPool, false);
   const pickDeputy = (parties: string[], exclude?: string) => mps(parties).filter((p) => p.id !== exclude && !p.isPlayer).sort((a, b) => b.quality - a.quality)[0];
   // MMP: the deputy usually goes to the leader of the largest partner
-  const dpm = JUR.mmp && partners.length ? s.people[s.leaders[partners[0]]] ?? pickDeputy([leadParty], pm?.id) : bloc === 'coalition' ? s.people[s.leaders.NAT] ?? pickDeputy(['NAT']) : pickDeputy(['ALP'], pm?.id);
+  const dpm = blocPolitics() && partners.length ? s.people[s.leaders[partners[0]]] ?? pickDeputy([leadParty], pm?.id) : bloc === 'coalition' ? s.people[s.leaders.NAT] ?? pickDeputy(['NAT']) : pickDeputy(['ALP'], pm?.id);
   const dop = bloc === 'coalition' ? pickDeputy(['ALP'], opp?.id) : pickDeputy(['LIB', 'LNP'], opp?.id);
   if (pm) pm.office = 'Prime Minister';
   if (opp) opp.office = 'Leader of the Opposition';
@@ -524,7 +534,7 @@ export function formGovernment(s: GameState, rng: Rng, bloc: 'labor' | 'coalitio
   s.national.pmApproval = changedHands ? 52 : s.national.pmApproval;
   s.national.oppApproval = changedHands ? 36 : s.national.oppApproval;
   if (changedHands) s.national.apprShock = { pm: 0, opp: 0 };
-  const name = JUR.mmp ? `${s.parties[leadParty]?.short ?? leadParty}${partners.length ? `–${partners.map((p) => s.parties[p]?.short ?? p).join('–')}` : ''}` : bloc === 'labor' ? 'Labor' : 'Coalition';
+  const name = blocPolitics() || JUR.noTpp ? `${s.parties[leadParty]?.short ?? leadParty}${partners.length ? `–${partners.map((p) => s.parties[p]?.short ?? p).join('–')}` : ''}` : bloc === 'labor' ? 'Labor' : 'Coalition';
   const rec = lastFederal(s);
   if (rec && !rec.real && !rec.government) {
     rec.government = leadParty;

@@ -1,3 +1,4 @@
+import { localWeekly } from './localElections';
 import { usWeekly, usNoOneNation } from './usa';
 import { usPrimaryWeekly } from './usPrimary';
 import { steerToReal } from './realSteer';
@@ -44,6 +45,7 @@ import { gramWeekly } from './pollygram';
 import { chirpWeekly } from './chirp';
 import { ensureSenators, senateWeekly, ensureTickets } from './senate';
 import { isSenator } from './helpers';
+import { nominationSeason } from './listpr';
 import { msg, news, log, player, playerParty, partyName, withRng, clamp, isMP, isLeader, isPM, inGovernment, hoursCap, playerBloc, pressure, notePoll, keepInBounds } from './helpers';
 import { addDays, fmtDate, playerPersonalVote } from './setup';
 import type { GameState, Bill, Person } from './types';
@@ -161,6 +163,8 @@ function weekly(s: GameState, rng: Rng) {
   stateSwingDrift(s, rng);
   steerToReal(s);
   caRealWeekly(s, rng);
+  nominationSeason(s);
+  localWeekly(s);
   syncInForce(s);
   economyWeekly(s, rng, prevDate);
   votersWeekly(s, prevDate);
@@ -323,7 +327,8 @@ function nationalDrift(s: GameState, rng: Rng) {
     pull = s.flags.caTrackSet ? 0.5 : 0.95;
     s.flags.caTrackSet = true;
   }
-  const keys = [...BLOCS, ...own] as PollBloc[];
+  // no One Nation outside Australia: it is not polled at all
+  const keys = ([...BLOCS, ...own] as PollBloc[]).filter((b) => b !== 'ONP' || !!s.parties.ONP);
   for (const b of keys) {
     const push = (s.national.pressure[b] ?? 0) * 0.55;
     const drift = pull * ((target[b] ?? p[b]) - p[b]);
@@ -336,7 +341,8 @@ function nationalDrift(s: GameState, rng: Rng) {
   // gone: a merged or deregistered party's vote returns to the pool
   for (const k of Object.keys(p) as PollBloc[]) if (!keys.includes(k)) {
     p.OTH += p[k] ?? 0;
-    delete p[k];
+    if (k === 'ONP') p.ONP = 0;
+    else delete p[k];
   }
   const t = keys.reduce((a, b) => a + p[b], 0);
   for (const b of keys) p[b] = (p[b] / t) * 100;

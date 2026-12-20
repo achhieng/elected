@@ -134,6 +134,7 @@ export function callByElection(s: GameState, rng: Rng, seatId: string, cause: st
  * that party in the electorate and are not already a member.
  */
 function countback(s: GameState, rng: Rng, seatId: string, cause: string) {
+  if (JUR.listPR) return listSubstitute(s, rng, seatId, cause);
   const seat = s.seats[seatId];
   const d = SEAT_BY_ID[seatId];
   const party = seat.holder;
@@ -231,6 +232,57 @@ function countback(s: GameState, rng: Rng, seatId: string, cause: string) {
     kind: 'info',
     popup: true,
     data: { countback: rec.id },
+  });
+}
+
+/**
+ * List PR: there are no by-elections. A member who leaves is replaced by the next candidate on their
+ * party's list in the constituency (the first substitute), who serves the rest of the term.
+ */
+function listSubstitute(s: GameState, rng: Rng, seatId: string, cause: string) {
+  const seat = s.seats[seatId];
+  const d = SEAT_BY_ID[seatId];
+  const party = seat.holder;
+  const member = s.people[seat.memberId];
+  if (member) {
+    addHistory(member, s.date, `Left the ${JUR.house}: ${cause.replace(/\s+/g, ' ').trim()}`);
+    vacateOffices(s, member);
+    if (!member.isPlayer) member.retired = true;
+  }
+  const sitting = new Set(Object.values(s.seats).map((x) => x.memberId));
+  const siblings = electorateSeats(seatId);
+  const where = d.electorate ?? d.name;
+  // the party's list in the constituency, in order: the first who is not already sitting takes the seat
+  const list = [...new Set(siblings.map((x) => s.seats[x.id].candidates[party]).filter(Boolean))]
+    .map((id) => s.people[id!])
+    .filter((p): p is Person => !!p && p.alive !== false && !p.retired && !sitting.has(p.id) && p.id !== member?.id)
+    .sort((a, b) => (a.listRank ?? 99) - (b.listRank ?? 99));
+  let next = list[0];
+  if (!next) {
+    next = generatePerson(s, rng, { party, kind: 'candidate', state: d.state, year: new Date(s.date).getFullYear(), minAge: 28, maxAge: 60 });
+    next.listRank = siblings.length + 1;
+    addHistory(next, s.date, `Named by the ${partyName(s, party)} as substitute for ${where}`);
+  }
+  for (const x of siblings) if (s.seats[x.id].candidates[party] === next.id) delete s.seats[x.id].candidates[party];
+  seat.candidates[party] = next.id;
+  seat.memberId = next.id;
+  seat.vacant = false;
+  seat.retiring = false;
+  seat.firstTermHolder = true;
+  next.seatId = seatId;
+  next.kind = 'politician';
+  next.firstElected = new Date(s.date).getFullYear();
+  addHistory(next, s.date, `Took the seat in the ${JUR.house} for ${where} as the next on the ${partyName(s, party)} list`);
+  log(s, { kind: 'election', text: `${where}: ${fullName(next)} (${partyName(s, party)}) takes the seat as the next on the list`, seats: [seatId], people: [next.id] });
+  news(s, { outlet: 'The National Ledger', headline: `${fullName(next)} enters the ${JUR.house} for ${where}`, tone: 'neutral', about: [seatId] });
+  const me = player(s);
+  if (next.id === me.id) s.player.role = 'backbencher';
+  msg(s, {
+    from: s.chiefOfStaffId,
+    title: next.id === me.id ? `You enter the ${JUR.house} for ${where}` : `A new member for ${where}`,
+    body: `${cause}\n\nThere are no by-elections under list PR: the seat passes to the next candidate on the ${partyName(s, party)} list in ${where}. ${fullName(next)}${next.listRank ? ` (#${Math.round(next.listRank)} on the list)` : ''} takes it for the rest of the term${next.id === me.id ? '. You are now a Member.' : '.'}`,
+    kind: 'info',
+    popup: true,
   });
 }
 

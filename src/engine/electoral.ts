@@ -119,6 +119,8 @@ export function applySystemFlags(j: JurId = JUR.id) {
   JUR.mmp = sys === 'mmp';
   JUR.fptp = sys === 'fptp';
   JUR.hareClark = sys === 'stv' ? base.hareClark || 5 : 0;
+  // the Nordic lists count by list PR while the multi-member constituencies stand
+  JUR.listPR = sys === 'stv' ? base.listPR : undefined;
   const electorates = SEATS.filter((d) => !d.list).length;
   JUR.mmpSeats = sys === 'mmp' ? (base.mmp ? 120 : Math.round(electorates / 0.6)) : undefined;
   if (sys === 'stv' && !base.hareClark) groupDistricts(5);

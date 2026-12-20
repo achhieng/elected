@@ -685,6 +685,7 @@ function rawTerms(jur: string, t: string) {
   if (jur === 'vic') return vicText(t);
   if (jur === 'qld') return qldText(t);
   if (jur === 'ca' || jur === 'caprov') return caText(jur, t);
+  if (jur === 'no' || jur === 'se' || jur === 'dk') return nordicText(jur, t);
   let out = t;
   for (const [re, to] of jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : jur === 'usst' ? USST_TERMS : PLACE_TERMS[jur] ?? []) out = out.replace(re, to);
   return out;
@@ -907,6 +908,182 @@ function caTerms(jur: string): [RegExp, string][] {
 function caText(jur: string, t: string) {
   let out = t;
   const rules = caTerms(jur);
+  const kept: string[] = [];
+  const [first, ...rest] = rules;
+  if (first && first[1] === '\uE200$&\uE201') out = out.replace(first[0], (m) => `\uE200${kept.push(m) - 1}\uE201`);
+  for (const [re, to] of first && first[1] === '\uE200$&\uE201' ? rest : rules) out = out.replace(re, to);
+  return out.replace(/\uE200(\d+)\uE201/g, (_, i) => kept[+i]);
+}
+
+// ================================================================ the Nordic parliaments
+/** Norway, Sweden and Denmark: the engine's Labor and Coalition are the parliament's two main parties
+ *  (Labour and Progress in Norway, the Social Democrats and the Moderates in Sweden, the Social Democrats
+ *  and Venstre in Denmark). Electorates are constituencies, pre-selection is the nomination, shadow
+ *  ministers are spokespeople, and there is no two-party count: the blocs are counted instead. */
+const NORDIC_CACHE = new Map<string, [RegExp, string][]>();
+function nordicTerms(jur: string): [RegExp, string][] {
+  const J = JURISDICTIONS[jur as 'no'];
+  const alp = DEFAULT_PARTIES.find((p) => p.id === 'ALP');
+  const lib = DEFAULT_PARTIES.find((p) => p.id === 'LIB');
+  const key = `${jur}|${alp?.name}|${lib?.name}`;
+  const hit = NORDIC_CACHE.get(key);
+  if (hit) return hit;
+  const W: Record<string, { people: string; adj: string; country: string; capital: string; bank: string; tax: string; welfare: string; cur: string; minority: string }> = {
+    no: { people: 'Norwegians', adj: 'Norwegian', country: 'Norway', capital: 'Oslo', bank: 'Norges Bank', tax: 'the Tax Administration', welfare: 'NAV', cur: 'NOK ', minority: 'Sámi' },
+    se: { people: 'Swedes', adj: 'Swedish', country: 'Sweden', capital: 'Stockholm', bank: 'the Riksbank', tax: 'the Tax Agency', welfare: 'the Social Insurance Agency', cur: 'SEK ', minority: 'Sámi' },
+    dk: { people: 'Danes', adj: 'Danish', country: 'Denmark', capital: 'Copenhagen', bank: 'Danmarks Nationalbank', tax: 'the Tax Agency', welfare: 'Udbetaling Danmark', cur: 'DKK ', minority: 'Greenlandic' },
+  };
+  const w = W[jur];
+  const house = J.house;
+  const aShort = alp?.short ?? 'Labour';
+  const lShort = lib?.short ?? 'Conservatives';
+  const aName = alp?.name ?? 'Labour Party';
+  const aAbbr = alp?.abbr ?? aShort;
+  const lAbbr = lib?.abbr ?? lShort;
+  const rules: [RegExp, string][] = [
+    // offices
+    [/Prime Minister of Australia/g, `Prime Minister of ${w.country}`],
+    [/Shadow Treasurer/g, 'Finance Spokesperson'],
+    [/Shadow Minister for /g, 'Spokesperson for '],
+    [/Shadow Minister/g, 'Spokesperson'],
+    [/Shadow Cabinet/g, 'Opposition Front Bench'],
+    [/\bTreasurer\b/g, 'Minister of Finance'],
+    [/Opposition Leader/g, 'Leader of the Opposition'],
+    [/Governor-General/g, jur === 'se' ? 'Speaker' : 'King'],
+    [/Senate [Ee]stimates/g, 'committee hearings'],
+    [/\bMinister for /g, 'Minister of '],
+    // the members and the house
+    [/\b[Ss]tate (?=MPs?\b)/g, ''],
+    [/\bMLAs\b/g, 'MPs'],
+    [/\bMLA\b/g, 'MP'],
+    [/House of Representatives and the Senate/g, `the ${house}`],
+    [/the House of Representatives/g, `the ${house}`],
+    [/House of Representatives/g, house],
+    [/\bthe House of Reps\b/g, `the ${house}`],
+    [/Legislative Assembly/g, house],
+    [/Legislative Council/g, 'upper house'],
+    [/[Hh]ung parliament/g, 'minority parliament'],
+    [/[Hh]ung Parliament/g, 'Minority Parliament'],
+    // constituencies and nominations
+    [/Electoral [Dd]ivisions/g, 'Constituencies'],
+    [/[Ee]lectoral divisions/g, 'constituencies'],
+    [/Electoral [Dd]ivision\b/g, 'Constituency'],
+    [/electoral division\b/g, 'constituency'],
+    [/Electoral [Dd]istricts/g, 'Constituencies'],
+    [/electoral districts/g, 'constituencies'],
+    [/Electoral [Dd]istrict\b/g, 'Constituency'],
+    [/electoral district\b/g, 'constituency'],
+    [/\bElectorates\b/g, 'Constituencies'],
+    [/\belectorates\b/g, 'constituencies'],
+    [/\bElectorate\b/g, 'Constituency'],
+    [/\belectorate\b/g, 'constituency'],
+    [/\bDivisions\b(?= \(|$)/g, 'Constituencies'],
+    [/\bPRE-?SELECTIONS?\b/g, (m: string) => (m.endsWith('S') ? 'NOMINATIONS' : 'NOMINATION')] as unknown as [RegExp, string],
+    [/\bPre-?[Ss]election(s?)\b/g, 'Nomination$1'],
+    [/\bpre-?selection(s?)\b/g, 'nomination$1'],
+    [/\bPreselected\b/g, 'Nominated'],
+    [/\bpreselected\b/g, 'nominated'],
+    [/how-to-vote cards?/g, (m: string) => (m.endsWith('s') ? 'ballot papers' : 'ballot paper')] as unknown as [RegExp, string],
+    [/polling booths/g, 'polling stations'],
+    [/polling booth/g, 'polling station'],
+    [/Polling [Bb]ooths/g, 'Polling Stations'],
+    [/Hare-Clark/g, 'list PR'],
+    // the vote: proportional, no preferences
+    [/[Tt]wo-party[- ]preferred/g, (m: string) => (m[0] === 'T' ? 'Bloc Vote' : 'bloc vote')] as unknown as [RegExp, string],
+    [/Two-Party Preferred/g, 'Bloc Vote'],
+    [/two-candidate[- ]preferred/gi, 'head-to-head'],
+    [/Primary Vote/g, 'Vote Share'],
+    [/Primary vote/g, 'Vote share'],
+    [/primary vote/g, 'vote share'],
+    [/after preferences/g, 'in seats'],
+    // the commission, the capital and the country
+    [/Australian Electoral Commission/g, J.commission],
+    [/\bthe AEC\b/g, J.commission],
+    [/\bAEC\b/g, J.commission],
+    [/Parliament House, Canberra/g, `the ${house}, ${w.capital}`],
+    [/Parliament House/g, `the ${house}`],
+    [/Canberra [Pp]ress [Gg]allery/g, 'parliamentary press corps'],
+    [/\bCanberra\b/g, w.capital],
+    [/Cabinet of Australia/g, `Cabinet of ${w.country}`],
+    [/Government of Australia/g, `Government of ${w.country}`],
+    [/the Australian Government/g, `the ${w.adj} Government`],
+    [/Australian Government/g, `${w.adj} Government`],
+    [/Reserve Bank of Australia/g, w.bank],
+    [/Reserve Bank\b/g, w.bank],
+    [/\bRBA\b/g, w.bank],
+    [/Australian Taxation Office/g, w.tax],
+    [/\bATO\b/g, w.tax],
+    [/Centrelink/g, w.welfare],
+    [/\bNDIS\b/g, 'disability support'],
+    [/\bHECS(?:-HELP)?\b/g, 'student loans'],
+    [/\bTAFEs\b/g, 'vocational colleges'],
+    [/(^|[A-Z][\w’']* |[.:!?] )TAFE\b/g, '$1Vocational college'],
+    [/\bTAFE\b/g, 'vocational college'],
+    [/stamp duty/g, 'property transfer tax'],
+    [/Stamp [Dd]uty/g, 'Property Transfer Tax'],
+    [/\bpokies\b/g, 'gaming machines'],
+    [/Aboriginal and Torres Strait Islander/g, w.minority],
+    [/Aboriginal/g, w.minority],
+    [/Closing the Gap/g, 'reconciliation'],
+    [/the Commonwealth Government/g, 'the government'],
+    [/Commonwealth Broadcasting Service/g, 'Nordic Broadcasting Service'],
+    [/\bthe Commonwealth\b/g, 'the state'],
+    [/sausage sizzle/g, 'coffee stand'],
+    [/\btalkback radio\b/g, 'radio debate'],
+    [/\btalkback\b/g, 'radio'],
+    [/the footy final/g, 'the cup final'],
+    [/\bGrand [Ff]inal\b/g, 'Cup final'],
+    [/\bgrand final\b/g, 'cup final'],
+    [/\bfooty\b/g, 'football'],
+    [/\bute\b/g, 'pickup'],
+    [/\bStatewide\b/g, 'Nationwide'],
+    [/\bstatewide\b/g, 'nationwide'],
+    [/\b[Ff]ederal [Ee]lection\b/g, (m: string) => (m[0] === 'F' ? 'General Election' : 'general election')] as unknown as [RegExp, string],
+    [/\bFederal Backbencher\b/g, 'Backbencher'],
+    [/\bState Elections\b/g, 'General Elections'],
+    [/\bPremier\b/g, 'Prime Minister'],
+    [/\bState [Ee]lection\b/g, 'General Election'],
+    [/\bstate election\b/g, 'general election'],
+    [/\bgross state product\b/gi, 'gross domestic product'],
+    [/\bGSP\b/g, 'GDP'],
+    // the parties
+    [/Pauline Hanson's One Nation/g, 'the populist right'],
+    [/One Nation/g, 'the populist right'],
+    [/Australian Labor Party/g, '\uE100'],
+    [/Labor Party/g, '\uE100'],
+    [/\bLabor\b/g, '\uE101'],
+    [/\bALP\b/g, '\uE102'],
+    [/Liberal(?:-National)? Coalition/g, '\uE104'],
+    [/\bthe Coalition\b(?! (?:agreement|partners?|talks|deal|negotiations|government)\b)/g, 'the \uE104'],
+    [/\bThe Coalition\b(?! (?:agreement|partners?|talks|deal|negotiations|government)\b)/g, 'The \uE104'],
+    [/\bCoalition\b(?! (?:agreement|partners?|talks|deal|negotiations|government)\b)/g, '\uE104'],
+    [/\bL\/NP\b/g, '\uE105'],
+    [/\bLNP\b/g, '\uE105'],
+    [/\uE100/g, aName],
+    [/\uE101/g, aShort],
+    [/\uE102/g, aAbbr],
+    [/\uE104/g, lShort],
+    [/\uE105/g, lAbbr],
+    [/\bthe the\b/g, 'the'],
+    [/\bThe the\b/g, 'The'],
+    [/Anglo-(?:American|Australian)/g, w.adj],
+    // the country
+    [/Australians\b/g, w.people],
+    [/(?<![-\w])Australian\b(?! National University)/g, w.adj],
+    [/\bAustralia\b/g, w.country],
+    [/\bA\$/g, w.cur],
+  ];
+  const out = idempotent(rules);
+  const names = DEFAULT_PARTIES.flatMap((p) => [p.name, p.short]).filter((x): x is string => !!x && x.length > 3);
+  const alt = names.sort((x, y) => y.length - x.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const keep = alt ? new RegExp(`(?<![\\w])(?:${alt})(?![\\w])`, 'g') : null;
+  const wrapped: [RegExp, string][] = keep ? [[keep, '\uE200$&\uE201'] as [RegExp, string], ...out] : out;
+  NORDIC_CACHE.set(key, wrapped);
+  return wrapped;
+}
+function nordicText(jur: string, t: string) {
+  let out = t;
+  const rules = nordicTerms(jur);
   const kept: string[] = [];
   const [first, ...rest] = rules;
   if (first && first[1] === '\uE200$&\uE201') out = out.replace(first[0], (m) => `\uE200${kept.push(m) - 1}\uE201`);
