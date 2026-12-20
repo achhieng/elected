@@ -1,6 +1,6 @@
 // Poll dynamics: issue salience shocks, issue ownership, and multi-week surges.
 import { BLOCS, ISSUES, type PollBloc } from '../data/parties';
-import { news, log, clamp, pressure } from './helpers';
+import { news, log, clamp, pressure, govPoll, oppPoll } from './helpers';
 import { JUR } from './jur';
 import { ownPollParties } from './newParty';
 import type { GameState, Surge } from './types';
@@ -54,8 +54,8 @@ const issueName = (id: string) => ISSUES.find((i) => i.id === id)?.name.toLowerC
 
 export function pollDynamics(s: GameState, rng: Rng) {
   const sal = s.national.salience;
-  const govBloc: PollBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc: PollBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc: PollBloc = govPoll(s);
+  const oppBloc: PollBloc = oppPoll(s);
   // 1. salience shocks: something happens and an issue jumps up the agenda
   const shockChance = s.phase === 'campaign' ? 0.16 : 0.1;
   if (rng.chance(shockChance)) {

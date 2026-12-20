@@ -392,7 +392,7 @@ export function formBreakaway(s: GameState, rng: Rng, name: string, short: strin
     slogan: plan.slogan?.trim() || undefined,
   };
   const party = s.parties[id];
-  if (JUR.mmp) party.mmpBloc = plan.mmpBloc ?? (plan.econ < -1 ? 'left' : plan.econ > 1 ? 'right' : 'none');
+  if (JUR.mmp || JUR.nordic) party.mmpBloc = plan.mmpBloc ?? (plan.econ < -1 ? 'left' : plan.econ > 1 ? 'right' : 'none');
   party.prefOrder = plan.prefOrder.length ? plan.prefOrder.filter((p) => p !== id) : suggestedOrder(s, party, id);
   party.prefTpp = naturalTpp(s, plan.econ, plan.social, from, party.prefOrder);
   s.partyOrg = s.partyOrg ?? {};

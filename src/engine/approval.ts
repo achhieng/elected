@@ -9,7 +9,7 @@
  * more slowly still. The same drivers are shown to the player, so the numbers can be read and worked.
  */
 import { lastNationalPrimary } from './model';
-import { clamp } from './helpers';
+import { clamp, govPoll, oppPoll } from './helpers';
 import type { GameState } from './types';
 import type { Rng } from './rng';
 import type { PollBloc } from '../data/parties';
@@ -24,8 +24,8 @@ export interface Driver {
 const weeksSince = (s: GameState, d?: string) => (d ? Math.max(0, (new Date(s.date).getTime() - new Date(d).getTime()) / (7 * 864e5)) : 999);
 
 function blocs(s: GameState) {
-  const gov: PollBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  return { gov, opp: (gov === 'ALP' ? 'COAL' : 'ALP') as PollBloc };
+  const gov: PollBloc = govPoll(s);
+  return { gov, opp: oppPoll(s) };
 }
 
 /** The drivers of one leader's approval this week, and the level they point to. */

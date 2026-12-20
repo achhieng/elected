@@ -1,5 +1,6 @@
 import { localWeekly } from './localElections';
 import { slateWeekly } from './grassroots';
+import { refreshOpposition } from './blocs';
 import { regimeWeekly } from './regime';
 import { presidentWeekly } from './president';
 import { usWeekly, usNoOneNation } from './usa';
@@ -47,7 +48,7 @@ import { Rng as AgeRng } from './rng';
 import { gramWeekly } from './pollygram';
 import { chirpWeekly } from './chirp';
 import { ensureSenators, senateWeekly, ensureTickets } from './senate';
-import { isSenator } from './helpers';
+import { isSenator, govPoll, oppPoll } from './helpers';
 import { nominationSeason } from './listpr';
 import { msg, news, log, player, playerParty, partyName, withRng, clamp, isMP, isLeader, isPM, inGovernment, hoursCap, playerBloc, pressure, notePoll, keepInBounds } from './helpers';
 import { addDays, fmtDate, playerPersonalVote } from './setup';
@@ -171,6 +172,7 @@ function weekly(s: GameState, rng: Rng) {
   presidentWeekly(s, rng);
   localWeekly(s);
   slateWeekly(s);
+  refreshOpposition(s);
   syncInForce(s);
   economyWeekly(s, rng, prevDate);
   votersWeekly(s, prevDate);
@@ -271,8 +273,8 @@ function nationalDrift(s: GameState, rng: Rng) {
   const preTrack = !custom && !!s.flags.statePre && JUR.state && s.date < (pack().pre?.electionDate ?? '');
   const base = custom ? (JSON.parse(String(s.flags.startVote)) as Record<PollBloc, number>) : preTrack ? (pack().primary as Record<PollBloc, number>) : lastNationalPrimary(s);
   const weeksIn = (new Date(s.date).getTime() - new Date(s.government.since).getTime()) / (7 * 864e5);
-  const govBloc: PollBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc: PollBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc: PollBloc = govPoll(s);
+  const oppBloc: PollBloc = oppPoll(s);
   // the real world since the last election: One Nation's surge from late 2025 (not before a state's own pre-election track)
   const lastE = [...s.elections].reverse().find((e) => e.kind === 'federal');
   const mood = !custom && !preTrack && !tracking2025(s) ? realMood(JUR.id, lastE?.date ?? s.startDate, s.date) : null;
@@ -543,7 +545,7 @@ function billDone(s: GameState, b: Bill, passed: boolean) {
   log(s, { kind: 'bill', text: `${b.title} ${passed ? 'passed into law' : 'was defeated'}`, people: [b.sponsorId] });
   if (passed) {
     s.national.salience[b.issue] = clamp((s.national.salience[b.issue] ?? 4) - 0.5, 0, 10);
-    pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', 0.08, 'Laws passed');
+    pressure(s, govPoll(s), 0.08, 'Laws passed');
   }
   const sponsor = s.people[b.sponsorId];
   if (sponsor) addHistory(sponsor, s.date, `${b.title} ${passed ? 'passed into law' : 'was defeated'}`);
@@ -665,7 +667,7 @@ function budgetNight(s: GameState, rng: Rng) {
   const good = q + rng.normal(0, 2.5) > 5;
   s.national.economy.budget += good ? 0.4 : -0.3;
   news(s, { outlet: 'The National Ledger', headline: good ? `Budget ${d.getUTCFullYear()}: cost-of-living relief and a smaller deficit` : `Budget ${d.getUTCFullYear()}: deficit blowout overshadows sweeteners`, tone: good ? 'good' : 'bad', about: treasurer ? [treasurer.id] : [] });
-  pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', good ? 0.35 : -0.35, 'Budget night');
+  pressure(s, govPoll(s), good ? 0.35 : -0.35, 'Budget night');
   log(s, { kind: 'bill', text: `The ${d.getUTCFullYear()} federal budget was handed down by ${fullName(treasurer)}` });
   if (treasurer?.isPlayer) {
     s.player.stats.recognition += 10;

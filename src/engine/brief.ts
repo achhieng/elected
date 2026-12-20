@@ -9,8 +9,7 @@ import { SEATS, SEAT_BY_ID, MAJORITY } from './model';
 import { JUR } from './jur';
 import { msg, player, partyName, playerBloc, isLeader } from './helpers';
 import { issueName } from './mood';
-import { mmpBlocs, nordicCentre } from './mmp';
-import { NORDIC_GOV } from '../data/nordic';
+import { mmpBlocs, sideName } from './mmp';
 import { blocOf } from '../data/parties';
 import type { GameState } from './types';
 
@@ -135,12 +134,11 @@ export function makePollBrief(s: GameState, kind: 'weekly' | 'quarterly') {
   let blocs: PollBrief['blocs'];
   if (JUR.nordic) {
     const B = mmpBlocs();
-    const names = NORDIC_GOV[JUR.nordic];
     const vote = (p2: string) => (avg.primary as Record<string, number>)[blocOf(p2, s.parties)] ?? 0;
     blocs = [
-      { name: names.leftName, parties: B.left },
-      { name: 'Centre', parties: nordicCentre() },
-      { name: names.rightName, parties: B.right },
+      { name: sideName('left'), parties: B.left },
+      { name: 'Crossbench', parties: Object.keys(s.parties).filter((p2) => p2 !== 'IND' && p2 !== 'OTH' && !B.left.includes(p2) && !B.right.includes(p2)) },
+      { name: sideName('right'), parties: B.right },
     ]
       .map((x) => ({ name: x.name, parties: x.parties.filter((p2) => s.parties[p2] && !s.parties[p2].defunct) }))
       .filter((x) => x.parties.length)

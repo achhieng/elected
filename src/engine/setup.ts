@@ -345,7 +345,8 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
       id: 'NEW', name: cfg.newParty.name, short: cfg.newParty.short, color: cfg.newParty.color, bloc: 'other', founded: year, econ: cfg.newParty.econ, social: cfg.newParty.social,
       factions: [{ id: 'unaligned', name: 'Founders', econ: cfg.newParty.econ, social: cfg.newParty.social, share: 1 }], custom: true,
       blurb: `A new party founded in ${year}.`, issues: Object.fromEntries(ISSUES.map((i) => [i.id, 0.3])),
-      ...(JUR.mmp ? { mmpBloc: cfg.newParty.mmpBloc ?? (cfg.newParty.econ < -1 ? 'left' : cfg.newParty.econ > 1 ? 'right' : 'none') } : {}),
+      // bloc politics: the side the founder chose; in a one-party state a new party is in the opposition
+      ...(JUR.mmp || JUR.nordic ? { mmpBloc: cfg.newParty.mmpBloc ?? (JUR.oneParty ? 'left' : cfg.newParty.econ < -1 ? 'left' : cfg.newParty.econ > 1 ? 'right' : 'none') } : {}),
     };
   }
   const state: GameState = {

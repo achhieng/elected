@@ -4,7 +4,7 @@
 import { billLines, latestReport } from './stats';
 import { stateFinances } from './budget';
 import { JUR } from './jur';
-import { approvalHit, clamp, msg, news, player, pressure } from './helpers';
+import { approvalHit, clamp, msg, news, player, pressure, govPoll } from './helpers';
 import { blocOf } from '../data/parties';
 import type { Bill, GameState } from './types';
 
@@ -42,7 +42,7 @@ export function taxBacklash(s: GameState, b: Bill): number {
   const bloc = blocOf(b.party);
   const label = broken ? 'New taxes not taken to the election' : kept ? 'Promised tax changes' : 'New taxes';
   pressure(s, bloc, -pts, label);
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc = govPoll(s);
   if (gov || bloc === govBloc) approvalHit(s, 'pm', -pts * (broken ? 3.2 : 2.2));
   else approvalHit(s, 'opp', -pts * 1.4);
   if (pts >= 0.5) {

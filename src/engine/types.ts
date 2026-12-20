@@ -625,7 +625,10 @@ export interface Ministry {
 }
 
 export interface Government {
-  party: string; // lead party (ALP or LIB)
+  /** the lead party: Labor or the Liberals (or whoever sits in their place abroad), or, under bloc politics, the largest party of the governing side */
+  party: string;
+  /** bloc politics: the party of the official opposition (the largest outside the government), when it is not the usual one */
+  oppParty?: string;
   bloc: 'labor' | 'coalition' | 'other';
   type: 'majority' | 'minority';
   pmId: string;
@@ -734,6 +737,8 @@ export interface Negotiation {
 export interface GameState {
   /** the Nordic local elections: their results and the next date */
   local?: import('./localElections').LocalState;
+  /** bloc politics: the name of a bloc founded in the game, by side */
+  blocNames?: { left?: string; right?: string };
   /** a dominant-party state (Cambodia): the opposition's standing with the regime */
   regime?: import('./regime').Regime;
   /** a directly elected head of state (Finland) */

@@ -12,8 +12,9 @@ import { caucusOf, partyRoomOf, replaceConvenor, resignSeat } from './party';
 import { callByElection } from './byelection';
 import { runSpill, spillProb } from './career';
 import { addHistory, fullName, newId } from './people';
-import { clamp, inGovernment, inParliament, isMP, log, msg, news, partyName, player, playerBloc, pressure, skill, practise, withRng } from './helpers';
+import { clamp, inGovernment, inParliament, isMP, log, msg, news, partyName, player, playerBloc, pressure, skill, practise, withRng, govLeadParty, oppLeadParty } from './helpers';
 import { createLeadershipDebate } from './debate';
+import { blocPolitics } from './mmp';
 import type { GameState, LeadershipContest, LeadershipRecord, Person, PartyRoomVote } from './types';
 import type { Rng } from './rng';
 
@@ -49,13 +50,13 @@ export function installLeader(s: GameState, key: string, p: Person, how: string)
     else s.player.role = old.portfolio ? 'frontbencher' : isMP(s) ? 'backbencher' : 'member';
   }
   p.portfolio = undefined;
-  const govKey = s.government.bloc === 'labor' ? 'ALP' : s.government.bloc === 'coalition' ? 'LIB' : '';
+  const govKey = s.government.bloc === 'labor' || s.government.bloc === 'coalition' ? govLeadParty(s) : '';
   if (key === govKey) {
     s.government.pmId = p.id;
     p.office = 'Prime Minister';
     s.national.pmApproval = 50;
     crisisNewLeader(s, p.id);
-  } else if (key === 'ALP' || key === 'LIB') {
+  } else if (s.government.oppParty ? key === s.government.oppParty : (key === 'ALP' || key === 'LIB') && !(blocPolitics() && s.government.party !== govKey && key !== oppLeadParty(s))) {
     s.government.oppLeaderId = p.id;
     p.office = 'Leader of the Opposition';
     s.national.oppApproval = 42;
@@ -78,7 +79,7 @@ export function installLeader(s: GameState, key: string, p: Person, how: string)
 }
 
 function leaderApproval(s: GameState, key: string) {
-  return inGovernment(s, key) ? s.national.pmApproval : key === 'ALP' || key === 'LIB' ? s.national.oppApproval : 45;
+  return inGovernment(s, key) ? s.national.pmApproval : key === oppLeadParty(s) ? s.national.oppApproval : 45;
 }
 
 function playerQuality(s: GameState) {
@@ -1020,8 +1021,8 @@ export function lobbyColleague(s: GameState, rng: Rng, id: string, how: 'call' |
 // ---------------------------------------------------------------- office history
 /** Keep a running list of Prime Ministers and Opposition Leaders for Pollypedia. */
 export function trackOffices(s: GameState) {
-  const pmParty = s.government.bloc === 'labor' ? 'ALP' : 'LIB';
-  const oppParty = s.government.bloc === 'labor' ? 'LIB' : 'ALP';
+  const pmParty = govLeadParty(s);
+  const oppParty = oppLeadParty(s);
   const start = (key: string, id: string) => s.leaderHistory[key]?.slice().reverse().find((e) => e.personId === id)?.from ?? s.date;
   if (!s.officeHistory) {
     s.officeHistory = { pm: [], opp: [] };

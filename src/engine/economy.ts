@@ -2,7 +2,7 @@
 // Bank sets interest rates, the budget and debt follow, and the economy moves the polls.
 import { pack } from '../data/statePack';
 import { areaOf } from '../data/policies';
-import { clamp, msg, news, pressure } from './helpers';
+import { clamp, msg, news, pressure, govPoll } from './helpers';
 import { newId } from './people';
 import { fmtDate } from './setup';
 import type { AnnualReport, Bill, GameState } from './types';
@@ -82,7 +82,7 @@ export function economyWeekly(s: GameState, rng: Rng, prevDate: string) {
   e.debtYearAgo = e.debtYearAgo ?? e.debt;
   if (new Date(prevDate).getUTCMonth() !== new Date(s.date).getUTCMonth() && new Date(s.date).getUTCMonth() === 6) {
     const change = e.debt - e.debtYearAgo;
-    const govB = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+    const govB = govPoll(s);
     if (change < -0.4) {
       pressure(s, govB, Math.min(0.35, -change * 0.12), 'Paying down debt');
       news(s, { outlet: 'The National Ledger', headline: `Debt falls to ${e.debt.toFixed(1)}% of ${JUR.state ? 'GSP' : 'GDP'} as the books improve`, tone: 'good' });
@@ -96,7 +96,7 @@ export function economyWeekly(s: GameState, rng: Rng, prevDate: string) {
   if (new Date(prevDate).getUTCMonth() !== new Date(s.date).getUTCMonth()) rbaDecision(s);
   // a strong economy helps the government; a weak one hurts
   const score = (e.growth - 2) * 0.25 - (e.unemployment - 4.3) * 0.45 - Math.max(0, e.inflation - 3) * 0.35 + (e.wages - e.inflation) * 0.1;
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc = govPoll(s);
   const amt = clamp(score * 0.02, -0.06, 0.06);
   pressure(s, govBloc, amt, 'The economy');
   s.pollDrivers = s.pollDrivers ?? { economy: 0, laws: {} };

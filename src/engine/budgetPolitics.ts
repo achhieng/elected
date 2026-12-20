@@ -7,7 +7,7 @@
 // the floor.
 import { areaOf, budgetPrograms, fxItems, jobsGross, leaves, neutralProvisions, type PolicyArea, type Provision } from '../data/policies';
 import { scenarioOf, JUR } from './jur';
-import { approvalHit, clamp, inGovernment, isLeader, isPM, msg, news, partyName, player, pressure } from './helpers';
+import { approvalHit, clamp, inGovernment, isLeader, isPM, msg, news, partyName, player, pressure, govPoll, oppPoll, govLeadParty } from './helpers';
 import { caucusOf } from './party';
 import { addHistory, fullName, newId } from './people';
 import { computeWhips, makeBill, recost } from './legislation';
@@ -188,7 +188,7 @@ type Bloc = 'ALP' | 'COAL' | 'GRN' | 'IND' | 'ONP' | 'OTH';
  * to independents and minor parties. Returns each party's move in poll points.
  */
 export function splatter(s: GameState, rng: Rng, pts: number, mood: { left: number; right: number }, why: string) {
-  const gov: Bloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const gov: Bloc = govPoll(s);
   const lean = clamp(mood.left / Math.max(0.01, mood.left + mood.right), 0, 1); // 1 = anger from the left
   // the pool the government's loss (or gain) goes to; weights shift with where the anger comes from
   const w: Partial<Record<Bloc, number>> =
@@ -225,8 +225,8 @@ export function reactToBill(s: GameState, rng: Rng, b: Bill, opts: { budget?: bo
   const sm = summarise(b.area, b.provisions);
   const rs = reactionsTo(sm);
   const swing = pollImpact(sm, rs, opts.voters ?? true);
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc = govPoll(s);
+  const oppBloc = oppPoll(s);
   const label = opts.budget ? 'Budget night' : b.title.replace(/ \d{4}$/, '');
   // the swing is bigger and less predictable than the forecast, and it goes everywhere, not just to the opposition
   const scale = rng.range(1.2, 2.1);
@@ -295,8 +295,8 @@ function startUnrest(s: GameState, r: Reaction, b: Bill, sm: Summary) {
 export function unrestWeekly(s: GameState, rng: Rng) {
   const list = s.unrest;
   if (!list?.length || (s.phase !== 'term' && s.phase !== 'campaign')) return;
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc = govPoll(s);
+  const oppBloc = oppPoll(s);
   for (const u of list) {
     if (u.stage === 'settled') continue;
     const weeks = (new Date(s.date).getTime() - new Date(u.since).getTime()) / (7 * 864e5);
@@ -328,8 +328,8 @@ function flashpoint(s: GameState, rng: Rng, u: Unrest, kind: 'rally' | 'strike' 
   u.events++;
   u.lastEvent = s.date;
   u.stage = kind === 'strike' ? 'strike' : kind === 'campaign' ? 'campaign' : 'rallies';
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc = govPoll(s);
+  const oppBloc = oppPoll(s);
   const size = Math.round((u.intensity * rng.range(250, 600)) / 100) * 100;
   // poll points the government loses: a strike costs 0.2 to 0.8 points, a rally or ad blitz less
   // a strike costs the government 0.2 to 0.8 points (more when the campaign is hot), a rally or ad blitz less;
@@ -431,7 +431,7 @@ export const UNREST_RESOLVERS: Record<string, (s: GameState, rng: Rng, choice: s
     if (!u) return 'The moment has passed.';
     const me = player(s);
     const st = s.player.stats;
-    const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+    const govBloc = govPoll(s);
     if (choice === 'restore') return restoreFunding(s, rng, u);
     if (choice === 'meet') {
       if (s.player.hours < 6) return 'You do not have the hours this week.';
@@ -497,7 +497,7 @@ function restoreFunding(s: GameState, rng: Rng, u: Unrest): string {
   computeWhips(s, nb);
   u.intensity = 0;
   u.stage = 'settled';
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc = govPoll(s);
   pressure(s, govBloc, 0.12, 'Backflip on cuts');
   news(s, { outlet: 'Commonwealth Broadcasting Service', headline: `Government backflips: half the ${u.cause} to be reversed`, tone: 'neutral' });
   return `${nb.title} introduced and fast-tracked. ${u.label} has called off its campaign. It will cost about $${Math.abs(nb.effect?.annual ?? 0).toFixed(1)}bn a year.`;
@@ -534,7 +534,7 @@ export function objectionsTo(s: GameState, areaId: string | undefined, prov: Rec
   const ch = changesOf(areaId, prov);
   if (!ch.length) return [];
   const gov = s.government;
-  const lead = gov.bloc === 'labor' ? 'ALP' : 'LIB';
+  const lead = govLeadParty(s);
   const party = s.parties[lead];
   const out: Objection[] = [];
   if (!party) return out;

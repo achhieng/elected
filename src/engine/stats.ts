@@ -12,7 +12,7 @@ import {
   SETTING, SETTING_MAP, STARTING_LAWS, TAXES, AREA_PORTFOLIO, type StartingLaw,
 } from '../data/australia';
 import { lawEffects, laws, realised } from './economy';
-import { clamp, pressure } from './helpers';
+import { clamp, pressure, govPoll, oppPoll } from './helpers';
 import type { Bill, GameState } from './types';
 import type { PollBloc } from '../data/parties';
 import { Rng } from './rng';
@@ -1059,8 +1059,8 @@ export function compileStats(s: GameState, rng: Rng) {
   const since = prevSnap?.date ?? addYears(s.date, -1);
   const scandals = s.log.filter((l) => l.kind === 'scandal' && l.date >= since).length;
   const defeats = s.bills.filter((b) => b.govDefeat && (b.houseVoteDate ?? '') >= since).length;
-  const govBloc: PollBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc: PollBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc: PollBloc = govPoll(s);
+  const oppBloc: PollBloc = oppPoll(s);
   const intLaws = (P['d.truth'] ? 3 : 0) + (2 - P['d.donations']) * 1.5;
   const trustBase = (x: number) => x - scandals * 1.2 - defeats * 0.6 + intLaws;
   v['dem.scandals'] = scandals;

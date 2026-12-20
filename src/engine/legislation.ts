@@ -22,7 +22,7 @@ import { SEATS, SEAT_BY_ID, heldSeat, lastFederal } from './model';
 import { ideologyOf } from './ideology';
 import { addHistory, fullName, newId } from './people';
 import { blocOf, isCoalition } from '../data/parties';
-import { clamp, inGovernment, inParliament, isLeader, isMP, isPM, isSenator, log, msg, news, partyName, player, practise, pressure, skill } from './helpers';
+import { clamp, inGovernment, inParliament, isLeader, isMP, isPM, isSenator, log, msg, news, partyName, player, practise, pressure, skill, govLeadIds, govLeadParty, govPoll, oppLeadParty } from './helpers';
 import type { Amendment, Bill, DivisionResult, GameState, Person, WhipCase, WhipRebel, WhipRoom } from './types';
 import { Rng } from './rng';
 import { floorCrossers } from './defections';
@@ -68,7 +68,7 @@ function partyScore(s: GameState, party: string, b: Bill) {
   const p = s.parties[party];
   if (!p || !b.effect) return 0.5;
   let sc = 0.5 + utility(p.econ, p.social, b.effect.lean) + popularity(b) * 0.03;
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc = govPoll(s);
   const myBloc = blocOf(party, s.parties);
   const billBloc = blocOf(b.party, s.parties);
   const oppMajor = (party === 'ALP' && govBloc === 'COAL') || (isCoalition(party) && govBloc === 'ALP');
@@ -114,7 +114,7 @@ export function whipFor(s: GameState, party: string, b: Bill): 'aye' | 'no' | 'f
   const pr = (b.rebels ?? []).find((r) => r.partner && r.party === party);
   if (pr) return b.budget ? (pr.strength >= 3 ? 'free' : 'aye') : pr.strength >= 3 ? 'no' : pr.strength >= 2 ? 'free' : 'aye';
   // a coalition votes as a bloc: its partners back the government's bills
-  const govParties = [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])];
+  const govParties = [...govLeadIds(s), ...(s.government.partners ?? [])];
   if (b.government && govParties.includes(party)) return 'aye';
   // and the partners' own bills are the government's business too
   if (govParties.includes(party) && govParties.includes(b.party) && !b.playerBill) return 'aye';
@@ -449,12 +449,12 @@ export function legislationWeekly(s: GameState, rng: Rng, prevDate: string) {
 function aiBills(s: GameState, rng: Rng) {
   const me = player(s);
   const pmIsPlayer = s.government.pmId === me.id;
-  const govParty = s.government.bloc === 'labor' ? 'ALP' : 'LIB';
+  const govParty = govLeadParty(s);
   // the government works through its agenda: one bill in each policy area per term
   if (s.parties[govParty] && rng.chance(pmIsPlayer ? 0.3 : 0.55)) governmentAgendaBill(s, rng, govParty);
   // oppositions and minor parties mostly amend; private members' bills are rare
   const tries: [string, number][] = [
-    [s.government.bloc === 'labor' ? 'LIB' : 'ALP', 0.06],
+    [oppLeadParty(s), 0.06],
     ['GRN', 0.1],
     ['ONP', 0.04],
   ];
@@ -549,7 +549,7 @@ function governmentAgendaBill(s: GameState, rng: Rng, party: string) {
 export function aiAmendment(s: GameState, rng: Rng, b: Bill, opts: { opposition?: boolean; force?: boolean } = {}) {
   const area = areaOf(b.area);
   if (!area || !b.provisions) return;
-  const oppParty = s.government.bloc === 'labor' ? 'LIB' : 'ALP';
+  const oppParty = oppLeadParty(s);
   const parties = Object.keys(s.parties).filter((p) => p !== b.party && !['IND', 'OTH'].includes(p) && !s.parties[p].defunct && !(isCoalition(p) && isCoalition(b.party)));
   if (!parties.length) return;
   if (!opts.force && !rng.chance(b.government ? 0.75 : 0.35)) return;
@@ -806,7 +806,7 @@ function sideWhips(s: GameState, b: Bill, mine?: 'A' | 'N' | 'X') {
   const w = { ...(b.whips ?? {}) };
   if (mine && isLeader(s)) {
     const v: 'aye' | 'no' | 'free' = mine === 'A' ? 'aye' : mine === 'N' ? 'no' : 'free';
-    const govParties = isPM(s) && b.government ? [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])] : [];
+    const govParties = isPM(s) && b.government ? [...govLeadIds(s), ...(s.government.partners ?? [])] : [];
     for (const p of Object.keys(s.parties)) if (p === me.party || (isCoalition(p) && isCoalition(me.party)) || govParties.includes(p)) w[p] = v;
   }
   return w;
@@ -816,7 +816,7 @@ function sideWhips(s: GameState, b: Bill, mine?: 'A' | 'N' | 'X') {
 function onMySide(s: GameState, b: Bill, party: string) {
   const me = player(s);
   if (party === me.party || (isCoalition(party) && isCoalition(me.party))) return true;
-  const govParties = [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])];
+  const govParties = [...govLeadIds(s), ...(s.government.partners ?? [])];
   return b.government && inGovernment(s, me.party) && govParties.includes(party);
 }
 
@@ -944,7 +944,7 @@ function leaderSetsWhip(s: GameState, b: Bill, v?: 'A' | 'N' | 'X') {
   const w: 'aye' | 'no' | 'free' = v === 'A' ? 'aye' : v === 'N' ? 'no' : 'free';
   const ours = Object.keys(s.parties).filter((p) => p === me.party || (isCoalition(p) && isCoalition(me.party)));
   const leadsGov = isPM(s) && b.government;
-  const govParties = leadsGov ? [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])] : [];
+  const govParties = leadsGov ? [...govLeadIds(s), ...(s.government.partners ?? [])] : [];
   const before = b.whips?.[me.party];
   b.whips = b.whips ?? {};
   for (const p of new Set([...ours, ...govParties])) b.whips[p] = w;
@@ -1018,7 +1018,7 @@ function assent(s: GameState, rng: Rng, b: Bill) {
   const bloc = blocOf(b.party, s.parties);
   const amt = clamp(pop * 0.07, -0.4, 0.4);
   pressure(s, bloc, amt, b.title.replace(/ \d{4}$/, ''));
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc = govPoll(s);
   if (b.government && bloc !== govBloc) pressure(s, govBloc, amt * 0.5, b.title.replace(/ \d{4}$/, ''));
   s.pollDrivers = s.pollDrivers ?? { economy: 0, laws: {} };
   s.pollDrivers.laws[b.title] = (s.pollDrivers.laws[b.title] ?? 0) + amt;
@@ -1029,7 +1029,7 @@ function assent(s: GameState, rng: Rng, b: Bill) {
 
 function finish(s: GameState, b: Bill, passed: boolean, where?: string) {
   // a government that cannot pass its Budget has lost supply: a crisis follows
-  if (!passed && b.government) destabEvent(s, s.government.bloc === 'labor' ? 'ALP' : 'LIB', b.budget ? 30 : 7, b.budget ? 'losing the Budget' : `losing the vote on the ${b.title}`);
+  if (!passed && b.government) destabEvent(s, govLeadParty(s), b.budget ? 30 : 7, b.budget ? 'losing the Budget' : `losing the vote on the ${b.title}`);
   if (b.budget && !passed) startSupplyCrisis(s, b, where ?? 'House');
   log(s, { kind: 'bill', text: `${b.title} ${passed ? 'received Royal Assent' : `was defeated in the ${where}`}`, people: [b.sponsorId] });
   const sponsor = s.people[b.sponsorId];

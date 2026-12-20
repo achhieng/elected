@@ -6,7 +6,7 @@ import { ISSUES, type PollBloc } from '../data/parties';
 import { DEPARTMENTS, POLICY0, PORTFOLIOS } from '../data/australia';
 import { BASE_SALIENCE } from './dynamics';
 import { lawLines, latestReport, policyNow } from './stats';
-import { clamp, notePoll } from './helpers';
+import { clamp, notePoll, govPoll, oppPoll } from './helpers';
 import type { GameState, Mood } from './types';
 import type { Rng } from './rng';
 import { JUR, debtComfort } from './jur';
@@ -166,8 +166,8 @@ export function moodWeekly(s: GameState, rng: Rng) {
   if (m.history.length > 260) m.history.splice(0, m.history.length - 260);
   if (s.phase !== 'term' && s.phase !== 'campaign') return;
   // the polls: approval of the government, and how people feel about taxes and debt
-  const govBloc: PollBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc: PollBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc: PollBloc = govPoll(s);
+  const oppBloc: PollBloc = oppPoll(s);
   const parts: { label: string; value: number }[] = [
     { label: 'Government approval', value: (m.approval - 45) * 0.0011 },
     { label: 'Tax burden', value: (m.tax - 50) * 0.0006 },

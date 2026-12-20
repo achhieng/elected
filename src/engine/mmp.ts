@@ -5,7 +5,7 @@
 // entitled to keeps them all, and the House grows by the difference (an overhang). Electorates won
 // by independents, or by parties that do not qualify, come off the 120 before the share-out.
 import { NORDIC_GOV, NORDIC_PARTIES } from '../data/nordic';
-import { isCoalition } from '../data/parties';
+import { isCoalition, blocOf } from '../data/parties';
 import type { GameState } from './types';
 import { JUR } from './jur';
 
@@ -135,9 +135,45 @@ export function mmpBlocs(): { left: string[]; right: string[] } {
 }
 /** Each party's chosen bloc, kept in step with the game (parties with none set keep their usual side). */
 const BLOC_OF: Record<string, 'left' | 'right' | 'none'> = {};
-export function syncMmpBlocs(parties: Record<string, { id: string; mmpBloc?: 'left' | 'right' | 'none'; defunct?: boolean }>) {
+/** A bloc founded (and named) in the game, in place of the side's usual name. */
+const BLOC_NAMES: { left?: string; right?: string } = {};
+export function syncMmpBlocs(parties: Record<string, { id: string; mmpBloc?: 'left' | 'right' | 'none'; defunct?: boolean }>, names?: { left?: string; right?: string }) {
   for (const k of Object.keys(BLOC_OF)) delete BLOC_OF[k];
   for (const p of Object.values(parties)) if (p.mmpBloc && !p.defunct) BLOC_OF[p.id] = p.mmpBloc;
+  BLOC_NAMES.left = names?.left;
+  BLOC_NAMES.right = names?.right;
+}
+/** What a side is called: the name its founders gave it in the game, or the country's usual one. */
+export function sideName(side: 'left' | 'right'): string {
+  const own = BLOC_NAMES[side];
+  if (own) return own;
+  if (JUR.nordic) return side === 'left' ? NORDIC_GOV[JUR.nordic].leftName : NORDIC_GOV[JUR.nordic].rightName;
+  return side === 'left' ? 'Left' : 'Right';
+}
+/**
+ * The party that leads a side: the largest of its parties in the House (by the vote where none has a
+ * seat). The side's usual lead party wins a tie.
+ */
+export function sideLead(seats: Record<string, number>, side: 'left' | 'right', vote: Record<string, number> = {}): string {
+  const B = mmpBlocs();
+  const list = side === 'left' ? B.left : B.right;
+  const usual = side === 'left' ? 'ALP' : 'LIB';
+  if (!list.length) return usual;
+  const anySeats = list.some((p) => (seats[p] ?? 0) > 0);
+  const size = (p: string) => (anySeats ? seats[p] ?? 0 : vote[p] ?? 0);
+  return [...list].sort((a, b) => size(b) - size(a) || Number(b === usual) - Number(a === usual) || list.indexOf(a) - list.indexOf(b))[0];
+}
+/** The seats each party holds in the House now. */
+export function seatsNow(s: Pick<GameState, 'seats'>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const x of Object.values(s.seats)) if (x.holder && !x.vacant) out[x.holder] = (out[x.holder] ?? 0) + 1;
+  return out;
+}
+/** Who leads a side as the game stands (seats in the House, then the polls). */
+export function leadOfSide(s: Pick<GameState, 'seats' | 'national' | 'parties'>, side: 'left' | 'right'): string {
+  const vote: Record<string, number> = {};
+  for (const p of Object.keys(s.parties)) vote[p] = (s.national.primary as Record<string, number>)[blocOf(p, s.parties)] ?? 0;
+  return sideLead(seatsNow(s), side, vote);
 }
 /** A party's bloc under MMP: left, right, or unaligned. */
 export function blocOfParty(p: string): 'left' | 'right' | 'none' {
@@ -191,7 +227,8 @@ export function mmpGovernment(seats: Record<string, number>, house: number): { b
   const left = sum(B.left);
   const bloc = right >= left ? 'coalition' : 'labor';
   const side = bloc === 'coalition' ? B.right : B.left;
-  const partners = side.slice(1).filter((p) => (seats[p] ?? 0) > 0);
+  const lead = sideLead(seats, bloc === 'coalition' ? 'right' : 'left');
+  const partners = side.filter((p) => p !== lead && (seats[p] ?? 0) > 0);
   return { bloc, partners, type: sum(side) >= Math.floor(house / 2) + 1 ? 'majority' : 'minority' };
 }
 /** The left's share of the two blocs' party vote (New Zealand's stand-in for the two-party-preferred). */
@@ -232,8 +269,9 @@ export const blocPolitics = () => !!JUR.mmp || !!JUR.nordic;
  */
 export function nordicCabinet(seats: Record<string, number>, side: 'left' | 'right', current?: { bloc: string; partners?: string[] }): { partners: string[]; support: string[] } {
   const B = mmpBlocs();
-  const bloc = (side === 'left' ? B.left : B.right).filter((p) => (seats[p] ?? 0) > 0);
-  const lead = bloc[0];
+  // the side's largest party leads; the rest follow in the side's usual order
+  const lead = sideLead(seats, side);
+  const bloc = [lead, ...(side === 'left' ? B.left : B.right).filter((p) => p !== lead && (seats[p] ?? 0) > 0)];
   const house = Object.values(seats).reduce((a, b) => a + b, 0);
   const same = current && (current.bloc === 'labor') === (side === 'left');
   let partners = same ? (current!.partners ?? []).filter((p) => (seats[p] ?? 0) > 0) : [];

@@ -1,6 +1,6 @@
 import { resolveOpening, resolveCampEvent } from './usPrimary';
 import { resolveCoalitionOffer } from './coalition';
-import { keepInBounds } from './helpers';
+import { keepInBounds, govPoll } from './helpers';
 import { resolveCrisis } from './crisis';
 import { addCommitment, lobbyAsk } from './commitments';
 import { LEADERSHIP_RESOLVERS } from './leadership';
@@ -470,13 +470,13 @@ const WORLD_EVENTS: EventDef[] = [
         e.unemployment = Math.max(3, e.unemployment - 0.1);
         e.inflation = Math.max(1, e.inflation - 0.2);
         news(s, { outlet: 'The National Ledger', headline: rng.pick(['Inflation eases faster than expected', 'Jobless rate falls as hiring picks up', 'Wages growth outpaces prices']), tone: 'good' });
-        pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', 0.18, 'Events and scandals');
+        pressure(s, govPoll(s), 0.18, 'Events and scandals');
       } else {
         e.unemployment += 0.1;
         e.inflation += 0.2;
         news(s, { outlet: 'The National Ledger', headline: rng.pick(['Inflation surprise piles pressure on households', 'Jobless rate ticks up', 'Rents hit another record high']), tone: 'bad' });
         s.national.salience.economy = clamp(s.national.salience.economy + 0.4, 0, 10);
-        pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', -0.22, 'Events and scandals');
+        pressure(s, govPoll(s), -0.22, 'Events and scandals');
       }
     },
   },
@@ -495,7 +495,7 @@ const WORLD_EVENTS: EventDef[] = [
       }
       e.cashRate = Math.max(0.1, e.cashRate + dir * 0.25);
       news(s, { outlet: 'The National Ledger', headline: dir > 0 ? `Reserve Bank lifts rates to ${e.cashRate.toFixed(2)}%` : `Relief for borrowers as rates cut to ${e.cashRate.toFixed(2)}%`, tone: dir > 0 ? 'bad' : 'good' });
-      pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', dir > 0 ? -0.3 : 0.3, 'Events and scandals');
+      pressure(s, govPoll(s), dir > 0 ? -0.3 : 0.3, 'Events and scandals');
     },
   },
   {

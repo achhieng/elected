@@ -3,7 +3,7 @@
  * standing); a poor one drags. Every effect is small and weekly, and the combined lift to the
  * government's poll support is capped at a twentieth of a point a week.
  */
-import { clamp, pressure } from './helpers';
+import { clamp, pressure, govPoll } from './helpers';
 import { nationOf } from './nation';
 import type { GameState, SkillId } from './types';
 
@@ -87,5 +87,5 @@ export function ministersWeekly(s: GameState) {
   }
   // the ministry's competence shows in the polls, but only a little
   const lift = clamp(support, -0.05, 0.05);
-  if (Math.abs(lift) > 0.001) pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', lift, 'The ministry at work');
+  if (Math.abs(lift) > 0.001) pressure(s, govPoll(s), lift, 'The ministry at work');
 }

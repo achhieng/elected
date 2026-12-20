@@ -20,11 +20,13 @@ import { leaderKey, leadershipVacancy, trackOffices } from './leadership';
 import { caucusOf, syncFactionShares } from './party';
 import { ensureSenators, ensureTickets, runSenateElection } from './senate';
 import { usApplyResults, usGovernment, usCabinet, usNewCongress } from './usa';
-import { msg, news, log, player, playerParty, partyName, withRng, clamp, isLeader, chief, inGovernment } from './helpers';
+import { msg, news, log, player, playerParty, partyName, withRng, clamp, isLeader, chief, inGovernment, govLeadIds, govLeadParty, oppLeadParty } from './helpers';
 import { addDays, fmtDate, playerPersonalVote } from './setup';
 import type { ElectionRecord, GameState, Person, SeatResult, SenateResult, Government, Ministry } from './types';
 import type { Rng } from './rng';
 import { standsIn } from '../data/fringe';
+import { sideLead, seatsNow, blocOfParty } from './mmp';
+import { crossbenchTakeover, blocDrift } from './blocs';
 import { JUR, statePollingDay } from './jur';
 
 export function startElectionNight(s: GameState) {
@@ -62,11 +64,12 @@ export function finishElection(s: GameState) {
   if (!s.night) return;
   completeCount(s);
   const bloc = s.government.bloc;
-  const oppKey = bloc === 'labor' ? 'LIB' : 'ALP';
+  const oppKey = oppLeadParty(s);
+  const govKey = govLeadParty(s);
   withRng(s, (rng) => applyResults(s, rng));
   syncFactionShares(s);
   // losing government (or failing to win it from opposition) puts the leader on notice
-  if (s.government.bloc !== bloc) destabEvent(s, bloc === 'labor' ? 'ALP' : 'LIB', 45, 'losing government');
+  if (s.government.bloc !== bloc) destabEvent(s, govKey, 45, 'losing government');
   else destabEvent(s, oppKey, 30, 'another election loss');
 }
 
@@ -415,11 +418,13 @@ function applyResults(s: GameState, rng: Rng) {
   } else if (blocPolitics()) {
     // coalition government is the rule under MMP: a bloc with a majority forms one; otherwise the
     // parties outside the blocs decide, in talks
+    // a party outside both blocs that has outgrown one of them takes that side over
+    crossbenchTakeover(s, partySeats);
     const m = mmpGovernment(partySeats, house);
     if (JUR.nordic && m.type === 'majority') {
       // a bloc with a majority: its main party governs with the partners it chooses, the rest support it
       const c = nordicCabinet(partySeats, m.bloc === 'labor' ? 'left' : 'right', s.government);
-      const cab = [m.bloc === 'labor' ? 'ALP' : 'LIB', ...c.partners].reduce((a, p) => a + (partySeats[p] ?? 0), 0);
+      const cab = [sideLead(partySeats, m.bloc === 'labor' ? 'left' : 'right'), ...c.partners].reduce((a, p) => a + (partySeats[p] ?? 0), 0);
       const sup = SEATS.filter((d) => c.support.includes(s.seats[d.id].holder)).map((d) => s.seats[d.id].memberId);
       formGovernment(s, rng, m.bloc, cab >= Math.floor(house / 2) + 1 ? 'majority' : 'minority', sup, c.partners);
       openParliament(s, rng);
@@ -434,6 +439,8 @@ function applyResults(s: GameState, rng: Rng) {
 
   // the party system shifts: repositioning and mergers
   realignAfterElection(s, rng);
+  // and, under bloc politics, the smaller parties think again about where they sit
+  if (!(s as GameState).formation?.active) blocDrift(s, rng);
   // new candidates for the next election
   prepareNextElection(s, rng);
   s.phase = s.negotiation?.active || (s as GameState).formation?.active ? 'negotiation' : 'results';
@@ -461,9 +468,21 @@ function newLeader(s: GameState, rng: Rng, party: string, reason: string) {
 
 export function formGovernment(s: GameState, rng: Rng, bloc: 'labor' | 'coalition', type: 'majority' | 'minority', confidence: string[], partners: string[] = []) {
   const prev = s.government;
-  const changedHands = prev.bloc !== bloc;
-  const leadParty = bloc === 'labor' ? 'ALP' : 'LIB';
-  const oppParty = bloc === 'labor' ? 'LIB' : 'ALP';
+  // bloc politics: the largest party of the governing side leads the government, and the largest
+  // party outside it is the official opposition, whichever parties those are
+  const usualLead = bloc === 'labor' ? 'ALP' : 'LIB';
+  const usualOpp = bloc === 'labor' ? 'LIB' : 'ALP';
+  const held = seatsNow(s);
+  const leadParty = blocPolitics() ? sideLead(held, bloc === 'labor' ? 'left' : 'right') : usualLead;
+  partners = partners.filter((p) => p !== leadParty);
+  const supportParties = new Set(confidence.map((id) => s.people[id]?.party).filter(Boolean));
+  const outside = Object.keys(held).filter((p) => p !== 'IND' && p !== 'OTH' && s.parties[p] && p !== leadParty && !partners.includes(p) && !supportParties.has(p) && blocOfParty(p) !== (bloc === 'labor' ? 'left' : 'right') && !(leadParty === usualLead && bloc === 'coalition' && isCoalition(p)));
+  const otherLead = sideLead(held, bloc === 'labor' ? 'right' : 'left');
+  const oppParty = blocPolitics() ? outside.sort((a, b) => (held[b] ?? 0) - (held[a] ?? 0) || Number(b === otherLead) - Number(a === otherLead))[0] ?? usualOpp : usualOpp;
+  const dynLead = leadParty !== usualLead;
+  const dynOpp = oppParty !== usualOpp;
+  // a new Prime Minister's party is a change of government, even inside the same bloc
+  const changedHands = prev.bloc !== bloc || (blocPolitics() && !!prev.party && govLeadParty({ government: prev }) !== leadParty);
   if (changedHands) {
     // the losing leader usually resigns
     const loser = s.people[s.leaders[oppParty]];
@@ -480,8 +499,8 @@ export function formGovernment(s: GameState, rng: Rng, bloc: 'labor' | 'coalitio
     ...SEATS.map((d) => s.seats[d.id]).filter((x) => parties.includes(x.holder)).map((x) => s.people[x.memberId]).filter(Boolean),
     ...Object.values(s.people).filter((p) => p.senate && p.alive && !p.retired && parties.includes(p.party) && (p.quality >= 6.5 || (p.isPlayer && oldPortfolioIds.has(p.id)))),
   ];
-  const govParties = bloc === 'labor' ? ['ALP', ...partners] : ['LIB', 'LNP', 'NAT', 'CLP', ...partners];
-  const oppParties = bloc === 'labor' ? ['LIB', 'LNP', 'NAT', 'CLP'] : ['ALP'];
+  const govParties = dynLead ? [leadParty, ...partners] : bloc === 'labor' ? ['ALP', ...partners] : ['LIB', 'LNP', 'NAT', 'CLP', ...partners];
+  const oppParties = dynOpp ? [oppParty] : bloc === 'labor' ? ['LIB', 'LNP', 'NAT', 'CLP'] : ['ALP'];
   // reset offices
   for (const p of Object.values(s.people)) {
     if (p.kind !== 'politician' && p.kind !== 'candidate') continue;
@@ -517,14 +536,15 @@ export function formGovernment(s: GameState, rng: Rng, bloc: 'labor' | 'coalitio
   const shadow = build(oppPool, false);
   const pickDeputy = (parties: string[], exclude?: string) => mps(parties).filter((p) => p.id !== exclude && !p.isPlayer).sort((a, b) => b.quality - a.quality)[0];
   // MMP: the deputy usually goes to the leader of the largest partner
-  const dpm = blocPolitics() && partners.length ? s.people[s.leaders[partners[0]]] ?? pickDeputy([leadParty], pm?.id) : bloc === 'coalition' ? s.people[s.leaders.NAT] ?? pickDeputy(['NAT']) : pickDeputy(['ALP'], pm?.id);
-  const dop = bloc === 'coalition' ? pickDeputy(['ALP'], opp?.id) : pickDeputy(['LIB', 'LNP'], opp?.id);
+  const dpm = blocPolitics() && partners.length ? s.people[s.leaders[partners[0]]] ?? pickDeputy([leadParty], pm?.id) : dynLead ? pickDeputy([leadParty], pm?.id) : bloc === 'coalition' ? s.people[s.leaders.NAT] ?? pickDeputy(['NAT']) : pickDeputy(['ALP'], pm?.id);
+  const dop = dynOpp ? pickDeputy([oppParty], opp?.id) : bloc === 'coalition' ? pickDeputy(['ALP'], opp?.id) : pickDeputy(['LIB', 'LNP'], opp?.id);
   if (pm) pm.office = 'Prime Minister';
   if (opp) opp.office = 'Leader of the Opposition';
   if (dpm && dpm !== pm) dpm.office = 'Deputy Prime Minister';
   if (dop && dop !== opp) dop.office = 'Deputy Leader of the Opposition';
   s.government = {
     party: leadParty,
+    ...(dynOpp ? { oppParty } : {}),
     bloc,
     type,
     pmId: pm?.id ?? '',
@@ -825,7 +845,7 @@ export function runByElection(s: GameState, rng: Rng, seatId: string) {
   if (oldHolder !== 'IND') ensureCandidate(s, rng, seatId, oldHolder);
   else delete seat.candidates.IND;
   // by-elections usually swing against the government
-  const govBloc = s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
+  const govBloc = govLeadIds(s);
   const prim0 = modelPrimaries(s, seatId, { rng, noise: 1.6 });
   for (const p of Object.keys(prim0)) if (govBloc.includes(p)) prim0[p] -= rng.range(1.5, 5);
   if (!seat.candidates.IND) prim0.IND = (prim0.IND ?? 0) * 0.4;

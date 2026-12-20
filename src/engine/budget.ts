@@ -2,7 +2,7 @@
 // and program spending for the year ahead and can fund specific new policies. The Budget is
 // a government bill like any other: it is costed, whipped, amended by the opposition and
 // voted on in both houses, and once law it flows into the economy, the statistics and the mood.
-import { approvalHit } from './helpers';
+import { approvalHit, govLeadParty, govPoll } from './helpers';
 import { nationAdj } from './decisions';
 import type { JurId } from './jur';
 import { BUDGET_FIXED_PARTS, BUDGET_PROGRAMS_AREA, budgetParts, BUDGET_SPEND_AREA, BUDGET_TAX_AREAS, CATEGORIES, POLICY_AREAS, SPEND_PORTFOLIOS, aiProvisions, areaOf, costBill, neutralProvisions, packageId, spendBase, type PolicyArea } from '../data/policies';
@@ -342,7 +342,7 @@ export function deliverBudget(s: GameState, rng: Rng, d: BudgetDraft, byPlayer: 
   if (rng.chance(0.4)) aiAmendment(s, rng, b, { force: true });
   // the Budget-night reaction: unions, business and the rest, voters, and whether the books look responsible
   const fiscal = clamp(out.balancePct + 1, -3, 2) * 0.06;
-  const govBloc = s.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc = govPoll(s);
   const night = reactToBill(s, rng, b, { budget: true });
   const react = clamp((night?.swing ?? 0) + fiscal, -1.6, 1.2);
   pressure(s, govBloc, fiscal, 'Budget night');
@@ -423,7 +423,7 @@ export function budgetWeekly(s: GameState, rng: Rng) {
   }
   if (d.getUTCMonth() !== JUR.budgetMonth || d.getUTCDate() < JUR.budgetDays[0] || d.getUTCDate() > JUR.budgetDays[1]) return;
   if (draft && draft.year === year) return;
-  const govParty = s.government.bloc === 'labor' ? 'ALP' : s.government.bloc === 'coalition' ? 'LIB' : s.government.party;
+  const govParty = govLeadParty(s);
   const next = aiBudget(s, rng, govParty);
   const me = player(s);
   if (budgetDecider(s)) {

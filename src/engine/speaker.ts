@@ -2,12 +2,12 @@
 // senior government backbencher, who then presides from the chair and does not vote in divisions.
 import { SEATS } from './model';
 import { addHistory, fullName } from './people';
-import { log, news, partyName } from './helpers';
+import { log, news, partyName, govLeadIds } from './helpers';
 import { JUR } from './jur';
 import { usNewCongress } from './usa';
 import type { GameState, Person } from './types';
 
-const govParties = (s: GameState) => [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])];
+const govParties = (s: GameState) => [...govLeadIds(s), ...(s.government.partners ?? [])];
 
 /** Is the Speaker still a sitting member? */
 export const speakerSitting = (s: GameState) => {
@@ -26,7 +26,7 @@ export function electSpeaker(s: GameState, why = 'at the first sitting of the ne
   if (old?.office === 'Speaker of the House') old.office = undefined;
   const leaders = new Set([...Object.values(s.leaders), ...Object.values(s.deputies ?? {}), s.government.pmId, s.government.deputyId]);
   const year = new Date(s.date).getFullYear();
-  const lead = s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
+  const lead = govLeadIds(s);
   const pool = (parties: string[]) =>
     SEATS.map((d) => s.seats[d.id])
       .filter((x) => x && !x.vacant && parties.includes(x.holder))

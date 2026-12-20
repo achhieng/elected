@@ -1,3 +1,4 @@
+import { govLeadIds } from './helpers';
 import { US_STATE, US_STATE_NAMES } from '../data/us';
 import { usNight, callRaces } from './usa';
 import { nationalLocalBoost } from './seatPartyVote';
@@ -136,7 +137,7 @@ export function createNight(stateIn: GameState, rng: Rng, opts: { seats?: string
   // result (engine/realSteer.ts), so the night adds only a little noise of its own
   const real26 = REAL_2026[JUR.id];
   const realDay = !!real26 && !opts.byElection && !state.flags.startVote && (opts.date ?? state.electionDate) === real26.date;
-  const govBloc = state.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
+  const govBloc = govLeadIds(state);
   const hcLead: Record<string, string> = {};
   for (const data of (opts.seats ? SEATS.filter((d) => opts.seats!.includes(d.id)) : SEATS).filter((d) => !d.list)) {
     // a multi-member constituency is one ballot: its first place is modelled, and the others take a copy of it below

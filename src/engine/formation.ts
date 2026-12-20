@@ -15,10 +15,10 @@ import { blocPolitics } from './mmp';
 import { NORDIC_GOV } from '../data/nordic';
 import { SEATS, SEAT_BY_ID, MAJORITY, lastFederal, coalitionSeats } from './model';
 import { addHistory, fullName } from './people';
-import { clamp, isLeader, log, msg, news, partyName, player, withRng } from './helpers';
+import { clamp, isLeader, log, msg, news, partyName, player, withRng, govLeadIds } from './helpers';
 import { ideologyOf, ideologyDistance } from './ideology';
 import { isCoalition } from '../data/parties';
-import { mmpBlocs, nordicCabinet } from './mmp';
+import { mmpBlocs, nordicCabinet, sideLead, sideName, seatsNow } from './mmp';
 import { JUR } from './jur';
 import { addDays } from './setup';
 import { formGovernment } from './election';
@@ -117,8 +117,10 @@ export function playerSide(s: GameState): Side | undefined {
   if (!isMember(s, me)) return undefined;
   if (blocPolitics()) {
     const B = mmpBlocs();
-    if (B.left.includes(me.party) && me.party === B.left[0]) return 'left';
-    if (B.right.includes(me.party) && me.party === B.right[0]) return 'right';
+    // the largest party of a side leads its talks
+    const held = lastFederal(s)?.partySeats ?? seatsNow(s);
+    if (B.left.includes(me.party) && me.party === sideLead(held, 'left')) return 'left';
+    if (B.right.includes(me.party) && me.party === sideLead(held, 'right')) return 'right';
     if (isLeader(s) && B.left.includes(me.party)) return 'left';
     if (isLeader(s) && B.right.includes(me.party)) return 'right';
     return undefined;
@@ -159,8 +161,8 @@ export function startFormation(s: GameState, rng: Rng) {
       const pt = s.parties[p.party];
       const i = ideologyOf(p.beliefs);
       const me = pt && p.party !== 'IND' ? { econ: pt.econ, social: pt.social } : { econ: i.econ, social: i.social };
-      const dl = ideologyDistance(me, s.parties.ALP);
-      const dr = ideologyDistance(me, s.parties.LIB);
+      const dl = ideologyDistance(me, s.parties[blocPolitics() ? sideLead(seats, 'left') : 'ALP'] ?? s.parties.ALP);
+      const dr = ideologyDistance(me, s.parties[blocPolitics() ? sideLead(seats, 'right') : 'LIB'] ?? s.parties.LIB);
       const wants = pt && p.party !== 'IND' ? Object.entries(pt.issues ?? {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([k]) => k) : [rng.pick(['integrity', 'health', 'climate', 'transport', 'housing'])];
       if (pt?.flagship?.length) wants.unshift(...pt.flagship.filter((x) => !wants.includes(x)));
       u = { id, label: p.party === 'IND' ? fullName(p) : pt?.name ?? p.party, party: p.party, members: [], seats: 0, lean: clamp((dr - dl) / 10, -1, 1), wants: wants.slice(0, 3) };
@@ -277,8 +279,8 @@ export function declarePosition(s: GameState, side: Side | 'none', kind: Kind, d
   f.myChoice = { side, kind: side === 'none' ? 'none' : kind, demands: demands.slice(0, 4) };
   return side === 'none' ? 'You will sit on the crossbench and judge each bill on its merits.' : `You will ${kind === 'coalition' ? 'join' : 'give confidence and supply to'} the ${side === 'left' ? leftName(s) : rightName(s)} side${demands.length ? `, in return for ${demands.map((d) => ITEM(d)?.name.toLowerCase()).filter(Boolean).join(', ')}` : ''}.`;
 }
-export const leftName = (s: GameState) => (JUR.nordic ? NORDIC_GOV[JUR.nordic].leftName : JUR.mmp ? 'Left' : partyName(s, 'ALP'));
-export const rightName = (s: GameState) => (JUR.nordic ? NORDIC_GOV[JUR.nordic].rightName : JUR.mmp ? 'Right' : JUR.noTpp ? partyName(s, 'LIB') : 'Coalition');
+export const leftName = (s: GameState) => (blocPolitics() ? sideName('left') : partyName(s, 'ALP'));
+export const rightName = (s: GameState) => (blocPolitics() ? sideName('right') : JUR.noTpp ? partyName(s, 'LIB') : 'Coalition');
 
 /** Where everyone ends up if the talks end now: each side's total. */
 export function projection(s: GameState) {
@@ -346,7 +348,8 @@ function installGovernment(s: GameState, rng: Rng, side: Side) {
   const B = mmpBlocs();
   const seats = lastFederal(s)!.partySeats;
   const nc = JUR.nordic ? nordicCabinet(seats, side, s.government) : undefined;
-  const blocPartners = nc ? nc.partners : blocPolitics() ? (side === 'left' ? B.left : B.right).slice(1).filter((p) => (seats[p] ?? 0) > 0) : [];
+  const sideHead = sideLead(seats, side);
+  const blocPartners = nc ? nc.partners : blocPolitics() ? (side === 'left' ? B.left : B.right).filter((p) => p !== sideHead && (seats[p] ?? 0) > 0) : [];
   const coalitionUnits = units.filter((u) => u.kind === 'coalition' && u.party !== 'IND').map((u) => u.party);
   // the Nordic bloc parties outside cabinet support the government from the floor
   const blocSupport = nc ? SEATS.filter((d) => nc.support.includes(s.seats[d.id].holder)).map((d) => s.seats[d.id].memberId) : [];
@@ -374,7 +377,7 @@ function installGovernment(s: GameState, rng: Rng, side: Side) {
 }
 
 // ---------------------------------------------------------------- the first sitting
-const govSideParties = (s: GameState) => [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])];
+const govSideParties = (s: GameState) => [...govLeadIds(s), ...(s.government.partners ?? [])];
 
 /** Count a confidence motion in the government of the day. */
 export function confidenceCount(s: GameState) {

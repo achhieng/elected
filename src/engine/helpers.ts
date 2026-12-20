@@ -43,7 +43,49 @@ export function partyName(state: GameState, id: string) {
   return state.parties[id]?.short ?? id;
 }
 
+const SLOT_PARTIES = new Set(['ALP', 'LIB', 'LNP', 'NAT', 'CLP']);
+/**
+ * Under bloc politics the largest party of a side leads it. When that is not the side's usual party
+ * (Labor or the Liberals, and whoever sits in their place abroad), the government records it as its
+ * party; everything that asks who leads the government, or the opposition, goes through these.
+ */
+const dynLead = (g?: GameState['government']) => (g?.party && !SLOT_PARTIES.has(g.party) && g.bloc !== 'other' ? g.party : undefined);
+/** The party that leads the government. */
+export function govLeadParty(state: Pick<GameState, 'government'>): string {
+  const g = state.government;
+  return dynLead(g) ?? (g?.bloc === 'labor' ? 'ALP' : 'LIB');
+}
+/** The government's lead party, as the list of party ids its members sit under. */
+export function govLeadIds(state: Pick<GameState, 'government'>): string[] {
+  const g = state.government;
+  const d = dynLead(g);
+  return d ? [d] : g?.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
+}
+/** The series the government's lead party is polled under. */
+export function govPoll(state: Pick<GameState, 'government' | 'parties'>): PollBloc {
+  const g = state.government;
+  const d = dynLead(g);
+  return d ? blocOf(d, state.parties) : g?.bloc === 'labor' ? 'ALP' : 'COAL';
+}
+/** The party of the official opposition: the largest party outside the government. */
+export function oppLeadParty(state: Pick<GameState, 'government'>): string {
+  const g = state.government;
+  return g?.oppParty ?? (g?.bloc === 'labor' ? 'LIB' : 'ALP');
+}
+export function oppLeadIds(state: Pick<GameState, 'government'>): string[] {
+  const g = state.government;
+  return g?.oppParty ? [g.oppParty] : g?.bloc === 'labor' ? ['LIB', 'LNP', 'NAT', 'CLP'] : ['ALP'];
+}
+export function oppPoll(state: Pick<GameState, 'government' | 'parties'>): PollBloc {
+  const g = state.government;
+  if (g?.oppParty) return blocOf(g.oppParty, state.parties);
+  // a government led from outside the usual pair faces the side's usual opponent
+  return g?.bloc === 'labor' ? 'COAL' : 'ALP';
+}
+
 export function inGovernment(state: GameState, party: string) {
+  const d = dynLead(state.government);
+  if (d) return party === d;
   if (state.government.bloc === 'labor') return party === 'ALP';
   if (state.government.bloc === 'coalition') return isCoalition(party);
   return party === state.government.party;
@@ -103,13 +145,13 @@ export function incumbencyMult(state: GameState) {
 }
 
 export function pressure(state: GameState, bloc: PollBloc, amountIn: number, label = 'Events and the news cycle') {
-  const govB: PollBloc = state.government?.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govB: PollBloc = state.government ? govPoll(state) : 'COAL';
   // a long-serving government feels its bad news more
   const amount = amountIn < 0 && bloc === govB ? amountIn * incumbencyMult(state) : amountIn;
   state.national.pressure[bloc] = (state.national.pressure[bloc] ?? 0) + amount;
   notePoll(state, label, bloc, amount * 0.9);
-  const govBloc: PollBloc = state.government?.bloc === 'labor' ? 'ALP' : 'COAL';
-  const oppBloc: PollBloc = govBloc === 'ALP' ? 'COAL' : 'ALP';
+  const govBloc: PollBloc = govB;
+  const oppBloc: PollBloc = state.government ? oppPoll(state) : 'ALP';
   const sh = (state.national.apprShock = state.national.apprShock ?? { pm: 0, opp: 0 });
   if (bloc === govBloc) sh.pm += amount * 5;
   else if (bloc === oppBloc) sh.opp += amount * 5;

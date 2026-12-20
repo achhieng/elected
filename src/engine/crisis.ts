@@ -9,7 +9,7 @@ import { seatCountsNow } from './election';
 import { addDays, fmtDate } from './setup';
 import { JUR, calledBanner, calledTitle } from './jur';
 import { fullName } from './people';
-import { inGovernment, isMP, isLeader, log, msg, news, player, pressure, withRng } from './helpers';
+import { inGovernment, isMP, isLeader, log, msg, news, player, pressure, withRng, govLeadParty, govPoll } from './helpers';
 import { houseMembers } from './legislation';
 import { leadershipVacancy, retiringLeaders } from './leadership';
 import { isSittingWeek } from './actions';
@@ -17,7 +17,7 @@ import { isCoalition } from '../data/parties';
 import type { GameState } from './types';
 import type { Rng } from './rng';
 
-const govKey = (s: GameState) => (s.government.bloc === 'labor' ? 'ALP' : s.government.bloc === 'coalition' ? 'LIB' : s.government.party);
+const govKey = (s: GameState) => (govLeadParty(s));
 const daysLeft = (s: GameState) => (new Date(s.electionDate).getTime() - new Date(s.date).getTime()) / 864e5;
 
 /** Seats the government holds in its own right. */
@@ -73,7 +73,7 @@ export function confidenceTick(s: GameState, rng: Rng) {
   s.flags.supplyDefeated = false;
   if (!v.carried) {
     news(s, { outlet: 'Commonwealth Broadcasting Service', headline: `Government survives no-confidence motion ${v.noes}–${v.ayes}${supply ? ' despite losing its Budget in the Senate' : ''}`, tone: 'neutral' });
-    pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', 0.05, 'Government crises');
+    pressure(s, govPoll(s), 0.05, 'Government crises');
     return;
   }
   news(s, { outlet: 'Commonwealth Broadcasting Service', headline: `Government loses no-confidence vote ${v.ayes}–${v.noes}`, tone: 'bad' });
@@ -86,7 +86,7 @@ export function govCrisis(s: GameState, rng: Rng, cause: string) {
   const pm = s.people[s.government.pmId];
   const me = player(s);
   if (!pm) return;
-  pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', -0.3, 'Government crises');
+  pressure(s, govPoll(s), -0.3, 'Government crises');
   if (pm.isPlayer) {
     msg(s, {
       from: s.chiefOfStaffId,
@@ -167,7 +167,7 @@ export function crisisNewLeader(s: GameState, newPmId: string) {
   s.flags.govCrisis = false;
   log(s, { kind: 'leadership', text: `The Governor-General commissioned ${fullName(p)} as Prime Minister; the House passed a motion of confidence in the new government` });
   news(s, { outlet: 'Commonwealth Broadcasting Service', headline: `${fullName(p)} sworn in at Government House; new government wins confidence vote`, tone: 'neutral', about: [p.id] });
-  pressure(s, s.government.bloc === 'labor' ? 'ALP' : 'COAL', 0.15, 'Government crises');
+  pressure(s, govPoll(s), 0.15, 'Government crises');
   if (p.isPlayer)
     msg(s, { from: s.chiefOfStaffId, title: 'Sworn in as Prime Minister', body: 'You visited Government House, were commissioned by the Governor-General, and the House has passed a motion of confidence in your government. Now you have to govern.', kind: 'info', popup: true });
 }

@@ -14,7 +14,7 @@ import { usShutdown } from './usa';
 import { JUR } from './jur';
 import { addDays, fmtDate } from './setup';
 import { fullName, newId } from './people';
-import { approvalHit, clamp, inGovernment, isLeader, isMP, isPM, log, msg, news, partyName, player, pressure, skill } from './helpers';
+import { approvalHit, clamp, inGovernment, isLeader, isMP, isPM, log, msg, news, partyName, player, pressure, skill, govLeadIds, govPoll, oppPoll, oppLeadParty } from './helpers';
 import { dissolveParliament, govCrisis, pmResigns, noConfidenceVote } from './crisis';
 import { formGovernment } from './election';
 import { enactBudgetBill } from './legislation';
@@ -22,9 +22,9 @@ import type { Bill, GameState, SupplyCrisis, SupplyEvent } from './types';
 import type { Rng } from './rng';
 
 const DAY = 864e5;
-const govBloc = (s: GameState) => (s.government.bloc === 'labor' ? 'ALP' : 'COAL');
-const oppBloc = (s: GameState) => (s.government.bloc === 'labor' ? 'COAL' : 'ALP');
-const oppParty = (s: GameState) => (s.government.bloc === 'labor' ? 'LIB' : 'ALP');
+const govBloc = (s: GameState) => (govPoll(s));
+const oppBloc = (s: GameState) => oppPoll(s);
+const oppParty = (s: GameState) => oppLeadParty(s);
 const gg = () => JUR.governor ?? 'Governor-General';
 const leaderTitle = () => JUR.leader ?? 'Prime Minister';
 const weeksLeft = (c: SupplyCrisis, date: string) => Math.max(0, Math.ceil((new Date(c.deadline).getTime() - new Date(date).getTime()) / (7 * DAY)));
@@ -204,7 +204,7 @@ function dismissal(s: GameState, rng: Rng, c: SupplyCrisis) {
   if (!blocPolitics()) formGovernment(s, rng, bloc, 'minority', []);
   dissolveParliament(s, `supply in the ${c.where} (the ${gg()} dismissed the government)`);
   // the dismissed side is fired up; voters split
-  pressure(s, s.government.bloc === 'labor' ? 'COAL' : 'ALP', 0.3, 'Supply crisis');
+  pressure(s, oppPoll(s), 0.3, 'Supply crisis');
   if (wasMe) msg(s, { from: s.chiefOfStaffId, title: `The ${gg()} has dismissed you`, body: `Supply ran out with the Budget still blocked in the ${c.where}. The ${gg()} withdrew your commission and swore in ${opp ? fullName(opp) : 'the Leader of the Opposition'} as caretaker ${leaderTitle()} on condition of an immediate election. You are now Leader of the Opposition, and you have a campaign to fight. "Maintain your rage."`, kind: 'info', popup: true, data: { breaking: true } });
 }
 
@@ -253,7 +253,7 @@ export function supplyMoves(s: GameState): SupplyMove[] {
 }
 
 function isMinority(s: GameState) {
-  const g = s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
+  const g = govLeadIds(s);
   const all = [...g, ...(s.government.partners ?? [])];
   const seats = Object.values(s.seats).filter((x) => !x.vacant && all.includes(x.holder)).length;
   return seats * 2 <= Object.values(s.seats).filter((x) => !x.vacant).length;

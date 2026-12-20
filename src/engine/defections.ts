@@ -7,7 +7,7 @@ import { openVacancyBallot } from './primaries';
 import { SEATS, SEAT_BY_ID, MAJORITY, heldSeat, isListSeat } from './model';
 import { fillListVacancy } from './byelection';
 import { addHistory, fullName, generatePerson } from './people';
-import { clamp, isLeader, isMP, isPM, log, msg, news, partyName, player, practise, pressure, skill, inGovernment } from './helpers';
+import { clamp, isLeader, isMP, isPM, log, msg, news, partyName, player, practise, pressure, skill, inGovernment, govLeadIds } from './helpers';
 import { ideologyOf } from './ideology';
 import { isCoalition, blocOf } from '../data/parties';
 import { personalShare } from './independents';
@@ -16,7 +16,7 @@ import type { GameState, Person } from './types';
 import type { Rng } from './rng';
 
 const sameSide = (a: string, b: string) => a === b || (isCoalition(a) && isCoalition(b));
-const govParties = (s: GameState) => [...(s.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP']), ...(s.government.partners ?? [])];
+const govParties = (s: GameState) => [...govLeadIds(s), ...(s.government.partners ?? [])];
 const sitting = (s: GameState, p: Person) => !!p.seatId && s.seats[p.seatId]?.memberId === p.id && !s.seats[p.seatId].vacant;
 
 /** The player has standing to deal with a colleague in this party: the leader, a minister or a frontbencher. */

@@ -4,7 +4,7 @@
  * it; only the head of government chooses. Otherwise the governing party picks its own path.
  */
 import { JUR } from './jur';
-import { msg, news, player, inGovernment, pressure, clamp } from './helpers';
+import { msg, news, player, inGovernment, pressure, clamp, govPoll } from './helpers';
 import { addDays } from './setup';
 import { nationOf, daysBetween, addVolunteers } from './nation';
 import { applyPayoff, payoffText, bnScale, type Payoff } from './decisions';
@@ -410,7 +410,7 @@ function contWeekly(s: GameState, rng: Rng, t: TreeState) {
   const org = s.partyOrg?.[s.government.party];
   if (w.funds && org) org.funds = Math.max(0, org.funds + w.funds * (JUR.state ? 0.5 : 1));
   if (w.vote) {
-    const bloc = s.government.bloc === 'labor' ? 'ALP' : s.government.bloc === 'coalition' ? 'COAL' : s.government.party;
+    const bloc = govPoll(s);
     pressure(s, bloc as 'ALP', w.vote, c.name(s));
   }
   const n = nationOf(s);

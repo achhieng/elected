@@ -5,7 +5,7 @@
  * to respond; otherwise the government responds on its own, and the player is told how.
  */
 import { JUR } from './jur';
-import { msg, news, player, pressure, inGovernment } from './helpers';
+import { msg, news, player, pressure, inGovernment, govPoll } from './helpers';
 import { SEATS } from './model';
 import { applyPayoff, payoffParts, type Payoff } from './decisions';
 import { leadsGovernment } from './nationalFocus';
@@ -339,7 +339,7 @@ const score = (o: NEOption, lean: number, rng: Rng) => (o.lean === undefined || 
 function apply(s: GameState, e: NEDef, o: NEOption, place: string) {
   applyPayoff(s, o.fx, e.title(place));
   if (o.vote) {
-    const bloc = s.government.bloc === 'labor' ? 'ALP' : s.government.bloc === 'coalition' ? 'COAL' : s.government.party;
+    const bloc = govPoll(s);
     pressure(s, bloc as 'ALP', o.vote, KIND_LABEL[e.kind]);
   }
   const good = e.good || (o.vote ?? 0) > 0;

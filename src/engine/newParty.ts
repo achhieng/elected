@@ -57,7 +57,7 @@ export function ownPollParties(s: Pick<GameState, 'parties'>): string[] {
 export function syncPollParties(...worlds: (GameState | undefined)[]) {
   for (const w of worlds) {
     if (!w) continue;
-    if (w === worlds[0] && w.parties) syncMmpBlocs(w.parties);
+    if (w === worlds[0] && w.parties) syncMmpBlocs(w.parties, w.blocNames);
     protectNames(Object.values(w.parties ?? {}).filter((p) => p.custom).flatMap((p) => [p.name, p.short]));
     for (const p of Object.values(w.parties ?? {})) {
       if (p.ownPoll && !p.defunct) {
