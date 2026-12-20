@@ -1,3 +1,4 @@
+import { LocalElections } from './LocalElections';
 import { CampaignHQ } from './CampaignHQ';
 import { ApprovalWhy } from './ApprovalHelp';
 import { Glyph } from './Glyph';
@@ -98,6 +99,8 @@ export function ModalRouter() {
       return <Jobs onClose={onClose} />;
     case 'usCampaign':
       return <CampaignHQ onClose={onClose} />;
+    case 'local':
+      return <LocalElections onClose={onClose} />;
     case 'laws':
       return <Legislation onClose={onClose} area={modal.area} />;
     case 'billWizard':

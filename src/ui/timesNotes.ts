@@ -89,7 +89,12 @@ function write(g: GameState, d: TimesData, m: number): string[] {
   const twoA = bloc(g, d.two.a);
   const twoB = bloc(g, d.two.b);
   const sw = d.twoPrev !== undefined ? d.two.pct - d.twoPrev : undefined;
-  const twoLine = JUR.mmp
+  const pvTop = Object.entries(d.primary as Record<string, number>).filter(([k, v]) => k !== 'OTH' && k !== 'IND' && v > 0).sort((a, b) => b[1] - a[1]);
+  const twoLine = JUR.noTpp
+    ? pvTop.length >= 2
+      ? `on the popular vote ${pn(g, pvTop[0][0] === 'COAL' ? 'LIB' : pvTop[0][0])} lead with ${pvTop[0][1].toFixed(1)}% to ${pn(g, pvTop[1][0] === 'COAL' ? 'LIB' : pvTop[1][0])}'s ${pvTop[1][1].toFixed(1)}%`
+      : 'the popular vote is still being totalled'
+    : JUR.mmp
     ? `the Left bloc has ${d.two.pct.toFixed(1)}% of the party vote to the Right's ${(100 - d.two.pct).toFixed(1)}%`
     : `${d.two.classic ? 'the two-party count' : `the two-candidate count, ${twoA} against ${twoB},`} stands at ${d.two.pct.toFixed(1)}–${(100 - d.two.pct).toFixed(1)}${sw !== undefined && Math.abs(sw) >= 0.3 ? `, a ${Math.abs(sw).toFixed(1)}-point swing to ${sw > 0 ? twoA : twoB}` : ''}`;
 
@@ -116,7 +121,7 @@ function write(g: GameState, d: TimesData, m: number): string[] {
     if (ar.length >= 2) {
       const top = ar[0];
       const calm = [...ar].sort((a, b) => Math.abs(a.shift) - Math.abs(b.shift))[0];
-      out.push(`${pct}% counted. The swing is running hardest in ${top.area}, ${Math.abs(top.shift).toFixed(1)} points ${top.shift > 0 ? `towards ${JUR.mmp ? 'Labour' : 'Labor'}` : `towards ${JUR.mmp ? 'National' : 'the Coalition'}`}; ${calm.area} has barely moved (${calm.shift >= 0 ? '+' : '−'}${Math.abs(calm.shift).toFixed(1)}). The ${word}-by-${word} table on the Seat Gains page has the detail.`);
+      out.push(`${pct}% counted. The ${JUR.noTpp ? 'vote' : 'swing'} is running hardest in ${top.area}, ${Math.abs(top.shift).toFixed(1)} points ${top.shift > 0 ? `towards ${JUR.mmp ? 'Labour' : 'Labor'}` : `towards ${JUR.mmp ? 'National' : 'the Coalition'}`}; ${calm.area} has barely moved (${calm.shift >= 0 ? '+' : '−'}${Math.abs(calm.shift).toFixed(1)}). The ${word}-by-${word} table on the Seat Gains page has the detail.`);
     }
     if (flips.length) out.push(`${flips.length} seat${flips.length === 1 ? ' is' : 's are'} showing a change of hands on early figures: ${list(flips.slice(0, 4).map((s) => `${s.name} (${pn(g, s.winner)} ahead of ${pn(g, s.prev)})`))}.`);
   }
@@ -151,7 +156,7 @@ function write(g: GameState, d: TimesData, m: number): string[] {
   if (m === 100) {
     const sws = counted.filter((s) => s.shift !== undefined).sort((a, b) => Math.abs(b.shift!) - Math.abs(a.shift!));
     out.push(`The count is done for the night. ${lead.ahead >= d.majority ? (JUR.mmp ? `The ${lead.name} bloc has the numbers to govern, with ${lead.ahead} seats.` : `${lead.name} will govern in its own right with ${lead.ahead} seats.`) : `No side has a majority: ${lead.name} ${lead.ahead}, ${other.name} ${other.ahead}. The negotiations start tomorrow.`} ${flips.length} ${JUR.mmp ? 'electorate' : 'seat'}${flips.length === 1 ? '' : 's'} changed hands, and ${twoLine}.`);
-    if (sws[0]) out.push(`Seat of the night: ${sws[0].name}, where the vote moved ${Math.abs(sws[0].shift!).toFixed(1)} points ${sws[0].shift! > 0 ? `towards ${JUR.mmp ? 'Labour' : 'Labor'}` : `towards ${JUR.mmp ? 'National' : 'the Coalition'}`}${sws[0].flip ? ` and ${pn(g, sws[0].winner)} took it from ${pn(g, sws[0].prev)}` : ''}.`);
+    if (sws[0]) out.push(`Seat of the night: ${sws[0].name}, where the vote moved ${Math.abs(sws[0].shift!).toFixed(1)} points ${sws[0].shift! > 0 ? `towards ${JUR.noTpp ? pn(g, sws[0].winner) : JUR.mmp ? 'Labour' : 'Labor'}` : `towards ${JUR.noTpp ? pn(g, sws[0].winner) : JUR.mmp ? 'National' : 'the Coalition'}`}${sws[0].flip ? ` and ${pn(g, sws[0].winner)} took it from ${pn(g, sws[0].prev)}` : ''}.`);
   }
   return out;
 }

@@ -14,7 +14,8 @@
 import { useMemo, useState } from 'react';
 import type { ChamberMember } from './Chamber';
 
-export type RoomKind = 'usHouse' | 'usSenate' | 'commons';
+export type RoomKind = 'usHouse' | 'usSenate' | 'commons' | 'storting' | 'riksdag' | 'folketing';
+const NORDIC_ROOMS = ['storting', 'riksdag', 'folketing'];
 export interface RoomTheme {
   carpet: string;
   carpet2: string;
@@ -25,7 +26,7 @@ export interface RoomTheme {
   desk: string;
   accent: string;
   /** what hangs behind the chair: the US flag and the Senate's, or the Canadian and a provincial flag */
-  flags: 'us' | 'usSenate' | 'ca' | 'prov' | 'qc';
+  flags: 'us' | 'usSenate' | 'ca' | 'prov' | 'qc' | 'no' | 'se' | 'dk';
   /** the provincial chamber's cream and columns rather than the Commons' stone and stained glass */
   classical?: boolean;
   chairLabel: string;
@@ -36,6 +37,12 @@ export const THEMES: Record<string, RoomTheme> = {
   usSenate: { carpet: '#22418f', carpet2: '#3a5fb3', wall: '#efe7d8', wall2: '#2c4b8e', wood: '#6a3a1f', chair: '#7b3424', desk: '#8a4a26', accent: '#c9a54a', flags: 'usSenate', chairLabel: 'PRESIDING OFFICER' },
   commons: { carpet: '#2f5e44', carpet2: '#3a7254', wall: '#d9cfbb', wall2: '#5a4128', wood: '#5a3d24', chair: '#2e6b4b', desk: '#6b4a2e', accent: '#c9a54a', flags: 'ca', chairLabel: 'SPEAKER' },
   prov: { carpet: '#4b6b4f', carpet2: '#5d7d60', wall: '#f1ead8', wall2: '#6d2228', wood: '#5b2a20', chair: '#2f5a44', desk: '#6a2a22', accent: '#c9a54a', flags: 'prov', classical: true, chairLabel: 'SPEAKER' },
+  // the Storting: red carpet and chairs, light wood desks in a horseshoe, Wergeland's Eidsvoll 1814 behind the President
+  storting: { carpet: '#9e1b20', carpet2: '#b5292c', wall: '#efe3c8', wall2: '#b08a4a', wood: '#c9a26a', chair: '#8e1c22', desk: '#d4b27c', accent: '#d8b04a', flags: 'no', chairLabel: 'PRESIDENT' },
+  // the Riksdag: blue chairs and pale birch in a wide hemicycle, the grey-blue tapestry behind the Speaker
+  riksdag: { carpet: '#7d8fa6', carpet2: '#8fa1b8', wall: '#e9e4da', wall2: '#cdb48a', wood: '#dcc193', chair: '#2a5ea6', desk: '#e2c999', accent: '#c9a54a', flags: 'se', chairLabel: 'TALMAN' },
+  // the Folketing: dark carved wood, green leather chairs in a semicircle, the Speaker under the flag
+  folketing: { carpet: '#5b2026', carpet2: '#6e2a30', wall: '#d8ccb4', wall2: '#3f2818', wood: '#4a2e1c', chair: '#2f6b46', desk: '#5a3822', accent: '#c9a54a', flags: 'dk', chairLabel: 'FORMAND' },
   qc: { carpet: '#2f4f86', carpet2: '#3d63a3', wall: '#e9e2cf', wall2: '#2f4f86', wood: '#5b3a24', chair: '#2c5aa0', desk: '#6a4227', accent: '#d4b25a', flags: 'qc', classical: true, chairLabel: 'PRÉSIDENT' },
 };
 
@@ -130,15 +137,16 @@ function Seatback({ x, y, s, tint, facing }: { x: number; y: number; s: number; 
 }
 
 /** Rows fanning out from the rostrum (the US House and Senate). Angles in degrees: 90 is the centre aisle. */
-function fan(n: number, kind: 'usHouse' | 'usSenate') {
+function fan(n: number, kind: RoomKind) {
   const senate = kind === 'usSenate';
+  const nordic = NORDIC_ROOMS.includes(kind);
   const pitch = senate ? (n > 80 ? 30 : 36) : n > 300 ? 15.5 : n > 150 ? 18 : n > 80 ? 21 : 26;
   const r0 = senate ? 120 : 112;
   const dr = senate ? 42 : n > 300 ? 21 : 26;
-  const a0 = 16;
-  const a1 = 164;
-  // the centre aisle, and in the House two side aisles
-  const aisles = senate ? [90] : [90, 52, 128];
+  const a0 = kind === 'riksdag' ? 8 : 16;
+  const a1 = kind === 'riksdag' ? 172 : 164;
+  // the centre aisle, and in the House two side aisles (the Nordic chambers: the aisles between the sections)
+  const aisles = senate || kind === 'folketing' ? [90] : kind === 'riksdag' ? [90, 46, 134] : kind === 'storting' ? [90, 50, 130] : [90, 52, 128];
   const gapW = senate ? 34 : 22;
   const rows: { r: number; spans: [number, number][]; cap: number }[] = [];
   let cap = 0;
@@ -210,7 +218,8 @@ export function ChamberRoom({ kind, theme, members, caption, onHover, onClick, h
   const westminster = kind === 'commons';
   const gov = members.filter((m) => m.side === 'gov');
   const rest = members.filter((m) => m.side !== 'gov');
-  const L = useMemo(() => (westminster ? benches(gov.length, rest.length) : fan(members.length, kind as 'usHouse' | 'usSenate')), [westminster, kind, members.length, gov.length, rest.length]) as ReturnType<typeof fan> & ReturnType<typeof benches>;
+  const nordic = NORDIC_ROOMS.includes(kind);
+  const L = useMemo(() => (westminster ? benches(gov.length, rest.length) : fan(members.length, kind)), [westminster, kind, members.length, gov.length, rest.length]) as ReturnType<typeof fan> & ReturnType<typeof benches>;
   const lean = (p: string) => (leanOf ? leanOf(p) : 0);
   const size: Record<string, number> = {};
   for (const m of members) size[m.party] = (size[m.party] ?? 0) + 1;
@@ -325,7 +334,48 @@ export function ChamberRoom({ kind, theme, members, caption, onHover, onClick, h
       </defs>
       {/* the far wall: the gallery above, panelling below */}
       <rect x={0} y={0} width={W} height={back.sy} fill={`url(#${id('wl')})`} />
-      {T.flags === 'ca' && !T.classical ? (
+      {nordic ? (
+        <g>
+          {/* the public gallery along the top */}
+          <rect x={0} y={14} width={W} height={36} fill={tone(T.wall, -0.14)} />
+          {Array.from({ length: 34 }, (_, i) => (
+            <rect key={i} x={6 + i * 26.4} y={22} width={20} height={12} rx={3} fill={tone(T.wall2, -0.25)} opacity={0.5} />
+          ))}
+          {T.flags === 'no' ? (
+            // the gilt frame of Oscar Wergeland's Eidsvoll 1814 above the President's rostrum
+            <g>
+              <rect x={CX - 170} y={56} width={340} height={back.sy - 104} fill="#6d5a3c" stroke="#d8b04a" strokeWidth={6} />
+              <rect x={CX - 160} y={66} width={320} height={back.sy - 124} fill="#8a7756" />
+              {Array.from({ length: 22 }, (_, i) => (
+                <circle key={i} cx={CX - 148 + i * 14} cy={back.sy - 82 - (i % 3) * 6} r={5} fill={['#2b2b2b', '#7b2a22', '#3d4a5c'][i % 3]} opacity={0.75} />
+              ))}
+              {[-300, -240, 240, 300].map((dx) => (
+                <rect key={dx} x={CX + dx - 16} y={60} width={32} height={back.sy - 104} fill={tone(T.wall, -0.06)} stroke={T.wall2} strokeWidth={2} />
+              ))}
+            </g>
+          ) : T.flags === 'se' ? (
+            // the grey-blue tapestry, Memory of a Landscape, behind the Speaker; pale birch panels
+            <g>
+              {Array.from({ length: 12 }, (_, i) => (
+                <rect key={i} x={i * 75} y={52} width={73} height={back.sy - 52} fill={i % 2 ? tone(T.wall2, 0.25) : tone(T.wall2, 0.32)} />
+              ))}
+              <rect x={CX - 210} y={56} width={420} height={back.sy - 96} fill="#8796a6" />
+              {Array.from({ length: 9 }, (_, i) => (
+                <path key={i} d={`M${CX - 210},${80 + i * 12} Q${CX - 60},${66 + i * 13} ${CX + 40},${84 + i * 11} T${CX + 210},${76 + i * 12}`} fill="none" stroke={i % 2 ? '#a9b6c3' : '#6f7f90'} strokeWidth={4} opacity={0.75} />
+              ))}
+            </g>
+          ) : (
+            // dark carved panelling with gilt lines, the gallery's balustrade above
+            <g>
+              <rect x={0} y={50} width={W} height={back.sy - 50} fill={T.wall2} />
+              {Array.from({ length: 16 }, (_, i) => (
+                <rect key={i} x={10 + i * 56} y={64} width={44} height={back.sy - 86} fill={tone(T.wall2, 0.08)} stroke={T.accent} strokeWidth={0.8} opacity={0.9} />
+              ))}
+            </g>
+          )}
+          <rect x={0} y={back.sy - 30} width={W} height={30} fill={tone(T.wood, -0.25)} />
+        </g>
+      ) : T.flags === 'ca' && !T.classical ? (
         // the Commons: stone, tall pointed windows with stained glass, carved oak below
         <g>
           {Array.from({ length: 7 }, (_, i) => {
@@ -437,6 +487,48 @@ export function ChamberRoom({ kind, theme, members, caption, onHover, onClick, h
             </g>
           );
         }
+        if (nordic) {
+          // the President's or Speaker's rostrum in light or dark wood, the national flag beside it
+          const fw = 48;
+          const flag = T.flags === 'no' ? (
+            <g transform={`translate(${x + 62} ${y - 120})`}>
+              <rect width={fw} height={fw * 0.73} fill="#ba0c2f" />
+              <rect x={fw * 0.27} width={fw * 0.18} height={fw * 0.73} fill="#fff" />
+              <rect y={fw * 0.27} width={fw} height={fw * 0.18} fill="#fff" />
+              <rect x={fw * 0.315} width={fw * 0.09} height={fw * 0.73} fill="#00205b" />
+              <rect y={fw * 0.315} width={fw} height={fw * 0.09} fill="#00205b" />
+            </g>
+          ) : T.flags === 'se' ? (
+            <g transform={`translate(${x + 62} ${y - 120})`}>
+              <rect width={fw} height={fw * 0.63} fill="#006aa7" />
+              <rect x={fw * 0.31} width={fw * 0.13} height={fw * 0.63} fill="#fecc02" />
+              <rect y={fw * 0.25} width={fw} height={fw * 0.13} fill="#fecc02" />
+            </g>
+          ) : (
+            <g transform={`translate(${x + 62} ${y - 120})`}>
+              <rect width={fw} height={fw * 0.76} fill="#c60c30" />
+              <rect x={fw * 0.3} width={fw * 0.11} height={fw * 0.76} fill="#fff" />
+              <rect y={fw * 0.33} width={fw} height={fw * 0.11} fill="#fff" />
+            </g>
+          );
+          return (
+            <g>
+              <rect x={x + 58} y={y - 124} width={3} height={110} fill="#8a7a66" />
+              {flag}
+              <rect x={x - 64} y={y - 40} width={128} height={26} fill={T.wood} stroke={tone(T.wood, -0.4)} />
+              <rect x={x - 90} y={y - 14} width={180} height={20} fill={tone(T.wood, -0.12)} stroke={tone(T.wood, -0.4)} />
+              <rect x={x - 112} y={y + 4} width={224} height={16} fill={tone(T.wood, 0.1)} stroke={tone(T.wood, -0.4)} />
+              {[-60, -30, 30, 60].map((dx) => (
+                <circle key={dx} cx={x + dx} cy={y + 1} r={4} fill="#2a2a2a" />
+              ))}
+              {/* the speakers' lectern in the well */}
+              {(() => {
+                const a = P(0, 66);
+                return <rect x={a.sx - 12 * a.f} y={a.sy - 16 * a.f} width={24 * a.f} height={18 * a.f} rx={2} fill={T.desk} stroke={tone(T.desk, -0.4)} />;
+              })()}
+            </g>
+          );
+        }
         // the tiered rostrum of marble and wood; the flag behind the Speaker (and the Senate's beside it)
         return (
           <g>
@@ -487,12 +579,12 @@ export function ChamberRoom({ kind, theme, members, caption, onHover, onClick, h
           )
         : L.rows.flatMap((row, ri) =>
             row.spans.map(([p, q], si) => (
-              <path key={`${ri}-${si}`} d={arc(row.r - (kind === 'usSenate' ? 13 : 9), p, q, L.cy)} fill="none" stroke={kind === 'usSenate' ? T.desk : T.wood} strokeWidth={(kind === 'usSenate' ? 6 : 5) + ri * 0.35} strokeLinecap="butt" opacity={kind === 'usSenate' ? 0 : 0.95} />
+              <path key={`${ri}-${si}`} d={arc(row.r - (kind === 'usSenate' ? 13 : nordic ? 11 : 9), p, q, L.cy)} fill="none" stroke={kind === 'usSenate' ? T.desk : nordic ? T.desk : T.wood} strokeWidth={(kind === 'usSenate' ? 6 : nordic ? 7 : 5) + ri * 0.35} strokeLinecap="butt" opacity={kind === 'usSenate' ? 0 : 0.95} />
             )),
           )}
     </g>
   );
-  const capText = `${members.length + (speaker ? 1 : 0)} seats${speaker ? ` (including the ${T.chairLabel === 'SPEAKER' ? 'Speaker' : T.chairLabel === 'PRÉSIDENT' ? 'Président' : 'presiding officer'})` : ''}`;
+  const capText = `${members.length + (speaker ? 1 : 0)} seats${speaker ? ` (including the ${T.chairLabel === 'SPEAKER' ? 'Speaker' : T.chairLabel === 'PRÉSIDENT' ? 'Président' : T.chairLabel === 'PRESIDENT' ? 'President' : T.chairLabel === 'TALMAN' ? 'Speaker' : T.chairLabel === 'FORMAND' ? 'Speaker' : 'presiding officer'})` : ''}`;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={`chamber room-${kind}`} role="img" aria-label="The chamber, seat by seat" key={nonce}>
       {room}

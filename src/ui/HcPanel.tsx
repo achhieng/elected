@@ -1,7 +1,12 @@
 // A multi-member electorate in the seat panel: the party vote in quotas, the seats each party is on
 // track for, every party's ticket in the order its candidates would be elected, and the player's
 // chances. No two-candidate count: Hare-Clark and STV elect by quota.
+import { Fragment } from 'react';
+import { JUR } from '../engine/jur';
 import { useStore } from '../store';
+import { SEAT_BY_ID } from '../engine/model';
+import { ACTIONS } from '../engine/actions';
+import { ActionCard } from './ActionCard';
 import { partyColor } from './common';
 import { Avatar } from './Avatar';
 import { fullName } from '../engine/people';
@@ -19,7 +24,7 @@ export function HcQuotaBars({ g, o, prev }: { g: GameState; o: HcOutlook; prev?:
       <div className="hcq-head tiny muted">
         <span>Party</span>
         <span>Vote</span>
-        <span>Quotas</span>
+        <span>{JUR.listPR ? 'Seats’ worth' : 'Quotas'}</span>
         <span>Seats</span>
       </div>
       {rows.map(([p, v]) => {
@@ -41,7 +46,7 @@ export function HcQuotaBars({ g, o, prev }: { g: GameState; o: HcOutlook; prev?:
           </div>
         );
       })}
-      <div className="tiny muted">Quota {o.Q.toFixed(1)}% · {o.k} members · ticks mark each quota</div>
+      <div className="tiny muted">{JUR.listPR ? `A seat’s worth ${o.Q.toFixed(1)}% · ${o.k} members (levelling seats included) · ticks mark each seat’s worth` : `Quota ${o.Q.toFixed(1)}% · ${o.k} members · ticks mark each quota`}</div>
     </div>
   );
 }
@@ -67,26 +72,51 @@ export function HcTickets({ g, o }: { g: GameState; o: HcOutlook }) {
       {parties.map((p) => (
         <div key={p} className="hct-col">
           <div className="hct-head" style={{ background: partyColor(g, p) }}>
-            {p === 'IND' ? 'Independents' : name(g, p)} <span>{o.seats[p] ?? 0} projected</span>
+            {p === 'IND' ? 'Independents' : JUR.listPR ? `${name(g, p)} list` : name(g, p)} <span>{o.seats[p] ?? 0} projected</span>
           </div>
           {o.tickets[p].map((r, i) => {
             const person = g.people[r.personId];
             return (
-              <button key={r.personId} className={`hct-row ${r.elected ? 'in' : ''} ${person.isPlayer ? 'me' : ''}`} onClick={() => openWiki(`person:${r.personId}`)}>
-                <span className="num tiny muted">{i + 1}</span>
+              <Fragment key={r.personId}>
+              {JUR.listPR && i === (o.seats[p] ?? 0) && i > 0 && <div className="hct-cut tiny muted">projected cut-off</div>}
+              <button className={`hct-row ${r.elected ? 'in' : ''} ${person.isPlayer ? 'me' : ''}`} onClick={() => openWiki(`person:${r.personId}`)} title={JUR.listPR ? `Number ${person.listRank ?? i + 1} on the ${name(g, p)} list` : undefined}>
+                <span className="num tiny muted">{JUR.listPR ? `#${i + 1}` : i + 1}</span>
                 <Avatar spec={person.avatar} party={partyColor(g, p)} size={26} rounded="circle" />
                 <span className="grow">
                   {fullName(person)}
                   {person.isPlayer && <span className="you-chip">You</span>}
                   {r.sitting && <span className="tiny muted"> · MP</span>}
                 </span>
-                <b className="num small">{r.pct.toFixed(1)}%</b>
+                {(!JUR.listPR || JUR.listPR.open) && <b className="num small" title={JUR.listPR ? 'Projected personal votes, as a share of the constituency vote' : undefined}>{r.pct.toFixed(1)}%</b>}
                 <span className={`hct-tick ${r.elected ? 'on' : ''}`}>{r.elected ? '✓' : ''}</span>
               </button>
+              </Fragment>
             );
           })}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** List PR: where the player stands on their party's list, and how lists are made. */
+export function ListNote({ g }: { g: GameState }) {
+  const me = g.people[g.player.personId];
+  const e = SEAT_BY_ID[me?.seatId ?? '']?.electorate;
+  const L = JUR.listPR;
+  if (!L) return null;
+  const pos = me?.listRank ? Math.round(me.listRank) : undefined;
+  const lobby = ACTIONS.find((a) => a.id === 'nomLobby');
+  return (
+    <div className="list-note small">
+      {pos && e ? (
+        <p>
+          You are <b>number {pos}</b> on the {name(g, me.party)} list in {e}. {L.open ? 'Your personal votes on polling day decide where you finish among your party’s candidates.' : 'The list order decides who fills your party’s seats: the nomination meeting ranks the candidates by popularity, standing and experience.'}
+        </p>
+      ) : (
+        <p className="muted">{L.open ? 'Each party’s candidates are elected in order of their personal votes.' : 'Each party’s candidates are elected in list order, as the nomination meetings ranked them.'}</p>
+      )}
+      {pos && lobby && <ActionCard g={g} a={lobby} title="Work The Nomination Meeting" desc="Win over the delegates who rank your party’s list." />}
     </div>
   );
 }

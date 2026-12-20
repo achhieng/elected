@@ -1,3 +1,5 @@
+import { BlocView } from './BlocView';
+import { blocPolitics } from '../engine/mmp';
 import { leadershipRows } from '../engine/usLeadership';
 import { sfx } from './sfx';
 import { useSticky } from './useSticky';
@@ -418,10 +420,10 @@ export function Parliament() {
     }
   };
   // MMP: the coalition partners sit with the governing party, the other bloc opposite
-  const govParties = JUR.mmp ? govSide(gov) : gov.bloc === 'labor' ? ['ALP'] : gov.bloc === 'coalition' ? ['LIB', 'NAT', 'LNP', 'CLP'] : [gov.party ?? 'ALP'];
+  const govParties = blocPolitics() ? govSide(gov) : gov.bloc === 'labor' ? ['ALP'] : gov.bloc === 'coalition' ? ['LIB', 'NAT', 'LNP', 'CLP'] : [gov.party ?? 'ALP'];
   const oppParties = JUR.mmp ? (gov.bloc === 'labor' ? mmpBlocs().right : mmpBlocs().left).filter((p) => !govParties.includes(p)) : gov.bloc === 'labor' ? ['LIB', 'NAT', 'LNP', 'CLP'] : ['ALP'];
   const sideOf = (party: string): 'gov' | 'opp' | 'cross' => (govParties.includes(party) ? 'gov' : oppParties.includes(party) ? 'opp' : 'cross');
-  const govName = JUR.mmp ? govParties.map((p) => g.parties[p]?.short ?? p).join('–') : gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id];
+  const govName = blocPolitics() ? govParties.map((p) => g.parties[p]?.short ?? p).join('–') : gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id];
   const captionFor = (govSeats: number, total: number) => {
     const maj = govSeats - (total - govSeats);
     return JUR.mmp ? `${govName} ${govParties.length > 1 ? 'coalition' : 'government'}: ${govSeats} of ${total} seats${maj > 0 ? `, a majority of ${maj}` : `, ${Math.floor(total / 2) + 1 - govSeats} short of a majority`}` : maj > 0 ? `${govName} majority of ${maj}` : `${govName} ${gov.type === 'minority' ? 'minority government' : 'government'}, ${Math.floor(total / 2) + 1 - govSeats} short of a majority`;
@@ -601,7 +603,7 @@ export function Parliament() {
     return out;
   })();
   // the American and Canadian houses are drawn as their own rooms; Australia and New Zealand keep the horseshoe
-  const chamberRoom = JUR.presidential || JUR.id === 'usst' ? ({ kind: 'usHouse', theme: 'usHouse' } as const) : JUR.id === 'ca' ? ({ kind: 'commons', theme: 'commons' } as const) : JUR.id === 'caprov' ? ({ kind: 'commons', theme: CA_PROV_CODE === 'QC' ? 'qc' : 'prov' } as const) : undefined;
+  const chamberRoom = JUR.nordic ? ({ kind: JUR.nordic === 'no' ? 'storting' : JUR.nordic === 'se' ? 'riksdag' : 'folketing', theme: JUR.nordic === 'no' ? 'storting' : JUR.nordic === 'se' ? 'riksdag' : 'folketing' } as const) : JUR.presidential || JUR.id === 'usst' ? ({ kind: 'usHouse', theme: 'usHouse' } as const) : JUR.id === 'ca' ? ({ kind: 'commons', theme: 'commons' } as const) : JUR.id === 'caprov' ? ({ kind: 'commons', theme: CA_PROV_CODE === 'QC' ? 'qc' : 'prov' } as const) : undefined;
   const markOf = (memberId: string) => (memberId === gov.pmId ? 'PM' : memberId === gov.oppLeaderId ? 'L' : undefined);
   const counts: Record<string, number> = {};
   for (const s of seats) counts[s.holder] = (counts[s.holder] ?? 0) + 1;
@@ -612,7 +614,7 @@ export function Parliament() {
       <div className="map-tools">
         {toggle}
         {lookToggle}
-        <span className="pt-cap">{JUR.presidential ? `House of Representatives · ${Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] === 'ALP' ? 'Democratic' : 'Republican'} majority` : JUR.mmp ? `${govName} ${govParties.length > 1 ? 'coalition' : gov.type} government` : `${gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id]} ${gov.type} government`} · {MAJORITY} seats for a majority</span>
+        <span className="pt-cap">{JUR.presidential ? `House of Representatives · ${Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] === 'ALP' ? 'Democratic' : 'Republican'} majority` : blocPolitics() ? `${govName} ${govParties.length > 1 ? `${gov.type} coalition` : gov.type} government` : `${gov.bloc === 'labor' ? 'Labor' : COAL_NAME[JUR.id]} ${gov.type} government`} · {MAJORITY} seats for a majority</span>
       </div>
       {look === 'chamber' ? (
         <Chamber
@@ -674,6 +676,7 @@ export function Parliament() {
         )}
       </div>
       {JUR.presidential && <UsLeaders g={g} />}
+      {blocPolitics() && <BlocView g={g} />}
       <div className="region-line small">{hs ? (hs.vacant ? `${SEAT_BY_ID[hs.id].name} is vacant (last held by ${g.parties[hs.holder]?.short}). Click to open the seat.` : `${personName(g.people[hs.memberId])}, Member for ${SEAT_BY_ID[hs.id].name} (${g.parties[hs.holder]?.short}). Click to open their page.`) : 'Hover a seat to see its member.'}</div>
     </main>
   );

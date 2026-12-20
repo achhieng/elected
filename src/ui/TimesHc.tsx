@@ -147,7 +147,7 @@ export function HcElectoratePage({ g, d, el, onBack, onOpen }: { g: GameState; d
       <h2 className="tt-h1" data-noloc="">{word()} of {name} Results</h2>
       <div className="tt-sp-meta">
         <span>{b.k} members</span>
-        <span>Quota {b.quota.toLocaleString()} votes ({(100 / (b.k + 1)).toFixed(1)}%)</span>
+        <span>{JUR.listPR ? `A seat's worth about ${Math.round(b.quota * (b.k + 1) / b.k).toLocaleString()} votes (${(100 / b.k).toFixed(1)}%)` : `Quota ${b.quota.toLocaleString()} votes (${(100 / (b.k + 1)).toFixed(1)}%)`}</span>
         <span>{final ? 'Final figures' : `${Math.round(r.counted)}% of the vote counted`}</span>
         <span>{(first.enrolment * b.k).toLocaleString()} enrolled</span>
       </div>
@@ -161,15 +161,15 @@ export function HcElectoratePage({ g, d, el, onBack, onOpen }: { g: GameState; d
                 <button className={mode === 'all' ? 'on' : ''} onClick={() => setMode('all')}>All candidates</button>
               </div>
             </div>
-            <div className="thc-head"><span /><span>Candidate</span><span className="r">Vote</span><span className="r">Quotas</span><span className="r">Status</span></div>
+            <div className="thc-head"><span /><span>Candidate</span><span className="r">{JUR.listPR ? (JUR.listPR.open ? 'Personal' : 'Share') : 'Vote'}</span><span className="r">{JUR.listPR ? 'Seats’ worth' : 'Quotas'}</span><span className="r">Status</span></div>
             {shown.map((c) => <Row key={c.party + c.name} c={c} />)}
           </section>
           <section className="tt-sp-sec">
             <div className="tt-sechead">
-              <h4>Party vote count</h4>
-              <small className="tt-muted">A quota is {b.quota.toLocaleString()} votes. Open a party to see its candidates.</small>
+              <h4>{JUR.listPR ? 'The party lists' : 'Party vote count'}</h4>
+              <small className="tt-muted">{JUR.listPR ? `Seats are shared by ${JUR.listPR.first === 1 ? 'Sainte-Laguë' : `modified Sainte-Laguë (first divisor ${JUR.listPR.first})`}. Open a party to see its list.` : `A quota is ${b.quota.toLocaleString()} votes. Open a party to see its candidates.`}</small>
             </div>
-            <div className="thc-head party"><span>Party</span><span className="r">Vote</span><span className="r">Quotas</span><span /></div>
+            <div className="thc-head party"><span>Party</span><span className="r">Vote</span><span className="r">{JUR.listPR ? 'Seats’ worth' : 'Quotas'}</span><span /></div>
             {parties.map((x) => {
               const col = partyColor(g, x.p);
               const isOpen = !!open[x.p];

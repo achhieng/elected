@@ -1681,7 +1681,7 @@ export function NationalVote({ g, d }: { g: GameState; d: TimesData }) {
   return (
     <section className="tt-vote" id="tt-vote">
       <h3>{nz ? 'Party Vote' : `${JUR.state ? (JUR.territory ? 'Territory-wide' : 'Statewide') : 'Nationwide'} Vote`}</h3>
-      <p className="tt-sub">{nz ? 'The party vote decides how many seats each party gets in all; the electorate vote fills the 72 local seats first past the post.' : JUR.hareClark ? 'Each electorate elects several members by quota under Hare-Clark; preferences decide the last places.' : JUR.fptp ? 'First past the post: the candidate with the most votes wins each seat.' : `Every vote is counted to the final two candidates in each seat. ${JUR.optionalPreferential ? 'With optional preferences, some ballots exhaust.' : ''}`}</p>
+      <p className="tt-sub">{nz ? 'The party vote decides how many seats each party gets in all; the electorate vote fills the 72 local seats first past the post.' : JUR.listPR ? `Each constituency shares its seats between the parties in proportion to their votes (${JUR.listPR.first === 1 ? 'Sainte-Laguë' : `modified Sainte-Laguë, first divisor ${JUR.listPR.first}`}), with ${JUR.listPR.levelling} levelling seats for parties over ${JUR.listPR.threshold}% nationally.` : JUR.hareClark ? 'Each electorate elects several members by quota under Hare-Clark; preferences decide the last places.' : JUR.fptp ? 'First past the post: the candidate with the most votes wins each seat.' : `Every vote is counted to the final two candidates in each seat. ${JUR.optionalPreferential ? 'With optional preferences, some ballots exhaust.' : ''}`}</p>
       <div className="tt-vgrid">
         <table className="tt-vt">
           <thead><tr><th>Party</th><th className="r">Votes</th><th className="r">Pct.</th><th /><th className="r">Change</th>{(nz || !d.by) && <th className="r">Seats</th>}</tr></thead>
@@ -1776,7 +1776,7 @@ export function NationalVote({ g, d }: { g: GameState; d: TimesData }) {
                 <b className="tt-gh">Popular vote</b>
                 <div className="tt-2pp-bar">{pv.map(([k, v]) => <i key={k} style={{ width: `${v}%`, background: blocColor(g, k) }} />)}<i style={{ width: `${rest}%`, background: '#b5b5b5' }} /></div>
                 <div className="tt-pv-l">{pv.map(([k, v]) => <span key={k} style={{ color: blocColor(g, k) }}>{blocName(g, k)} <b>{v.toFixed(1)}</b></span>)}</div>
-                <small>Seats are won {JUR.canada ? 'riding by riding' : 'district by district'}: the most votes wins, majority or not.</small>
+                <small>{JUR.listPR ? 'Seats are shared within each constituency in proportion to the vote.' : `Seats are won ${JUR.canada ? 'riding by riding' : 'district by district'}: the most votes wins, majority or not.`}</small>
               </>
             );
           })() : (
@@ -2090,7 +2090,7 @@ export function TimesArchive({ onClose, recId }: { onClose: () => void; recId?: 
     ...(Object.entries(g.others ?? {}) as [JurId, GameState | undefined][]).flatMap(([j, o]) => (o?.elections ?? []).map((e) => ({ jur: j, e, key: `${j}:${e.id}` }))),
   ].sort((x, y) => (y.e.date < x.e.date ? -1 : y.e.date > x.e.date ? 1 : 0));
   const folderOf = (x: Entry) => (x.e.kind === 'by-election' ? 'by' : x.jur === 'federal' ? 'federal' : x.jur === 'nz' ? 'nz' : 'state');
-  const FOLDERS: [string, string][] = [['federal', 'Federal Elections'], ['state', JUR.territory && main !== 'federal' && !entries.some((x) => folderOf(x) === 'state' && x.jur !== main) ? 'Territory Elections' : 'State Elections'], ['nz', 'General Elections'], ['by', 'By-Elections']];
+  const FOLDERS: [string, string][] = [['federal', 'Federal Elections'], ['state', JUR.territory && main !== 'federal' && !entries.some((x) => folderOf(x) === 'state' && x.jur !== main) ? 'Territory Elections' : JUR.nation ? 'General Elections' : 'State Elections'], ['nz', 'General Elections'], ['by', 'By-Elections']];
   const pres = allSeasons(g).filter((x) => x.season.done);
   const shown = [...FOLDERS.filter(([k]) => entries.some((x) => folderOf(x) === k) || k === folderOf({ jur: main, e: { kind: 'federal' } as ElectionRecord, key: '' }) || k === 'by'), ['presel', 'Pre-Selections'] as [string, string]];
   const openModal = useStore((st) => st.openModal);

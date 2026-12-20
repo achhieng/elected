@@ -1,3 +1,4 @@
+import { listSystemText } from '../engine/listpr';
 import { allSeasons, facColor, facName } from './Primaries';
 import { seasonsOf, resultLine, type PrimaryRace } from '../engine/primaries';
 import { GEO } from '../data/geo';
@@ -459,7 +460,7 @@ function MainPage({ g }: { g: GameState }) {
             )} {g.speakerId && g.people[g.speakerId] ? <> The Speaker is <PersonL g={g} id={g.speakerId} />.</> : null} <L to="list:parliament">See the full parliament</L>.
           </p>
           <p className="small">
-            <b>Electoral system:</b> {SYSTEM_INFO[systemOf()].name}. {SYSTEM_INFO[systemOf()].desc}
+            <b>Electoral system:</b> {JUR.listPR ? listSystemText() : `${SYSTEM_INFO[systemOf()].name}. ${SYSTEM_INFO[systemOf()].desc}`}
             {g.electoralReform && (
               <>
                 {' '}
@@ -482,7 +483,7 @@ function MainPage({ g }: { g: GameState }) {
                 </li>
               ))}
             <li>
-              Next federal election: {fmtDate(g.electionDate)}
+              Next {JUR.nation || JUR.state ? JUR.election : 'federal election'}: {fmtDate(g.electionDate)}
             </li>
           </ul>
           <h3 className="wsec">Government and Opposition</h3>

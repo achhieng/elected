@@ -413,6 +413,19 @@ export function AusFlag({ width = 54 }: { width?: number }) {
         {Array.from({ length: 9 }, (_, r) => Array.from({ length: r % 2 ? 5 : 6 }, (_, c) => <circle key={`${r}-${c}`} cx={6.3 + c * 12.6 + (r % 2 ? 6.3 : 0)} cy={5.4 + r * 5.38} r={1.9} fill="#fff" />))}
       </svg>
     );
+  // the Nordic crosses
+  if (JUR.nordic) {
+    const [bg, cross, inner, label] = JUR.nordic === 'no' ? ['#BA0C2F', '#fff', '#00205B', 'Flag of Norway'] : JUR.nordic === 'se' ? ['#006AA7', '#FECC02', '', 'Flag of Sweden'] : ['#C60C30', '#fff', '', 'Flag of Denmark'];
+    return (
+      <svg viewBox="0 0 110 80" width={width} height={(width * 8) / 11} role="img" aria-label={label} style={{ display: 'block', margin: '4px auto', border: '1px solid #ccc' }}>
+        <rect width="110" height="80" fill={bg} />
+        <rect x="30" width="20" height="80" fill={cross} />
+        <rect y="30" width="110" height="20" fill={cross} />
+        {inner && <rect x="35" width="10" height="80" fill={inner} />}
+        {inner && <rect y="35" width="110" height="10" fill={inner} />}
+      </svg>
+    );
+  }
   // Canada: the Maple Leaf (for the House of Commons and the provinces alike)
   if (JUR.canada)
     return (

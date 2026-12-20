@@ -5,7 +5,7 @@ import { seatPartyVote } from '../engine/seatPartyVote';
 // campaigning, projected primary / 2CP / 2PP, and demographics.
 import { JUR } from '../engine/jur';
 import { hcOutlook } from '../engine/hcOutlook';
-import { HcQuotaBars, HcMyChance, HcTickets } from './HcPanel';
+import { HcQuotaBars, HcMyChance, HcTickets, ListNote } from './HcPanel';
 import { pollAverage } from '../engine/polls';
 import type { ElectionRecord } from '../engine/types';
 import { useState } from 'react';
@@ -36,6 +36,7 @@ function Delta({ v, d = 1 }: { v?: number; d?: number }) {
 export function SeatDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const g = useStore((s) => s.game)!;
   const openWiki = useStore((s) => s.openWiki);
+  const selectSeat = useStore((s) => s.selectSeat);
   const proj = useProjection(g);
   const [prefs, setPrefs] = useState(false);
   const d = SEAT_BY_ID[id];
@@ -82,7 +83,7 @@ export function SeatDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <div className="grow">
           <div className="sd-name">{d.name}</div>
           <div className="tiny muted">
-            {d.region} · {STATE_NAMES[d.state]} · House of Representatives
+            {JUR.listPR ? `${SEATS.filter((x) => x.electorate === d.electorate).length} members · ${JUR.house}` : `${d.region} · ${STATE_NAMES[d.state]} · House of Representatives`}
           </div>
         </div>
         <button className="btn sm" onClick={() => openWiki(`seat:${id}`)}>
@@ -112,13 +113,14 @@ export function SeatDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     </div>
                   );
                 return (
-                  <button key={x.id} className={`sd-mprow ${x.id === id ? 'on' : ''}`} onClick={() => openWiki(`person:${m.id}`)}>
+                  <button key={x.id} className={`sd-mprow ${x.id === id ? 'on' : ''}`} onClick={() => (JUR.listPR && x.id !== id ? selectSeat(x.id) : openWiki(`person:${m.id}`))} title={JUR.listPR ? (x.id === id ? 'Open their profile' : 'Select this member') : undefined}>
                     <Avatar spec={m.avatar} party={c} size={36} rounded="circle" ring={c} />
                     <span className="grow">
                       <b>{fullName(m)}</b>
                       {m.isPlayer && <span className="you-chip">You</span>}
                       <span className="tiny muted" style={{ display: 'block' }}>
                         {g.parties[st.holder]?.name ?? st.holder}
+                        {JUR.listPR && m.listRank ? ` · #${Math.round(m.listRank)} on the list` : ''}
                         {m.office ? ` · ${m.office}` : ''}
                         {st.retiring ? ' · retiring' : ''}
                       </span>
@@ -163,7 +165,7 @@ export function SeatDetail({ id, onBack }: { id: string; onBack: () => void }) {
           {hc ? (
             <>
               <div className="tiny muted" style={{ marginBottom: 6 }}>Turnout: {last.turnout.toFixed(1)}% · {d.electorate}, {hc.k} members</div>
-              <div className="sd-sub">Party vote (quotas)</div>
+              <div className="sd-sub">{JUR.listPR ? "Party vote (seats' worth)" : 'Party vote (quotas)'}</div>
               <HcQuotaBars g={g} o={{ ...hc, prim: Object.fromEntries(last.candidates.map((c) => [c.party, c.pct])), seats: lastSeats(lastRec, d.electorate!) }} />
               <div className="sd-sub">Elected</div>
               {Object.values(lastRec.seats)
@@ -246,7 +248,8 @@ export function SeatDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
       {hc ? (
         <div className="sd-card">
-          <div className="sd-title">{hc.electorate}: The Tickets</div>
+          <div className="sd-title">{hc.electorate}: {JUR.listPR ? 'The Party Lists' : 'The Tickets'}</div>
+          {JUR.listPR && <ListNote g={g} />}
           <HcMyChance g={g} o={hc} />
           <HcTickets g={g} o={hc} />
         </div>

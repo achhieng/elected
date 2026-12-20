@@ -203,7 +203,7 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
               const [x, y] = b.label.main;
               return (
                 <text key={eid + 't'} x={x} y={y} textAnchor="middle" fontSize={Math.max(11, Math.min(24, ((b as { r?: number }).r ?? 20) * 0.95))} fontWeight={800} fill={dark ? '#dfe8e4' : '#25302b'} style={{ pointerEvents: 'none', paintOrder: 'stroke' }} stroke={dark ? '#0e1714' : '#ffffffcc'} strokeWidth={4}>
-                  {eid.replace(/(^|-)\w/g, (m) => m.toUpperCase()).replace(/-/g, ' ')}
+                  {(b as { name?: string }).name ?? eid.replace(/(^|-)\w/g, (m) => m.toUpperCase()).replace(/-/g, ' ')}
                 </text>
               );
             })}
