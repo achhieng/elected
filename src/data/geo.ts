@@ -1,5 +1,6 @@
 // The electorate map for the current parliament: the 150 federal divisions, or the 93 NSW
 // Legislative Assembly districts. Swapped in place by engine/jurisdiction.ts.
+import { NORDIC_GEO } from './nordic';
 import type { JurId } from '../engine/jur';
 import fed from './electorates.json';
 import nsw from './nswGeo.json';
@@ -51,6 +52,9 @@ const ALL: Record<JurId, GeoData> = {
   ca: ca as unknown as GeoData,
   // filled in for the province being played (data/canada.ts)
   caprov: { width: 1000, height: 700, panels: [], seats: {}, source: '' },
+  no: NORDIC_GEO.no,
+  se: NORDIC_GEO.se,
+  dk: NORDIC_GEO.dk,
 };
 /** Replace the US State map with a state's. */
 export function setUsStateGeo(g: GeoData) {

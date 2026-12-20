@@ -1,5 +1,6 @@
 // The data behind each state parliament, gathered so the engine can switch between them: New
 // South Wales (Macquarie Street) and Victoria (Spring Street).
+import { nordicPack } from './nordic';
 import * as N from './nsw';
 import * as V from './vic';
 import * as Q from './qld';
@@ -105,6 +106,9 @@ export const PACKS: Record<StateJur, StatePack> = {
   ca: { ...CA_PACK, extraParties: [] } as unknown as StatePack,
   // replaced with the province being played (engine/jurisdiction.ts)
   caprov: { ...caProvPack('ON'), extraParties: [] } as unknown as StatePack,
+  no: nordicPack('no') as unknown as StatePack,
+  se: nordicPack('se') as unknown as StatePack,
+  dk: nordicPack('dk') as unknown as StatePack,
 };
 
 /** The current state's data (New South Wales outside a state game, so lookups never fail). */
