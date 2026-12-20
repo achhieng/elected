@@ -294,7 +294,7 @@ export const useStore = create<Store>((set, get) => ({
     recordTrend(g);
     withRng(g, (rng) => ensureStats(g, rng));
     chiefWelcome(g);
-    set({ game: g, screen: 'game', modal: null, selectedSeat: g.people[g.player.personId].seatId ?? null, view: 'map', speed: 0, mapJur: null });
+    set({ game: g, screen: 'game', modal: null, selectedSeat: g.people[g.player.personId].seatId ?? null, view: /^(us|usst|ca|caprov)$/.test(g.settings.jurisdiction ?? '') ? 'parliament' : 'map', speed: 0, mapJur: null });
     // the other parliaments run alongside from day one (built just after the first screen appears)
     setTimeout(() => {
       get().act((d) => ensureOthers(d));
