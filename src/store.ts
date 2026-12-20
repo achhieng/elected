@@ -629,7 +629,7 @@ export const game = () => useStore.getState().game!;
 (globalThis as unknown as { __electedHung?: unknown }).__electedHung = (keep = 70, unaligned: string[] = []) =>
   useStore.getState().act((g) => {
     for (const k of unaligned) if (g.parties[k]) g.parties[k].mmpBloc = 'none';
-    syncMmpBlocs(g.parties);
+    syncMmpBlocs(g.parties, g.blocNames);
     const lead = g.government.party;
     let n = SEATS.filter((d) => g.seats[d.id].holder === lead).length;
     let i = 0;
