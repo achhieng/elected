@@ -60,6 +60,7 @@ export function LocalElections({ onClose }: { onClose: () => void }) {
   const g = useStore((s) => s.game)!;
   const id = JUR.nordic as NordicId | undefined;
   const [i, setI] = useState<number | null>(null);
+  const showNight = useStore((s) => s.showLocalNight);
   const [hover, setHover] = useState<number | null>(null);
   const L = g.local;
   if (!id || !L) return null;
@@ -112,6 +113,10 @@ export function LocalElections({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <h3 className="le-h">{res.label} · {fmtDate(res.date, { day: 'numeric', month: 'long', year: 'numeric' })}</h3>
+        <div className="le-night">
+          <button className="btn sm" onClick={() => showNight('tv', at)}>Election Night On Elected TV</button>
+          <button className="btn sm" onClick={() => showNight('times', at)}>The Elected Times: Results And Analysis</button>
+        </div>
         <div className="le-grid">
           <div>
             <h4>{res.municipal.name}</h4>

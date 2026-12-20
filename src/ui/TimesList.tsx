@@ -4,16 +4,19 @@
 // a hemicycle with the parties' (or blocs') seats and vote, and the party leaders with their results.
 // Hovering a constituency shows its blocs and parties (seats, votes, share); clicking it opens the
 // constituency: every party's vote, grouped by bloc, and then the members it elected.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useSticky } from './useSticky';
+import { LiveMap } from './LiveMap';
 import { JUR } from '../engine/jur';
 import { seatOrder } from '../engine/mmp';
 import { blocOf } from '../data/parties';
-import { GeoMap } from './GeoMap';
+import { GeoMap, GEO } from './GeoMap';
 import { partyColor } from './common';
 import { Avatar } from './Avatar';
-import { hcBallotOf, hcElectorates } from './TimesHc';
+import { hcBallotOf, hcElectorates, HcElectorates } from './TimesHc';
 import { blocColor, blocName, leadColor, memberColor, partyRank, sideOf, electorateId, inkOn, type BlocSide } from './listMap';
 import type { TimesData, TSeat } from './timesData';
+import { constituencySeats } from './listSeats';
 import type { GameState } from '../engine/types';
 
 const SIDES: BlocSide[] = ['left', 'centre', 'right'];
@@ -77,8 +80,155 @@ function Delta({ v, digits = 0 }: { v: number | undefined; digits?: number }) {
   return <span className={`tl-d ${z ? 'flat' : v > 0 ? 'up' : 'down'}`}>{z ? '±0' : `${v > 0 ? '▲' : '▼'} ${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(digits)}`}</span>;
 }
 
+type ListMode = 'result' | 'bloc' | 'key' | 'shift';
+type ListView = 'geo' | 'prop' | 'live';
+const PANEL_NAMES: Record<string, string> = { oslofjord: 'Oslo', stockholm: 'Stockholm', goteborg: 'Göteborg', skane: 'Skåne', helsinki: 'Helsinki', phnompenh: 'Phnom Penh' };
+/** The map-mode buttons' pictures: the constituencies, drawn small, in the mode's colours. */
+function ListThumb({ washOf, arrows }: { washOf: (eid: string) => string; arrows?: { x: number; y: number; left: boolean; col: string }[] }) {
+  const W = GEO.width;
+  const L = W / 8;
+  return (
+    <svg className="tt-thumb tl-thumb" viewBox={`0 0 ${GEO.width} ${GEO.height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {Object.entries(GEO.backdrop ?? {}).map(([eid, b]) => (
+        <path key={eid} d={(b as { main: string }).main} fill={washOf(eid)} stroke="#fff" strokeWidth={W / 500} />
+      ))}
+      {(arrows ?? []).map((a, i) => {
+        const x2 = a.x + (a.left ? -L : L);
+        const y2 = a.y - L * 0.55;
+        return (
+          <g key={i} stroke={a.col} strokeWidth={W / 120} strokeLinecap="round" fill="none">
+            <line x1={a.x} y1={a.y} x2={x2} y2={y2} />
+            <path d={`M${x2},${y2} l${(a.left ? 1 : -1) * L * 0.32},${L * 0.04} M${x2},${y2} l${(a.left ? 1 : -1) * L * 0.2},${L * 0.28}`} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** One constituency in full, in the paper's results-table style, in list-PR form: every party's seats,
+ *  votes, share and change (grouped by bloc, each bloc with its total), then the members it elected. */
+export function ElDetail({ g, d, el, onClose, onFull }: { g: GameState; d: TimesData; el: { id: string; name: string; places: TSeat[] }; onClose?: () => void; onFull?: () => void }) {
+  const R = el.places[0]?.cands.length ? electorateRows(el.places) : undefined;
+  const ballot = R ? hcBallotOf(g, d, el.id) : undefined;
+  const rank = partyRank();
+  const seatWord = JUR.nordic === 'se' ? 'mandates' : 'seats';
+  const max = Math.max(...(R?.rows.map((r) => r.pct) ?? [1]), 1);
+  const final = !!R && R.counted >= 99.5;
+  const personal = (JUR.listPR?.personal ?? 0) > 0;
+  const elected = (ballot?.b.candidates.filter((c) => c.elected) ?? []).sort((a, b) => rank(a.party) - rank(b.party) || (a.listNo ?? 99) - (b.listNo ?? 99) || (a.elected ?? 0) - (b.elected ?? 0));
+  return (
+    <div className="tt-seat-box tl-detail">
+      <div className="tl-side-h">
+        <b>{el.name}</b>
+        {onClose && <button className="tl-x" onClick={onClose} aria-label="Close">×</button>}
+      </div>
+      {R ? (
+        <>
+          <div className="tt-seat-in">
+            <span>{final ? 'Final results' : d.live ? 'Latest results from just now' : 'Results'} · {el.places.length} {seatWord}</span>
+            <span>
+              <b>{R.counted >= 95 ? '>95' : Math.round(R.counted)}% OF VOTES IN</b> <i className="tt-inbar"><i style={{ width: `${Math.min(100, R.counted)}%` }} /></i> <small>ETT</small>
+            </span>
+          </div>
+          <table className="tt-res compact tl-res">
+            <thead>
+              <tr>
+                <th>Party</th>
+                <th className="r">Seats</th>
+                <th className="r">Votes</th>
+                <th className="r">Pct.</th>
+                <th className="r">+/−</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {SIDES.filter((sd) => R.rows.some((r) => sideOf(r.party) === sd)).sort((a, b) => R.blocs[b].pct - R.blocs[a].pct).flatMap((sd) => [
+                <tr key={sd} className="tl-blocrow">
+                  <td><i style={{ background: blocColor(g, sd) }} />{blocName(sd)}</td>
+                  <td className="r num">{R.blocs[sd].seats}</td>
+                  <td className="r num">{Math.round(R.blocs[sd].votes).toLocaleString()}</td>
+                  <td className="r num">{R.blocs[sd].pct.toFixed(1)}%</td>
+                  <td />
+                  <td className="tt-pbar"><i style={{ width: `${Math.min(100, R.blocs[sd].pct)}%`, background: blocColor(g, sd) }} /></td>
+                </tr>,
+                ...R.rows.filter((r) => sideOf(r.party) === sd).map((r) => {
+                  const col = partyColor(g, r.party);
+                  return (
+                    <tr key={r.party}>
+                      <td>
+                        <span className="tt-cand">
+                          <i className="tt-cbar" style={{ background: col }} />
+                          <em className="tl-letter" style={{ background: col, color: inkOn(col) }}>{ab(g, r.party)}</em>
+                          <span title={g.parties[r.party]?.name}>{nm(g, r.party)}</span>
+                        </span>
+                      </td>
+                      <td className="r num">{r.seats ? <b className="tl-seatn" style={{ background: col, color: inkOn(col) }}>{r.seats}</b> : ''}</td>
+                      <td className="r num">{Math.round(r.votes).toLocaleString()}</td>
+                      <td className="r num"><b>{r.pct.toFixed(1)}</b></td>
+                      <td className="r"><Delta v={r.prevPct === undefined ? undefined : r.pct - r.prevPct} digits={1} /></td>
+                      <td className="tt-pbar"><i style={{ width: `${(r.pct / max) * 100}%`, background: col }} /></td>
+                    </tr>
+                  );
+                }),
+              ])}
+              <tr className="tt-tot">
+                <td>Total reported</td>
+                <td className="r num">{el.places.filter(decided).length} of {el.places.length}</td>
+                <td className="r num">{Math.round(R.total).toLocaleString()}</td>
+                <td colSpan={3} />
+              </tr>
+            </tbody>
+          </table>
+          <div className="tl-mps-h">Members elected</div>
+          {elected.length ? (
+            <table className="tt-res compact tl-res tl-members">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Party</th>
+                  <th className="r">List</th>
+                  {personal && <th className="r">Personal votes</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {elected.map((c) => {
+                  const per = c.personId ? g.people[c.personId] : undefined;
+                  const col = partyColor(g, c.party);
+                  return (
+                    <tr key={c.name + c.party}>
+                      <td>
+                        <span className="tt-cand">
+                          <i className="tt-cbar" style={{ background: col }} />
+                          {per ? <Avatar spec={per.avatar} party={col} size={26} rounded="circle" /> : <span className="tt-noav" />}
+                          <span>{c.name}{c.sitting ? '*' : ''}</span>
+                        </span>
+                      </td>
+                      <td className="tt-pty">{nm(g, c.party)}</td>
+                      <td className="r num">{c.listNo ? `No. ${c.listNo}` : ''}</td>
+                      {personal && <td className="r num">{c.personal ? c.personal.toLocaleString() : ''}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <small className="tl-sub">No members declared yet.</small>
+          )}
+          <div className="tt-incumb">*Sitting member</div>
+          {onFull && <button className="tl-more" onClick={onFull}>The full count, every candidate ›</button>}
+        </>
+      ) : (
+        <small className="tl-sub">No votes counted here yet.</small>
+      )}
+    </div>
+  );
+}
+
 export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; onOpenEl?: (el: string) => void }) {
-  const [bloc, setBloc] = useState(true);
+  const [mode, setMode] = useSticky<ListMode>('webListMode', 'result');
+  const [view, setView] = useSticky<ListView>('webListView', 'geo');
+  const bloc = mode === 'bloc';
   const [chamberBloc, setChamberBloc] = useState(false);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -88,16 +238,68 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
   const byEl = useMemo(() => Object.fromEntries(els.filter((e) => e.places[0]).map((e) => [electorateId(e.places[0].id), e])), [els]);
   const rank = useMemo(() => partyRank(), [g.parties]);
   const blank = '#d4d4d0';
+  // every constituency as one seat: what the key and shift modes, the thumbnails and the street map read
+  const cons = useMemo(() => constituencySeats(g, els, bloc), [g, els, bloc]);
+  const conById = useMemo(() => Object.fromEntries(cons.map((c) => [c.id, c])), [cons]);
+  const isKey = (eid: string) => (conById[eid]?.prevMargin ?? 99) <= 6;
   const fill = (id: string) => {
     const s = byId[id];
-    return s && decided(s) ? memberColor(g, s.winner!, bloc) : blank;
+    if (mode === 'shift') return '#c9c9c4';
+    if (mode === 'key' && !isKey(electorateId(id))) return '#d9d9d5';
+    return s && decided(s) ? memberColor(g, s.winner!, mode !== 'result') : blank;
   };
-  const wash = (eid: string) => {
+  const washFor = (m: ListMode) => (eid: string) => {
     const e = byEl[eid];
     const first = e?.places[0];
     if (!first || !first.cands.length) return '#e9e9e6';
-    return leadColor(g, Object.fromEntries(first.cands.map((c) => [c.party, c.pct])), bloc);
+    if (m === 'shift') return '#ecece9';
+    if (m === 'key' && !isKey(eid)) return '#efefec';
+    return leadColor(g, Object.fromEntries(first.cands.map((c) => [c.party, c.pct])), m !== 'result');
   };
+  const wash = washFor(mode);
+  // the middle of each constituency's block of seats, for the shift's arrows
+  const centres = useMemo(() => {
+    const out: Record<string, [number, number]> = {};
+    for (const e of els) {
+      const pts = e.places.map((x) => GEO.seats[x.id]?.label?.main).filter(Boolean) as [number, number][];
+      if (pts.length && e.places[0]) out[electorateId(e.places[0].id)] = [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+    }
+    return out;
+  }, [els]);
+  const leftCol = blocColor(g, 'left');
+  const rightCol = blocColor(g, 'right');
+  const arrows =
+    mode === 'shift' ? (
+      <g className="tt-arrows" pointerEvents="none">
+        {cons.map((c) => {
+          const at = centres[c.id];
+          if (!at || c.shift === undefined || Math.abs(c.shift) < 0.15) return null;
+          const left = c.shift > 0;
+          const col = left ? leftCol : rightCol;
+          const len = Math.min(GEO.width / 9, (GEO.width / 900) * (16 + Math.abs(c.shift) * 9));
+          const x2 = at[0] + (left ? -len : len) * 0.85;
+          const y2 = at[1] - len * 0.5;
+          const hx = (left ? 1 : -1) * len * 0.2;
+          return (
+            <g key={c.id}>
+              <line x1={at[0]} y1={at[1]} x2={x2} y2={y2} stroke="#fff" strokeWidth={5} vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+              <line x1={at[0]} y1={at[1]} x2={x2} y2={y2} stroke={col} strokeWidth={2.6} vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+              <path d={`M${x2},${y2} l${hx},${len * 0.02} M${x2},${y2} l${hx * 0.7},${len * 0.17}`} stroke={col} strokeWidth={2.6} fill="none" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+            </g>
+          );
+        })}
+      </g>
+    ) : null;
+  // the enlarged areas of the drawn map, as places the street map can fly to
+  const jumps = useMemo(() => {
+    const out: { label: string; ids: string[] }[] = [];
+    for (const pn of GEO.panels) {
+      const ids = [...new Set(d.seats.filter((x) => { const l = GEO.seats[x.id]?.label?.main; return !!l && l[0] >= pn.rect[0] && l[0] <= pn.rect[0] + pn.rect[2] && l[1] >= pn.rect[1] && l[1] <= pn.rect[1] + pn.rect[3]; }).map((x) => electorateId(x.id)))];
+      if (ids.length) out.push({ label: PANEL_NAMES[pn.id] ?? pn.id, ids });
+    }
+    if (JUR.id === 'dk') out.push({ label: 'Copenhagen', ids: ['copenhagen', 'greater-copenhagen', 'north-zealand'] }, { label: 'Bornholm', ids: ['bornholm'] }, { label: 'Faroe Islands', ids: ['faroe-islands'] }, { label: 'Greenland', ids: ['greenland'] });
+    return out;
+  }, [d.date]); // eslint-disable-line react-hooks/exhaustive-deps
   // the chamber
   const order = seatOrder();
   // (ahead counts every place a party leads, won ones included)
@@ -134,17 +336,83 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
   const oBallot = useMemo(() => (oEl ? hcBallotOf(g, d, oEl.id) : undefined), [g, d, oEl?.id]);
   const leaders = table.filter((p) => g.leaders[p] && g.people[g.leaders[p]] && !g.parties[p]?.states?.length).slice(0, 10);
   const seatWord = JUR.nordic === 'se' ? 'mandates' : 'seats';
+  const MODES: [ListMode, string][] = [['result', 'By Winner'], ['bloc', 'By Bloc'], ['key', 'Key Seats'], ['shift', d.prevYear ? `Shift From ${d.prevYear}` : 'Shift']];
+  const thumbArrows = cons.filter((c) => centres[c.id] && c.shift !== undefined).filter((_, i, all) => i % Math.max(1, Math.floor(all.length / 7)) === 0).slice(0, 7).map((c) => ({ x: centres[c.id][0], y: centres[c.id][1], left: (c.shift ?? 0) > 0, col: (c.shift ?? 0) > 0 ? leftCol : rightCol }));
+  const liveData = useMemo(() => ({ ...d, seats: cons }), [d, cons]);
 
   return (
     <div className="tl" data-noloc>
-      <div className="tl-map">
-        <div className="tl-map-bar">
-          <b>{d.live && !d.done ? `${d.counted.toFixed(0)}% counted` : d.label}</b>
-          <span className="tl-seg">
-            <button className={bloc ? 'on' : ''} onClick={() => setBloc(true)}>Blocs</button>
-            <button className={!bloc ? 'on' : ''} onClick={() => setBloc(false)}>Parties</button>
-          </span>
+      <div className="tt-map tl-std">
+        <div className="tt-map-tabs">
+          {MODES.map(([m, l]) => (
+            <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+              <ListThumb washOf={washFor(m)} arrows={m === 'shift' ? thumbArrows : undefined} />
+              {l}
+            </button>
+          ))}
+          <div className="tt-legend">
+            {mode === 'shift' ? (
+              <>
+                <b>SHIFT BETWEEN THE BLOCS</b>
+                <span><i className="arw l" style={{ background: leftCol }} /> More {blocName('left')}</span>
+                <span><i className="arw r" style={{ background: rightCol }} /> More {blocName('right')}</span>
+                <small>The gap between the two blocs in each constituency, compared with {d.prevYear ?? 'last time'}. The longer the arrow, the bigger the move.</small>
+              </>
+            ) : mode === 'key' ? (
+              <>
+                <b>KEY CONSTITUENCIES</b>
+                <small>Where the two blocs finished within 6 points of each other {d.prevYear ? `in ${d.prevYear}` : 'last time'}: {cons.filter((c) => isKey(c.id)).length} of {cons.length}. Coloured by the bloc that leads now.</small>
+              </>
+            ) : mode === 'bloc' ? (
+              <>
+                <b>LEADING BLOC</b>
+                {blocTotals.map((b) => (
+                  <span key={b.sd}><i style={{ background: blocColor(g, b.sd) }} /> {blocName(b.sd)} <b className="num">{b.seats}</b></span>
+                ))}
+                <small>Each constituency takes the colour of the bloc ahead in it; each dot is a seat.</small>
+              </>
+            ) : (
+              <>
+                <b>LARGEST PARTY</b>
+                {table.filter((p) => seatsOf(p) > 0).slice(0, 9).map((p) => (
+                  <span key={p}><i style={{ background: partyColor(g, p) }} /> {ab(g, p)} <b className="num">{seatsOf(p)}</b></span>
+                ))}
+                <small>Each constituency takes the colour of its largest party; each dot is a seat, in the colour of the party that won it.</small>
+              </>
+            )}
+          </div>
         </div>
+        <div className="tt-map-geo tl-geo" style={{ aspectRatio: `${GEO.width} / ${GEO.height}` }}>
+          <div className="tl-map-bar">
+            <b>{d.live && !d.done ? `${d.counted.toFixed(0)}% counted` : d.label}</b>
+          </div>
+          <div className="tt-seg tt-cartotoggle">
+            <button className={view === 'geo' ? 'on' : ''} onClick={() => setView('geo')}>Geographic</button>
+            <button className={view === 'prop' ? 'on' : ''} onClick={() => setView('prop')}>Proportional</button>
+            <button className={view === 'live' ? 'on' : ''} onClick={() => setView('live')}>Live Map</button>
+          </div>
+          {view === 'live' && (
+            <LiveMap
+              g={g}
+              d={liveData}
+              seats={cons}
+              sel={open}
+              setSel={setOpen}
+              mode={mode === 'bloc' ? 'result' : mode}
+              shiftKind="seat"
+              layer="seats"
+              colour="primary"
+              jumps={jumps}
+              insetFullOnly
+              renderSeat={(id, close) => (byEl[id] ? <ElDetail g={g} d={d} el={byEl[id]} onClose={close} onFull={onOpenEl ? () => onOpenEl(byEl[id].id) : undefined} /> : null)}
+            />
+          )}
+          {view === 'prop' && (
+            <div className="tl-prop">
+              <HcElectorates g={g} d={d} onOpen={(el) => { const e = els.find((x) => x.id === el); if (e?.places[0]) setOpen(electorateId(e.places[0].id)); }} sel={null} />
+            </div>
+          )}
+          {view === 'geo' && (
         <GeoMap
           fill={fill}
           rank={(id) => (byId[id] && decided(byId[id]) ? rank(byId[id].winner!) : 999)}
@@ -153,7 +421,8 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
           onSelect={(id) => setOpen(electorateId(id))}
           onElectorate={(eid) => setOpen(eid)}
           onHover={(id, pos) => setHover(id && pos ? { id, ...pos } : null)}
-          version={`${bloc}${d.clock ?? ''}${d.date}`}
+          version={`${mode}${d.clock ?? ''}${d.date}`}
+          svgOverlay={arrows}
           overlay={
             hEl && hover ? (
               <div className="tl-tip" style={{ left: Math.min(hover.x + 16, 9999), top: hover.y + 12 }}>
@@ -190,61 +459,13 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
             ) : null
           }
         />
+          )}
+        </div>
       </div>
 
       {oEl ? (
         <aside className="tl-side tl-el">
-          <div className="tl-side-h">
-            <b>{oEl.name}</b>
-            <button className="tl-x" onClick={() => setOpen(null)} aria-label="Close">×</button>
-          </div>
-          {oRows ? (
-            <>
-              <small className="tl-sub">{oEl.places.length} {seatWord} · {oRows.counted >= 99.5 ? 'final' : `${oRows.counted.toFixed(0)}% counted`} · {Math.round(oRows.total).toLocaleString()} votes</small>
-              {SIDES.filter((sd) => oRows.rows.some((r) => sideOf(r.party) === sd)).sort((a, b) => oRows.blocs[b].pct - oRows.blocs[a].pct).map((sd) => (
-                <div key={sd} className="tl-bloc">
-                  <div className="tl-bloc-h" style={{ borderColor: blocColor(g, sd) }}>
-                    <i style={{ background: blocColor(g, sd) }} />
-                    <b>{blocName(sd)}</b>
-                    <em>{oRows.blocs[sd].seats}</em>
-                    <span className="num">{Math.round(oRows.blocs[sd].votes).toLocaleString()}</span>
-                    <b className="num">{oRows.blocs[sd].pct.toFixed(2)}%</b>
-                  </div>
-                  {oRows.rows.filter((r) => sideOf(r.party) === sd).map((r) => (
-                    <div key={r.party} className="tl-prow">
-                      <i style={{ background: partyColor(g, r.party) }} />
-                      <span title={g.parties[r.party]?.name}>{nm(g, r.party)}</span>
-                      <em>{r.seats || ''}</em>
-                      <span className="num v">{Math.round(r.votes).toLocaleString()}</span>
-                      <b className="num">{r.pct.toFixed(2)}%</b>
-                      <Delta v={r.prevPct === undefined ? undefined : r.pct - r.prevPct} digits={1} />
-                      <u><u style={{ width: `${Math.min(100, r.pct * 2)}%`, background: partyColor(g, r.party) }} /></u>
-                    </div>
-                  ))}
-                </div>
-              ))}
-              <div className="tl-mps-h">Elected members</div>
-              <div className="tl-mps">
-                {(oBallot?.b.candidates.filter((c) => c.elected) ?? [])
-                  .sort((a, b) => rank(a.party) - rank(b.party) || (a.elected ?? 0) - (b.elected ?? 0))
-                  .map((c) => {
-                    const per = c.personId ? g.people[c.personId] : undefined;
-                    const col = partyColor(g, c.party);
-                    return (
-                      <div key={c.name + c.party} className="tl-mp">
-                        {per ? <Avatar spec={per.avatar} party={col} size={30} rounded="circle" /> : <span className="tl-noface" style={{ background: col }} />}
-                        <span className="tl-mp-n">{c.name}{c.sitting ? '' : <small> new</small>}</span>
-                        <i style={{ background: col, color: inkOn(col) }}>{ab(g, c.party)}</i>
-                      </div>
-                    );
-                  })}
-                {!oBallot?.b.candidates.some((c) => c.elected) && <small className="tl-sub">No members declared yet.</small>}
-              </div>
-              {onOpenEl && <button className="tl-more" onClick={() => onOpenEl(oEl.id)}>The full count, every candidate ›</button>}
-            </>
-          ) : (
-            <small className="tl-sub">No votes counted here yet.</small>
-          )}
+          <ElDetail g={g} d={d} el={oEl} onClose={() => setOpen(null)} onFull={onOpenEl ? () => onOpenEl(oEl.id) : undefined} />
         </aside>
       ) : (
         <aside className="tl-side">

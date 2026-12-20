@@ -9,6 +9,7 @@ import { JUR } from '../engine/jur';
 import { recordBooths } from '../engine/night';
 import { realAddress, realCoord } from '../engine/realBooths';
 import { blocOf } from '../data/parties';
+import { sideOf } from './listMap';
 import type { GameState, NightBooth } from '../engine/types';
 import { partyColor } from './common';
 import { flipBase, flipStripe, holdFill, leadFill, mixHex, SeatTip } from './TimesParts';
@@ -187,6 +188,13 @@ function seatPaint(g: GameState, s: TSeat | undefined, mode: LiveMode, inArea: b
   return { c: called ? holdFill(c) : leadFill(c), pat: '' };
 }
 
+/** The seats the map opens on: Denmark's map starts on Denmark, not stretched out to Greenland and the Faroes. */
+const homeIds = (list: TSeat[]) => {
+  const ids = list.map((s) => s.id);
+  const home = JUR.id === 'dk' ? ids.filter((id) => !/^(greenland|faroe)/.test(id)) : ids;
+  return home.length ? home : ids;
+};
+
 const centre = (geom: any): [number, number] => {
   const parts = polysOf(geom);
   const big = parts.reduce((a, p) => (ringArea(p[0]) > ringArea(a[0]) ? p : a), parts[0]);
@@ -237,6 +245,8 @@ function LiveMapInner({
   rail,
   renderSeat,
   onFail,
+  jumps,
+  insetFullOnly,
 }: {
   g: GameState;
   d: TimesData;
@@ -252,14 +262,18 @@ function LiveMapInner({
   /** a seat's full results, opened over the map */
   renderSeat?: (id: string, close: () => void, open: (id: string) => void) => ReactNode;
   onFail?: () => void;
+  /** the page shows a clicked seat's results beside the map: open them over the map only in full screen */
+  insetFullOnly?: boolean;
+  /** places the map can fly to (the drawn map's insets: the capital and the big cities) */
+  jumps?: { label: string; ids: string[] }[];
 }) {
   // the United States: districts only (no polling-place results)
   const layer: Layer = JUR.presidential || JUR.canada ? 'seats' : layer0;
   const [theme, setTheme] = useSticky<MapTheme>('times.liveTheme', 'light');
   const [inset, setInset] = useState<string | null>(null);
   const insetRef = useRef<(id: string) => void>(() => {});
-  insetRef.current = (id: string) => renderSeat && setInset(id);
   const [full, setFull] = useState(false);
+  insetRef.current = (id: string) => renderSeat && (!insetFullOnly || full) && setInset(id);
   const [hover, setHover] = useState<{ kind: 'seat' | 'booth'; id: string; i?: number; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -394,7 +408,7 @@ function LiveMapInner({
         }
         setReady((r) => r + 1);
       });
-      fitTo(map, fc, ids, seatsRef.current.map((s) => s.id));
+      fitTo(map, fc, ids, homeIds(seatsRef.current));
       let lastW = 0;
       let lastH = 0;
       const ro = new ResizeObserver(() => {
@@ -406,7 +420,7 @@ function LiveMapInner({
         if (Math.abs(W - lastW) > 40 || Math.abs(H - lastH) > 40) {
           lastW = W;
           lastH = H;
-          fitTo(map, fc, ids, seatsRef.current.map((x) => x.id));
+          fitTo(map, fc, ids, homeIds(seatsRef.current));
         }
       });
       ro.observe(box.current!);
@@ -514,7 +528,7 @@ function LiveMapInner({
   useEffect(() => {
     const F = fcRef.current;
     const out: typeof arrowsRef.current = [];
-    const lean = (to: string) => (to === 'IND' ? 'u' : blocOf(to, g.parties) === 'ALP' || blocOf(to, g.parties) === 'GRN' ? 'l' : 'r') as 'l' | 'r' | 'u';
+    const lean = (to: string) => (JUR.listPR ? (sideOf(to) === 'left' ? 'l' : sideOf(to) === 'right' ? 'r' : 'u') : to === 'IND' ? 'u' : blocOf(to, g.parties) === 'ALP' || blocOf(to, g.parties) === 'GRN' ? 'l' : 'r') as 'l' | 'r' | 'u';
     if (layer === 'booths' && colour === 'swing') {
       // every reported booth's swing, from where it stands
       for (const x of booths) {
@@ -572,7 +586,7 @@ function LiveMapInner({
     const t = setTimeout(() => {
       map.resize();
       const F = fcRef.current;
-      if (F) fitTo(map, F.fc, F.byId, seatsRef.current.map((x) => x.id));
+      if (F) fitTo(map, F.fc, F.byId, homeIds(seatsRef.current));
     }, 120);
     return () => clearTimeout(t);
   }, [full]);
@@ -614,6 +628,14 @@ function LiveMapInner({
           {full ? '✕ Exit Full Screen' : '⤢ Full Screen'}
         </button>
       </div>
+      {!!jumps?.length && (
+        <div className="lm-jumps">
+          <button onClick={() => { const F = fcRef.current; if (mapRef.current && F) fitTo(mapRef.current, F.fc, F.byId, homeIds(seatsRef.current)); }}>Whole Country</button>
+          {jumps.map((j) => (
+            <button key={j.label} onClick={() => { const F = fcRef.current; if (mapRef.current && F) fitTo(mapRef.current, F.fc, F.byId, j.ids); }}>{j.label}</button>
+          ))}
+        </div>
+      )}
       {layer === 'booths' && (
         <div className="lm-count">
           {booths.filter((x) => x.b.reported).length.toLocaleString()} of {booths.length.toLocaleString()} {JUR.mmp ? 'voting places' : 'polling places'} reported
