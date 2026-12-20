@@ -52,7 +52,7 @@ export function ResultsScreen() {
   const usHeadline = usPres
     ? `${g.people[g.government.pmId] ? `${g.people[g.government.pmId].first} ${g.people[g.government.pmId].last}` : g.parties[usPres]?.short} wins the White House`
     : `${usHouse === 'ALP' ? 'Democrats' : 'Republicans'} ${usHouse === usPrevHouse ? 'hold' : 'win'} the House`;
-  const headline = JUR.presidential ? usHeadline : g.phase === 'negotiation' ? 'Hung parliament' : g.flags.snapElection ? 'Parliament deadlocked' : JUR.mmp ? nzHeadline : g.government.bloc === 'labor' ? (prev.government === 'ALP' || prev.real ? 'Labor returned to government' : 'Labor wins government') : prev.government === 'LIB' ? `The ${CN} is returned` : `The ${CN} wins government`;
+  const headline = JUR.presidential ? usHeadline : g.phase === 'negotiation' ? 'Hung parliament' : g.flags.snapElection ? 'Parliament deadlocked' : JUR.mmp || JUR.nordic ? nzHeadline : g.government.bloc === 'labor' ? (prev.government === 'ALP' || prev.real ? 'Labor returned to government' : 'Labor wins government') : prev.government === 'LIB' ? `The ${CN} is returned` : `The ${CN} wins government`;
   const changed = Object.values(rec.seats).filter((r) => r.winner !== r.prevHolder);
   const pm = g.people[g.government.pmId];
   const continueGame = () => {

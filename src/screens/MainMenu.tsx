@@ -1,5 +1,5 @@
 // The title screen: the Elected ballot box, the main menu, and the scenario picker. Elected is
-// growing beyond Australia: Australia, New Zealand and the United States are playable; Canada is on the way.
+// growing beyond Australia: Australia, New Zealand, the United States, Canada and Scandinavia are playable.
 import { useRef, useState } from 'react';
 import { useStore, savedSlots } from '../store';
 import { Icon, Modal } from '../ui/common';
@@ -45,6 +45,14 @@ const SCENARIOS: Scenario[] = [
     facts: ['343 federal ridings, first past the post, from the 2025 results', 'All ten provinces, from Ontario’s MPPs and Québec’s MNAs to PEI', 'Real parties: Liberals, Conservatives, Bloc, NDP, PQ, CAQ, UCP, Sask Party and more'],
     ready: true,
     accent: '#a3242b',
+  },
+  {
+    id: 'nordic',
+    name: 'Scandinavia',
+    blurb: 'Climb your party’s list, win a constituency seat and build a coalition in the Storting, the Riksdag or the Folketing, from the real members and results.',
+    facts: ['Norway, Sweden and Denmark: party-list PR in multi-member constituencies, with levelling seats', 'Nomination meetings rank the lists; Denmark’s personal votes reorder them', 'Red and blue blocs, minority governments, coalitions and local elections'],
+    ready: true,
+    accent: '#00205b',
   },
 ];
 
@@ -107,7 +115,7 @@ export function MainMenu() {
               }}
             />
           </nav>
-          <p className="em-fine">Every journalist and pollster is fictional, and so is every politician outside Canada; Canada’s parliaments start with their real members. Seats and results come from official electoral data.</p>
+          <p className="em-fine">Every journalist and pollster is fictional, and so is every politician outside Canada and Scandinavia, whose parliaments start with their real members. Seats and results come from official electoral data.</p>
           <p className="em-version">Version {appVersion()}</p>
         </main>
       ) : (
@@ -144,7 +152,7 @@ export function MainMenu() {
   );
 }
 
-function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: 'au' | 'nz' | 'us' | 'ca') => void }) {
+function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: 'au' | 'nz' | 'us' | 'ca' | 'nordic') => void }) {
   return (
     <main className="em-pick">
       <header className="em-pick-head">
@@ -158,7 +166,7 @@ function ScenarioPicker({ onBack, onPlay }: { onBack: () => void; onPlay: (id: '
       </header>
       <div className="em-cards">
         {SCENARIOS.map((sc) => (
-          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as 'au' | 'nz' | 'us' | 'ca') : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
+          <button key={sc.id} className={`em-card ${sc.ready ? 'ready' : 'soon'}`} disabled={!sc.ready} onClick={sc.ready ? () => onPlay(sc.id as 'au' | 'nz' | 'us' | 'ca' | 'nordic') : undefined} aria-label={sc.ready ? `Play ${sc.name}` : `${sc.name}: coming soon`}>
             <div className="em-card-art" style={{ ['--acc' as string]: sc.accent }}>
               <Flag id={sc.id} />
               {!sc.ready && <span className="em-soon">Coming Soon</span>}
@@ -208,6 +216,29 @@ const star = (cx: number, cy: number, r: number, points = 5, inner = 0.4) =>
 
 /** The national flag of each scenario. */
 function Flag({ id }: { id: string }) {
+  if (id === 'nordic')
+    // the three Nordic crosses: Norway, Sweden, Denmark
+    return (
+      <svg viewBox="0 0 330 80" className="em-flag" role="img" aria-label="Flags of Norway, Sweden and Denmark">
+        <g>
+          <rect width="100" height="72" fill="#BA0C2F" />
+          <rect x="27" width="18" height="72" fill="#fff" />
+          <rect y="27" width="100" height="18" fill="#fff" />
+          <rect x="31.5" width="9" height="72" fill="#00205B" />
+          <rect y="31.5" width="100" height="9" fill="#00205B" />
+        </g>
+        <g transform="translate(115 0)">
+          <rect width="100" height="72" fill="#006AA7" />
+          <rect x="31" width="13" height="72" fill="#FECC02" />
+          <rect y="29.5" width="100" height="13" fill="#FECC02" />
+        </g>
+        <g transform="translate(230 0)">
+          <rect width="100" height="72" fill="#C60C30" />
+          <rect x="30" width="11" height="72" fill="#fff" />
+          <rect y="30.5" width="100" height="11" fill="#fff" />
+        </g>
+      </svg>
+    );
   if (id === 'us')
     return (
       <svg viewBox="0 0 190 100" className="em-flag" role="img" aria-label="Flag of the United States">
