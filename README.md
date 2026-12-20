@@ -123,6 +123,14 @@ State and territory parliaments (and local councils, playable senators), double 
 
 ## Data sources
 
+### Norway, Sweden and Denmark (version 2.6)
+
+- Norway: the 2025 Storting election by constituency (party %, constituency and levelling seats; valgresultat.no via Wikipedia, "2025 Norwegian parliamentary election") and the members of the Storting 2025–2029 in list order (Norwegian Wikipedia, "Liste over stortingsrepresentanter 2025–2029").
+- Sweden: the 2026 Riksdag election by constituency (Valmyndigheten via Wikipedia, "2026 Swedish general election"), the members of the Riksdag 2026–2030 (Wikipedia), and the government formed on 30 November 2026.
+- Denmark: the 2026 Folketing election (24 March; Danmarks Statistik via Wikipedia), the members of the Folketing with their personal votes and the changes since (Wikipedia, "List of members of the Folketing, 2026–present"), and the Frederiksen III government of 3 June 2026. The vote by storkreds is estimated from the national vote and the seats each storkreds elected (marked as an estimate).
+- Local elections: Norway 2023 (municipal and county councils, the big cities' mayors and the county mayors), Sweden 2026 (regional and municipal councils and the regional chairs) and Denmark 2025 (municipal and regional councils), from Wikipedia and the screenshots supplied by the player.
+- Maps: the constituency maps and municipal maps supplied by the player from Wikimedia Commons (Stortingsvalget 2025, Riksdagsvalet 2026, the 2026 Danish election by bloc, the 2023 Norwegian local elections and the Danish mayors of 2025), converted by `scripts/geo/nordic/build.py` and `local_build.py`. Constituency demographics are estimated from the kind of place.
+
 ### Canada (version 2.3)
 
 - Federal results by riding, 2025 general election (Elections Canada, via Wikipedia's results tables), and the House of Commons member list of the 45th Parliament as of December 2026 (floor-crossings and by-elections included), with the 17 riding renames of 2025.
