@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.10 (20 December 2026): Blocs that move
+For every proportional parliament: Cambodia, Denmark, Finland, Norway, Sweden and New Zealand.
+- **The largest party of a bloc leads it.** A bloc's lead party used to be fixed (the Social Democrats, Venstre, Candlelight, the CPP and so on). It is now whichever of the bloc's parties has the most seats. That party's leader is the bloc's candidate for Prime Minister, and forms the government if the bloc can command the House. If Liberal Alliance outgrows Venstre, Liberal Alliance leads the Blue Bloc.
+- **The official opposition is the largest party outside the government and its bloc.** Its leader is Leader of the Opposition. This is checked every week as well as at elections: where no opposition party has a seat, a party three points clear of the title-holder in the polls takes it. A party with no seats no longer holds the title over a party that has them.
+- **A crossbench party that outgrows a side takes it over.** A party of neither bloc that wins more seats than the whole of the weaker side becomes that side's lead party on election night, before any government is formed: it bargains as the alternative government, and nobody has to prop up a bloc that won nothing.
+- **Join, leave or found a bloc** (Party tab → Our Bloc, for a party leader):
+  - Join either bloc, or leave for the crossbench. A party that leaves the government's side stops giving it confidence from the floor.
+  - Found a new bloc under a name of your own (6 political capital). It takes the place of the side facing the government; each of that side's parties decides whether to follow you (smaller and like-minded parties usually do, a larger one usually does not), and crossbench parties may come across. Those that refuse go to the crossbench.
+  - A party in Cabinet cannot change sides mid-term, and there are twelve weeks between moves.
+- **Other parties move too.** After each election a crossbench party may join the bloc it is nearer to, and a party that has drifted far from its bloc's lead may leave it. In Cambodia the CPP's allies stay where they are.
+- **A new party picks its bloc when it is founded** in every one of these countries; in Cambodia a new party starts in the opposition.
+- **Election-night results page.** "By bloc" now lists each side with its largest party tonight and that party's seats, the rest of the bloc's parties, and the crossbench party by party. The night's results bar adds the crossbench total, and each bloc takes the colour of its largest party.
+- **The Blocs panel** marks the party that leads each side, shows the crossbench as its own column, and puts your party in bold.
+- **Under the bonnet.** Everything that asked "which party leads the government" by assuming it was one of two fixed parties (polling effects, the ministry, confidence votes, leadership changes) now asks the government itself. In a game where the usual parties lead, nothing changes.
+- **Not included.** A government's lead party is still settled at elections (and when a government is formed), not when seats change hands mid-term; a party cannot walk out of Cabinet mid-term; and there are two blocs and a crossbench, not three blocs. Outside these six parliaments nothing changes. Some screens may still describe the government by its bloc's usual party where another party now leads it.
+
 ## 2.9 (20 December 2026): Parties outside parliament
 - **The Cambodian ballot paper is in English.** Each box has the party's English name, its emblem and the tick box, under an English title ("Ballot Paper · Election of Members of the National Assembly"). The Khmer text is gone.
 - **Lead a party that has no seats.** In every country you can start as the leader of a party with nobody in parliament, including a party you have just founded. You lead it as a candidate, from outside parliament.
