@@ -6,9 +6,8 @@ import { useState } from 'react';
 import type { GameState } from '../engine/types';
 import { JUR } from '../engine/jur';
 import { SEATS, MAJORITY } from '../engine/model';
-import { mmpBlocs, nordicCentre } from '../engine/mmp';
+import { mmpBlocs, nordicCentre, sideName, leadOfSide } from '../engine/mmp';
 import { blocOf } from '../data/parties';
-import { NORDIC_GOV } from '../data/nordic';
 import { partyColor } from './common';
 
 const short = (g: GameState, p: string) => (p === 'IND' ? 'Independents' : g.parties[p]?.short ?? p);
@@ -25,18 +24,20 @@ export function BlocView({ g }: { g: GameState }) {
   const centre = JUR.nordic ? nordicCentre() : [];
   const house = SEATS.length;
   const maj = MAJORITY;
-  const names = JUR.nordic ? NORDIC_GOV[JUR.nordic] : { leftName: 'Left', rightName: 'Right' };
+  const leads = { left: leadOfSide(g, 'left'), right: leadOfSide(g, 'right') };
   const vote = (p: string) => {
     const b = blocOf(p, g.parties);
     return (g.national.primary as Record<string, number>)[b === 'COAL' ? 'COAL' : b] ?? 0;
   };
   const sides = [
-    { id: 'left', name: names.leftName, parties: B.left.filter((p) => g.parties[p]) },
-    ...(centre.length ? [{ id: 'centre', name: 'Centre', parties: centre.filter((p) => g.parties[p]) }] : []),
-    { id: 'right', name: names.rightName, parties: B.right.filter((p) => g.parties[p]) },
+    { id: 'left', name: sideName('left'), parties: B.left.filter((p) => g.parties[p] && !g.parties[p].defunct) },
+    { id: 'right', name: sideName('right'), parties: B.right.filter((p) => g.parties[p] && !g.parties[p].defunct) },
   ];
-  const others = Object.keys(seats).filter((p) => !sides.some((s) => s.parties.includes(p)));
-  if (others.length) sides.splice(sides.length - 1, 0, { id: 'other', name: 'Others', parties: others });
+  // the crossbench: every party of neither side, with seats or a vote worth showing
+  const cross = [...new Set([...centre, ...Object.keys(g.parties), ...Object.keys(seats)])].filter((p) => p !== 'OTH' && (g.parties[p] ? !g.parties[p].defunct : p === 'IND') && !sides.some((s) => s.parties.includes(p)) && ((seats[p] ?? 0) > 0 || (p !== 'IND' && vote(p) > 0.4)));
+  if (cross.length) sides.splice(1, 0, { id: 'centre', name: 'Crossbench', parties: cross });
+  for (const sd of sides) sd.parties.sort((a, b) => Number(b === leads[sd.id as 'left' | 'right']) - Number(a === leads[sd.id as 'left' | 'right']) || (seats[b] ?? 0) - (seats[a] ?? 0) || vote(b) - vote(a));
+  const mine = g.people[g.player.personId]?.party;
   const gov = g.government;
   const cabinet = [gov.party, ...(gov.partners ?? [])];
   const support = [...new Set((gov.confidence ?? []).map((id) => g.people[id]?.party).filter((p): p is string => !!p && !cabinet.includes(p)))];
@@ -88,16 +89,16 @@ export function BlocView({ g }: { g: GameState }) {
                 {s.parties.filter((p) => (seats[p] ?? 0) > 0 || vote(p) > 0.4).map((p) => (
                   <div key={p} className="bv-row small">
                     <i style={{ background: partyColor(g, p) }} />
-                    <span className="grow">{short(g, p)}{cabinet.includes(p) ? ' ★' : support.includes(p) ? ' ◦' : ''}</span>
+                    <span className="grow">{p === mine ? <b>{short(g, p)}</b> : short(g, p)}{p === leads[s.id as 'left' | 'right'] ? <em className="bv-lead"> leads</em> : null}{cabinet.includes(p) ? ' ★' : support.includes(p) ? ' ◦' : ''}</span>
                     <span className="num">{seats[p] ?? 0}</span>
                     <span className="num muted">{vote(p).toFixed(1)}%</span>
                   </div>
                 ))}
-                <div className={`bv-verdict tiny ${sum(s.parties) >= maj ? 'ok' : ''}`}>{sum(s.parties) >= maj ? 'A Majority On Its Own' : `${maj - sum(s.parties)} Short Of A Majority`}</div>
+                <div className={`bv-verdict tiny ${sum(s.parties) >= maj ? 'ok' : ''}`}>{s.id === 'centre' ? 'Of Neither Side: Each Decides In Talks' : sum(s.parties) >= maj ? 'A Majority On Its Own' : `${maj - sum(s.parties)} Short Of A Majority`}</div>
               </div>
             ))}
           </div>
-          <div className="tiny muted">★ in cabinet · ◦ supports the government from outside. A party’s bloc can change: the blocs follow its choices in talks.</div>
+          <div className="tiny muted">★ in cabinet · ◦ supports the government from outside. The largest party of a bloc leads it, and its leader is the bloc’s candidate for Prime Minister. A party leader can join a bloc, leave for the crossbench or found a new one from the Party tab; other parties move after elections.</div>
         </>
       ) : (
         <>

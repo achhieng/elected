@@ -2,8 +2,8 @@ import { factionTree } from '../engine/subfaction';
 import { budgetDecider } from '../engine/budget';
 import { ApprovalWhy, StandingHelp } from './ApprovalHelp';
 import { Glyph } from './Glyph';
-import { BlocPicker } from './BlocPicker';
-import { blocOfParty } from '../engine/mmp';
+import { BlocCard } from './BlocCard';
+import { blocPolitics } from '../engine/mmp';
 import { syncPollParties } from '../engine/newParty';
 import { popularityLevels } from '../engine/helpers';
 import { CAMPAIGN_DAYS, JUR, JURISDICTIONS, electionScope } from '../engine/jur';
@@ -464,24 +464,7 @@ function PartyTab() {
           🗳️ Plan Where The Party Stands
         </button>
       )}
-      {isLeader(g) && JUR.mmp && me.party !== 'IND' && (
-        <div className="card">
-          <span className="section-title">Our Bloc</span>
-          <p className="tiny muted" style={{ margin: '2px 0 6px' }}>Which side the party counts with in the polls and in talks to form a government.</p>
-          <BlocPicker
-            value={blocOfParty(me.party)}
-            onChange={(b) =>
-              act((d) => {
-                const p = d.parties[me.party];
-                if (!p || blocOfParty(me.party) === b) return;
-                p.mmpBloc = b;
-                syncPollParties(d);
-                news(d, { outlet: 'The National Ledger', headline: `${p.name} ${b === 'none' ? 'declares itself unaligned, open to talks with either side' : `moves to the ${b === 'left' ? 'Left' : 'Right'} bloc`}`, tone: 'neutral' });
-              })
-            }
-          />
-        </div>
-      )}
+      {blocPolitics() && me.party !== 'IND' && <BlocCard g={g} />}
       {isLeader(g) && <ActionSection g={g} title="Leading The Party: Unity" cats={['Leadership']} />}
       <ActionSection g={g} title="Party Actions" cats={['Party Actions']} />
       <ActionSection g={g} title="Defect To Another Party" cats={['Defection']} defaultOpen={false} />

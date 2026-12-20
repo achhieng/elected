@@ -268,9 +268,28 @@ export function ListResults({ g, d, onOpenEl }: { g: GameState; d: TimesData; on
           </div>
           <div className="tl-kicker">By bloc</div>
           <div className="tl-legend blocs">
-            {blocTotals.map((b) => (
-              <span key={b.sd}><i style={{ background: blocColor(g, b.sd) }} />{blocName(b.sd)}<b className="num">{b.seats}</b><small className="num">{b.vote.toFixed(1)}%</small></span>
-            ))}
+            {blocTotals.map((b) => {
+              // each side's largest party tonight leads it; the crossbench is listed party by party
+              const ps = table.filter((p) => sideOf(p) === b.sd).sort((x, y) => seatsOf(y) - seatsOf(x) || voteOf(y) - voteOf(x));
+              const head = ps[0];
+              return (
+                <span key={b.sd} className="tl-bloc">
+                  <i style={{ background: b.sd === 'centre' ? '#8b929b' : partyColor(g, head ?? 'OTH') }} />
+                  <span className="tl-bloc-n">
+                    {blocName(b.sd)}
+                    <em>
+                      {b.sd === 'centre'
+                        ? ps.filter((p) => seatsOf(p) > 0 || voteOf(p) >= 1).map((p) => `${ab(g, p)} ${seatsOf(p)}`).join(' · ')
+                        : head
+                          ? `Largest: ${g.parties[head]?.short ?? head} ${seatsOf(head)}${ps.length > 1 ? ` · ${ps.slice(1).filter((p) => seatsOf(p) > 0).map((p) => `${ab(g, p)} ${seatsOf(p)}`).join(' · ')}` : ''}`
+                          : ''}
+                    </em>
+                  </span>
+                  <b className="num">{b.seats}</b>
+                  <small className="num">{b.vote.toFixed(1)}%</small>
+                </span>
+              );
+            })}
           </div>
           <table className="tl-table">
             <thead>

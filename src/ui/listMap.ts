@@ -1,8 +1,7 @@
 // Multi-member (list PR) maps: how a constituency and its members are coloured. A constituency takes
 // the colour of whoever leads it, by party or by bloc; its members' circles sit in a block ordered
 // left to right like the chamber.
-import { mmpBlocs, seatOrder } from '../engine/mmp';
-import { NORDIC_GOV, type NordicId } from '../data/nordic';
+import { mmpBlocs, seatOrder, sideName, leadOfSide } from '../engine/mmp';
 import { JUR } from '../engine/jur';
 import { partyColor } from './common';
 import type { GameState } from '../engine/types';
@@ -12,14 +11,12 @@ export const sideOf = (party: string): BlocSide => {
   const B = mmpBlocs();
   return B.left.includes(party) ? 'left' : B.right.includes(party) ? 'right' : 'centre';
 };
-/** A bloc's colour: its leading party's, or grey for the parties of neither. */
+/** A bloc's colour: its leading (largest) party's, or grey for the crossbench. */
 export function blocColor(g: GameState, side: BlocSide) {
-  const B = mmpBlocs();
-  return side === 'centre' ? '#8b929b' : partyColor(g, (side === 'left' ? B.left : B.right)[0] ?? 'OTH');
+  return side === 'centre' ? '#8b929b' : partyColor(g, leadOfSide(g, side) ?? 'OTH');
 }
 export function blocName(side: BlocSide) {
-  const N = JUR.nordic ? NORDIC_GOV[JUR.nordic as NordicId] : undefined;
-  return side === 'left' ? N?.leftName ?? 'Left' : side === 'right' ? N?.rightName ?? 'Right' : 'Others';
+  return side === 'centre' ? 'Crossbench' : sideName(side);
 }
 /** A vote by party, summed by bloc. */
 export function byBloc(prim: Record<string, number>): Record<BlocSide, number> {

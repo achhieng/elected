@@ -1,4 +1,5 @@
 // Quarterly report: a dashboard of cards, some of which page through several views.
+import { govPoll, oppPoll } from '../engine/helpers';
 import { TrackChart } from './PollChart';
 import { othersSplit } from '../engine/minorSplit';
 import { abbr } from './SeatCard';
@@ -517,11 +518,11 @@ const blocFull = (g: GameState, bloc: PollBloc): string | undefined =>
 function whyPages(g: GameState, r: QR): ReactNode[] {
   const d = r.drivers;
   const items = d?.items ?? [];
-  const govBloc: PollBloc = g.government.bloc === 'labor' ? 'ALP' : 'COAL';
+  const govBloc: PollBloc = govPoll(g);
   // the main parties, and any new party polled in its own right (the player's first)
   const own = r.primary.map((p) => p.bloc).filter((b) => !(b in BLOC)).sort((a) => (a === g.people[g.player.personId]?.party ? -1 : 1));
   // the minor parties too: a surge in Others is something to see and answer
-  const blocs: PollBloc[] = [...new Set<PollBloc>([govBloc, govBloc === 'ALP' ? 'COAL' : 'ALP', ...own, 'GRN', ...(g.parties.ONP ? ['ONP' as PollBloc] : []), 'OTH'])].filter((b) => r.primary.some((p) => p.bloc === b));
+  const blocs: PollBloc[] = [...new Set<PollBloc>([govBloc, oppPoll(g), ...own, 'GRN', ...(g.parties.ONP ? ['ONP' as PollBloc] : []), 'OTH'])].filter((b) => r.primary.some((p) => p.bloc === b));
   // older reports: the economy and new laws only
   if (!items.length) {
     const rows = [{ label: 'The economy', v: { [govBloc]: (d?.economy ?? 0) * 0.9 } }, ...(d?.laws ?? []).map((x) => ({ label: x.title.replace(/ \d{4}$/, ''), v: { [govBloc]: x.value * 0.9 } }))];
@@ -560,7 +561,7 @@ function WhyBloc({ g, r, bloc, items }: { g: GameState; r: QR; bloc: PollBloc; i
   const all = [...named, ...(Math.abs(residual) >= 0.05 ? [{ label: residual < 0 && explained > 0 ? 'Settling back and polling noise' : 'Polling noise and drift', v: residual, other: true }] : [])] as { label: string; v: number; other?: boolean }[];
   const max = Math.max(0.5, ...all.map((x) => Math.abs(x.v)));
   const c = partyColor(g, blocInfo(bloc, g).colour);
-  const gov = (g.government.bloc === 'labor' ? 'ALP' : 'COAL') === bloc;
+  const gov = (govPoll(g)) === bloc;
   const sign = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
   return (
     <div className="qwhy">

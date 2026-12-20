@@ -7,7 +7,7 @@ import { partyColor } from './common';
 import { fullName } from '../engine/people';
 import { fmtDate } from '../engine/setup';
 import { JUR } from '../engine/jur';
-import { withRng } from '../engine/helpers';
+import { withRng, oppLeadParty } from '../engine/helpers';
 import { supplyAction, supplyMoves, supplyRole } from '../engine/supply';
 import type { GameState, SupplyEvent } from '../engine/types';
 
@@ -91,7 +91,7 @@ export function SupplyCrisisView() {
                 <span className="sc-glabel">Who The Public Blames</span>
                 <div className="sc-blame">
                   <i style={{ width: `${100 - blamePct}%`, background: partyColor(g, g.government.party) }} />
-                  <i style={{ width: `${blamePct}%`, background: partyColor(g, g.government.bloc === 'labor' ? 'LIB' : 'ALP') }} />
+                  <i style={{ width: `${blamePct}%`, background: partyColor(g, oppLeadParty(g)) }} />
                 </div>
                 <div className="sc-glegend tiny">
                   <span>Government {Math.round(100 - blamePct)}%</span>

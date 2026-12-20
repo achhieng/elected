@@ -7,7 +7,7 @@ import type { GameState } from '../engine/types';
 import { JUR } from '../engine/jur';
 import { SEATS, hareClarkPeople } from '../engine/model';
 import { nightPrimary, tally, countedPct } from '../engine/night';
-import { seatOrder, mmpBlocs } from '../engine/mmp';
+import { seatOrder, mmpBlocs, sideLead } from '../engine/mmp';
 import { blocOf } from '../data/parties';
 import { partyColor } from './common';
 import { fullName } from '../engine/people';
@@ -69,6 +69,11 @@ export function NightBar({ g }: { g: GameState }) {
   const withSeats = shown.filter((p) => seatsOf(p) > 0);
   const B = mmpBlocs();
   const blocSeats = { left: B.left.reduce((a, p) => a + seatsOf(p), 0), right: B.right.reduce((a, p) => a + seatsOf(p), 0) };
+  // the largest party of each side tonight leads it; everyone else with seats is the crossbench
+  const tonight: Record<string, number> = {};
+  for (const p of withSeats) tonight[p] = seatsOf(p);
+  const lead = { left: sideLead(tonight, 'left', prim), right: sideLead(tonight, 'right', prim) };
+  const crossSeats = withSeats.filter((p) => !B.left.includes(p) && !B.right.includes(p)).reduce((a, p) => a + seatsOf(p), 0);
   const { inn, out } = useMemo(() => membersInOut(g), [night.calls.length, Math.floor(night.clock / 10)]);
   // the feed turns over a few names at a time
   const [at, setAt] = useState(0);
@@ -117,8 +122,9 @@ export function NightBar({ g }: { g: GameState }) {
           <i className="svt-maj" />
         </div>
         <span className="svt-blocs">
-          <span><i style={{ background: blocColor(g, 'left') }} />{blocName('left')} <b className="num">{blocSeats.left}</b></span>
-          <span><i style={{ background: blocColor(g, 'right') }} />{blocName('right')} <b className="num">{blocSeats.right}</b></span>
+          <span title={`Largest party: ${g.parties[lead.left]?.name ?? ''}`}><i style={{ background: partyColor(g, lead.left) }} />{blocName('left')} <b className="num">{blocSeats.left}</b></span>
+          <span title={`Largest party: ${g.parties[lead.right]?.name ?? ''}`}><i style={{ background: partyColor(g, lead.right) }} />{blocName('right')} <b className="num">{blocSeats.right}</b></span>
+          {crossSeats > 0 && <span><i style={{ background: '#8b929b' }} />Crossbench <b className="num">{crossSeats}</b></span>}
         </span>
       </div>
       <div className="svt-row svt-mps">

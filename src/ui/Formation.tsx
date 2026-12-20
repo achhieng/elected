@@ -7,7 +7,7 @@ import { mmpBlocs } from '../engine/mmp';
 import { isCoalition } from '../data/parties';
 import { lastFederal } from '../engine/model';
 import { fullName } from '../engine/people';
-import { isLeader } from '../engine/helpers';
+import { isLeader, govLeadIds } from '../engine/helpers';
 import { concludeNegotiation } from '../engine/election';
 import { sittingDue, confidenceByParty, catalogue, declarePosition, leftName, makeOffer, playerSide, playerUnit, projection, rateOffer, unitVerdict, type FormationUnit, type Kind, type Side } from '../engine/formation';
 import { PartyDot, PersonLink, partyColor } from './common';
@@ -305,7 +305,7 @@ export function FirstSittingModal() {
   const me = g.people[g.player.personId];
   const inHouse = !!me?.seatId && g.seats[me.seatId]?.memberId === me.id && me.id !== fs.speakerId;
   const govParties = [g.government.party, ...(g.government.partners ?? [])];
-  const govBloc = g.government.bloc === 'labor' ? ['ALP'] : ['LIB', 'LNP', 'NAT', 'CLP'];
+  const govBloc = govLeadIds(g);
   const onGovSide = !!me && (govParties.includes(me.party) || govBloc.includes(me.party) || (g.government.confidence ?? []).includes(me.id));
   const sp = g.people[fs.speakerId ?? ''];
   const rival = g.people[fs.speakerVotes?.rivalId ?? ''];
