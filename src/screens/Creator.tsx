@@ -1211,7 +1211,7 @@ function SettingsTab({ cfg, up }: TabProps) {
             <input type="checkbox" checked={!!cfg.startVote} onChange={(e) => up({ startVote: e.target.checked ? nv : undefined })} /> Override the starting primary vote (otherwise the {cfg.settings.jurisdiction === 'nsw' ? '2023 state' : cfg.settings.jurisdiction === 'vic' ? '2022 state' : cfg.settings.jurisdiction === 'qld' ? '2024 state' : '2025 federal'} result)
           </label>
           {cfg.startVote &&
-            (['ALP', 'COAL', 'GRN', 'ONP'] as const).map((k) => (
+            (['ALP', 'COAL', 'GRN', 'ONP'] as const).filter((k) => k !== 'ONP' || !JUR.noTpp).map((k) => (
               <div key={k} className="value-row">
                 <span className="small" style={{ width: 80 }}>{k === 'COAL' ? 'Coalition' : k === 'ALP' ? 'Labor' : k === 'GRN' ? 'Greens' : 'One Nation'}</span>
                 <input type="range" min={2} max={50} step={0.5} value={nv[k]} onChange={(e) => up({ startVote: { ...nv, [k]: +e.target.value } })} />

@@ -414,7 +414,7 @@ function AuTally({ g, rec, prev }: { g: GameState; rec: ElectionRecord; prev?: E
           })}
         </div>
         <div className="aur-col">
-          {(() => {
+          {!JUR.noTpp && (() => {
             const two = nationalTwoParty(rec.primary as Record<string, number>);
             const pct = two.classic ? rec.tpp : two.pct;
             return (

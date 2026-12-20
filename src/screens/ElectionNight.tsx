@@ -492,6 +492,9 @@ export function ElectionNightScreen() {
               </aside>
             ) : (
             <aside className="en-panel en-right">
+              {/* no two-party count in America or Canada: first past the post, every party on its own vote */}
+              {!JUR.noTpp && (
+                <>
               <div className="en-ph">{JUR.presidential ? 'House Popular Vote: Democrats v Republicans' : two.classic ? 'Two-Party Preferred' : `Two-Candidate Preferred: ${blocShortName(g, two.a)} v ${blocShortName(g, two.b)}`}</div>
               <div className="en-tpp">
                 <div className="en-tpp-bar">
@@ -512,6 +515,8 @@ export function ElectionNightScreen() {
                 ) : null}
                 {!JUR.presidential && !JUR.canada && <Swingometer g={g} swing={nat ? nat.swing : null} />}
               </div>
+                </>
+              )}
               <div className="en-ph">Primary Vote ({counted.toFixed(1)}% Counted)</div>
               {(JUR.presidential ? ['ALP', 'COAL', 'GRN', 'LBT', 'IND', 'OTH'] : JUR.canada ? (['ALP', 'COAL', ...ownPollParties(g), 'GRN', 'IND', 'OTH'] as string[]) : (['ALP', 'COAL', 'GRN', 'ONP', ...ownPollParties(g), 'IND', 'OTH'] as string[])).filter((b, i, a) => a.indexOf(b) === i && (!JUR.presidential || b === 'ALP' || b === 'COAL' || prim[b] || primVotes.votes[b])).map((b) => {
                 const prev = (last.primary as Record<string, number>)[b] ?? 0;
@@ -527,8 +532,8 @@ export function ElectionNightScreen() {
                   </div>
                 );
               })}
-              {!JUR.presidential && !JUR.canada && <div className="en-ph">{JUR.vic ? 'Two-Party Swing by Region' : 'Two-Party Swing by State'}</div>}
-              {!JUR.presidential && !JUR.canada && STATES.map((st) => {
+              {!JUR.noTpp && <div className="en-ph">{JUR.vic ? 'Two-Party Swing by Region' : 'Two-Party Swing by State'}</div>}
+              {!JUR.noTpp && STATES.map((st) => {
                 const sw = stateSwing(g, st);
                 return (
                   <div key={st} className="swing-row">
@@ -1259,7 +1264,7 @@ function SingleSeatGraphic({ g, id, theme, onClose, inline }: { g: GameState; id
       swingDir = d >= 0 ? 'to' : 'from';
       swingAmt = Math.abs(d);
       swingLeft = c === Lp.party ? d : -d;
-    } else if (p.tpp !== undefined && last && p.tcp.some((t) => t.party === 'ALP') && p.tcp.some((t) => isCoalition(t.party))) {
+    } else if (!JUR.noTpp && p.tpp !== undefined && last && p.tcp.some((t) => t.party === 'ALP') && p.tcp.some((t) => isCoalition(t.party))) {
       const sw = p.tpp - last.tppAlp;
       swingTo = sw >= 0 ? 'ALP' : (Object.keys(cands).find(isCoalition) ?? 'LIB');
       swingAmt = Math.abs(sw);
@@ -1939,7 +1944,7 @@ function ArrowTip({ g, id, x, y, dark }: { g: GameState; id: string; x: number; 
 
 const MODE_LABEL: Record<MapMode, string> = { result: 'Result', partyvote: 'Party Vote', tpp: '2PP Swing', tcp: '2CP Swing', primary: 'Primary Swing' };
 /** The map modes a parliament has: no party vote outside MMP, no two-party or two-candidate count under it. */
-const modesFor = (): MapMode[] => (JUR.mmp ? ['result', 'partyvote', 'primary'] : JUR.hareClark || JUR.fptp ? ['result', 'primary'] : ['result', 'tpp', 'tcp', 'primary']);
+const modesFor = (): MapMode[] => (JUR.mmp ? ['result', 'partyvote', 'primary'] : JUR.hareClark || JUR.fptp || JUR.noTpp ? ['result', 'primary'] : ['result', 'tpp', 'tcp', 'primary']);
 function MapModes({ g, mode, setMode, party, setParty, arrows, setArrows, blank, extra }: { extra?: ReactNode; g: GameState; mode: MapMode; setMode: (m: MapMode) => void; party: string; setParty: (p: string) => void; arrows: boolean; setArrows: (b: boolean) => void; blank: string }) {
   const [open, setOpen] = useState(false);
   const alp = partyColor(g, 'ALP');
