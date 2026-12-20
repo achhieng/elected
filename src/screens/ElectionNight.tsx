@@ -1,7 +1,8 @@
 import { govPoll } from '../engine/helpers';
 import { NightBar } from '../ui/NightBar';
 import { listSystemText } from '../engine/listpr';
-import { memberColor, leadColor, partyRank, electorateId } from '../ui/listMap';
+import { memberColor, leadColor, partyRank, electorateId, sideOf, blocName } from '../ui/listMap';
+import { blocPolitics } from '../engine/mmp';
 import { useSticky } from '../ui/useSticky';
 import { BallotBox } from './MainMenu';
 import { seatPartyVote } from '../engine/seatPartyVote';
@@ -22,7 +23,7 @@ import { PrefRace } from '../ui/PrefCount';
 import { SenateFeature, SenatePanels, SenateStateGraphic, SenateStatesMap, SenateTally, useNightSenate } from './NightSenate';
 import { Avatar } from '../ui/Avatar';
 import { LogoMark } from '../ui/Logo';
-import { SeatCard, abbr, type SeatCardRow } from '../ui/SeatCard';
+import { SeatCard, ListSeatCard, abbr, type SeatCardRow } from '../ui/SeatCard';
 import { advanceNight, tally, nightTpp, nightPrimary, nightPrimaryVotes, countedPct, CLOSE } from '../engine/night';
 import { finishElection } from '../engine/election';
 import { SEATS, SEAT_BY_ID, STATES, STATE_NAMES, MAJORITY, lastFederal, normalise, heldMargin, hareClarkPeople } from '../engine/model';
@@ -686,6 +687,29 @@ function NightHover({ g, id, x, y, dark }: { g: GameState; id: string; x: number
   const ns = g.night!.seats[id];
   const { primaries, tcp } = nightRows(g, id);
   const counted = ((ns.countedTotal / ns.formalTotal) * 100).toFixed(1);
+  // a multi-member constituency: every party's vote, share and seats, and the blocs' totals
+  const e = SEAT_BY_ID[id]?.electorate;
+  if (e && (JUR.listPR || JUR.hareClark) && primaries.length) {
+    const places = SEATS.filter((d) => d.electorate === e);
+    const k = places.length;
+    const seats: Record<string, number> = {};
+    for (const pl of places) {
+      const w = g.night!.seats[pl.id]?.projection?.winner;
+      if (w) seats[w] = (seats[w] ?? 0) + 1;
+    }
+    const rows = primaries.filter((r) => r.votes > 0 || (seats[r.party] ?? 0) > 0).map((r) => ({ party: r.party, votes: r.votes * k, pct: r.pct, seats: seats[r.party] ?? 0 }));
+    const blocs = blocPolitics()
+      ? (['left', 'centre', 'right'] as const)
+          .map((sd) => {
+            const mine = rows.filter((r) => sideOf(r.party) === sd);
+            return { name: blocName(sd), color: sd === 'centre' ? '#8b929b' : partyColor(g, [...mine].sort((a2, b2) => b2.seats - a2.seats || b2.votes - a2.votes)[0]?.party ?? 'OTH'), votes: mine.reduce((a2, r) => a2 + r.votes, 0), pct: mine.reduce((a2, r) => a2 + r.pct, 0), seats: mine.reduce((a2, r) => a2 + r.seats, 0) };
+          })
+          .filter((b) => b.votes > 0)
+          .sort((a2, b2) => b2.pct - a2.pct)
+      : [];
+    const called = places.filter((pl) => ['called', 'won'].includes(g.night!.seats[pl.id]?.status)).length;
+    return <ListSeatCard g={g} title={e} sub={`${k} ${k === 1 ? 'seat' : 'seats'}`} blocs={blocs} rows={rows} x={x} y={y} dark={dark} note={`${counted}% counted · ${called >= k ? 'all seats called' : called ? `${called} of ${k} seats called` : 'no seat called yet'}${JUR.listPR ? ' · seats as the count stands' : ''}`} />;
+  }
   if (!primaries.length) {
     const d = SEAT_BY_ID[id];
     return (

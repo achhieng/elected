@@ -573,7 +573,7 @@ export function SenateStateGraphic({ g, st, view, theme, onClose, hc }: { g: Gam
           </div>
           <div className="sg-counted">
             <b className="num">{view.counted[st].toFixed(1)}%</b> COUNTED
-            <span className="num">Quota {r.quota.toLocaleString()} votes</span>
+            <span className="num">{JUR.listPR && hc ? `${JUR.listPR.dhondt ? 'D’Hondt' : 'Sainte-Laguë'} · about ${Math.round(r.quota).toLocaleString()} votes a seat` : `Quota ${r.quota.toLocaleString()} votes`}</span>
           </div>
           <div className="sg-logo">
             <LogoMark size={44} />
@@ -638,10 +638,10 @@ export function SenateStateGraphic({ g, st, view, theme, onClose, hc }: { g: Gam
           <div className="sg-caption">
             {status === 'none'
               ? `${n} ${hc ? 'members' : 'senators'} to elect from ${groups.length} ${hc ? 'parties' : 'groups'}`
-              : `${r.elected.length} of ${n} seats ${final ? 'filled' : 'projected'} · ${groups.length} ${hc ? 'parties' : 'groups'} · ${Math.round(r.exhausted ?? 0).toLocaleString()} votes exhausted`}
+              : `${r.elected.length} of ${n} seats ${final ? 'filled' : 'projected'} · ${groups.length} ${hc ? 'parties' : 'groups'}${JUR.listPR && hc ? '' : ` · ${Math.round(r.exhausted ?? 0).toLocaleString()} votes exhausted`}`}
           </div>
           <div className="sg-nav">
-            {['First Preferences', 'Quota Count', hc ? 'Members Elected' : 'Senators Elected'].map((t, i) => (
+            {(JUR.listPR && hc ? ['Party And Personal Votes', 'Seat Share-Out', 'Members Elected'] : ['First Preferences', 'Quota Count', hc ? 'Members Elected' : 'Senators Elected']).map((t, i) => (
               <button key={t} className={page === i ? 'on' : ''} onClick={() => setPage(i)}>
                 {t}
               </button>
@@ -797,7 +797,7 @@ function SenatorsElected({ g, r, n, status, members }: { g: GameState; r: Senate
             <div key={k} className="nse-card" style={{ background: `linear-gradient(90deg, ${c} 50%, ${shade(c, -35)})` }}>
               {p?.avatar && <Avatar spec={p.avatar} party={c} size={96} rounded={0} />}
               <div className="nse-names">
-                <span className="nse-seat">{ORDINAL[k]}</span>
+                <span className="nse-seat">{ordinalWord(k)}</span>
                 <span className="first">{p?.first ?? ''}</span>
                 <span className="last">{p?.last ?? '—'}</span>
                 <span className="ab">
@@ -842,9 +842,9 @@ function SenatorsElected({ g, r, n, status, members }: { g: GameState; r: Senate
             return (
               <span key={cd.personId} className={`nse-row ${won ? 'won' : ''}`} style={{ borderLeftColor: senateColor(g, cd.party) }}>
                 <b className="small nse-n">{p ? `${p.first} ${p.last}` : '—'}</b>
-                <span className="tiny nse-s">{won ? `✓ ${ORDINAL[(cd.seatNo ?? 1) - 1]}` : cd.round ? `Out round ${cd.round}` : status === 'final' ? 'Not elected' : ''}</span>
+                <span className="tiny nse-s">{won ? `✓ ${ordinalWord((cd.seatNo ?? 1) - 1)}` : cd.round && !JUR.listPR ? `Out round ${cd.round}` : status === 'final' ? 'Not elected' : ''}</span>
                 <span className="tiny muted nse-n">{cd.group.name}</span>
-                <span className="tiny num nse-s">{(cd.votes ?? 0).toLocaleString()} first prefs</span>
+                <span className="tiny num nse-s">{JUR.listPR ? ((JUR.listPR.personal ?? 0) > 0 ? `${(cd.personal ?? 0).toLocaleString()} personal votes` : `No. ${cd.listNo ?? '–'} on the list`) : `${(cd.votes ?? 0).toLocaleString()} first prefs`}</span>
               </span>
             );
           })}
@@ -873,8 +873,8 @@ function HcFirstPrefs({ g, r, groups, final }: { g: GameState; r: SenateStateRes
           </button>
         </span>
         <span className="hcp-cols">
-          <span>Votes</span>
-          <span>Quotas</span>
+          <span>{JUR.listPR ? ((JUR.listPR.personal ?? 0) > 0 ? 'Votes · personal' : 'Votes') : 'Votes'}</span>
+          <span>{JUR.listPR ? 'Seats · list no.' : 'Quotas'}</span>
           <span>Vote %</span>
         </span>
       </div>
@@ -884,6 +884,7 @@ function HcFirstPrefs({ g, r, groups, final }: { g: GameState; r: SenateStateRes
           const won = gr.candidates.filter((x) => x.status === 'elected' || x.status === 'reelected').length;
           const isOpen = !!open[gr.key];
           const cands = [...gr.candidates].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0));
+          const share = JUR.listPR?.personal ?? 0;
           return (
             <div key={gr.key} className={`hcp-group ${isOpen ? 'open' : ''}`}>
               <button className="sg-prim hcp-party" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [gr.key]: !isOpen })}>
@@ -898,7 +899,7 @@ function HcFirstPrefs({ g, r, groups, final }: { g: GameState; r: SenateStateRes
                 </span>
                 <span className="hcp-cols num">
                   <span>{Math.round(gr.votes).toLocaleString()}</span>
-                  <span>{gr.quotas.toFixed(2)}</span>
+                  <span>{JUR.listPR ? won : gr.quotas.toFixed(2)}</span>
                   <b>
                     {gr.pct.toFixed(1)}
                     <small>%</small>
@@ -909,8 +910,9 @@ function HcFirstPrefs({ g, r, groups, final }: { g: GameState; r: SenateStateRes
               {isOpen &&
                 cands.map((cd) => {
                   const p = who(g, r, cd.personId);
-                  const v = cd.votes ?? 0;
-                  const pct = (v / formal) * 100;
+                  // list PR: the candidate's personal votes (their share of the party's, where lists are closed)
+                  const v = JUR.listPR ? (share > 0 ? cd.personal ?? 0 : 0) : cd.votes ?? 0;
+                  const pct = ((JUR.listPR && share <= 0 ? 0 : v) / formal) * 100;
                   const elected = cd.status === 'elected' || cd.status === 'reelected';
                   const state = elected ? (final ? (cd.incumbent ? '✓ Re-elected' : '✓ Elected') : cd.incumbent ? 'Projected re-elected' : 'Projected') : final && cd.incumbent ? 'Defeated' : '';
                   return (
@@ -923,11 +925,11 @@ function HcFirstPrefs({ g, r, groups, final }: { g: GameState; r: SenateStateRes
                         {state && <small>{state}</small>}
                       </span>
                       <span className="hcp-cols num">
-                        <span>{v.toLocaleString()}</span>
-                        <span>{(v / Math.max(1, r.quota)).toFixed(2)}</span>
+                        <span>{JUR.listPR && share <= 0 ? '–' : v.toLocaleString()}</span>
+                        <span>{JUR.listPR ? `No. ${cd.listNo ?? '–'}` : (v / Math.max(1, r.quota)).toFixed(2)}</span>
                         <b>
-                          {pct.toFixed(1)}
-                          <small>%</small>
+                          {JUR.listPR && share <= 0 ? '–' : pct.toFixed(1)}
+                          {!(JUR.listPR && share <= 0) && <small>%</small>}
                         </b>
                       </span>
                       <span className="hcp-chev" />
@@ -942,7 +944,14 @@ function HcFirstPrefs({ g, r, groups, final }: { g: GameState; r: SenateStateRes
   );
 }
 
-const ORDINAL = ['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH', 'ELEVENTH', 'TWELFTH'];
+const ORDINAL_WORDS = ['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH', 'ELEVENTH', 'TWELFTH'];
+/** The order of election in words up to twelfth, then in figures (a big constituency elects thirty or more). */
+export function ordinalWord(k: number) {
+  if (k >= 0 && k < ORDINAL_WORDS.length) return ORDINAL_WORDS[k];
+  const n = k + 1;
+  const t = n % 100;
+  return `${n}${t >= 11 && t <= 13 ? 'TH' : n % 10 === 1 ? 'ST' : n % 10 === 2 ? 'ND' : n % 10 === 3 ? 'RD' : 'TH'}`;
+}
 
 function last3(g: GameState) {
   const fed = g.elections.filter((e) => e.kind === 'federal');

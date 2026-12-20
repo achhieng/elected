@@ -138,6 +138,13 @@ export function nightTalk(g: GameState): TalkLine[] {
       const [p1, v1] = top[0];
       const q = v1 / Q;
       const frac = q - Math.floor(q);
+      if (JUR.listPR) {
+        // list PR has no quota: a party's seats are its share of the constituency's, near enough
+        const share = (v1 / 100) * k;
+        say(`hc-${d.electorate}-${Math.round(share * 4)}`, analyst, `In ${d.electorate}, ${g.parties[p1]?.short ?? p1} is on ${v1.toFixed(1)}% of the vote: about ${Math.max(1, Math.round(share))} of the ${k} seats${top[1] ? `, with ${g.parties[top[1][0]]?.short ?? top[1][0]} next on ${top[1][1].toFixed(1)}%` : ''}.`);
+        if (seen.size >= 3) break;
+        continue;
+      }
       say(`hc-${d.electorate}-${Math.round(q * 10)}`, analyst, `In ${d.electorate}, ${g.parties[p1]?.short ?? p1} has ${q.toFixed(2)} quotas. ${frac > 0.75 ? `That's ${Math.ceil(q)} seats if it holds.` : frac > 0.45 ? `${Math.floor(q)} seats are safe and the ${ord(Math.ceil(q))} comes down to preferences.` : `That's ${Math.max(1, Math.floor(q))} seat${Math.floor(q) > 1 ? 's' : ''}; the leftovers go to the count.`}`);
       if (seen.size >= 3) break;
     }

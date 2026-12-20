@@ -124,5 +124,5 @@ export function HcCountGraphic({ g, seatId, theme, onClose }: { g: GameState; se
   const first = last?.seats[placesOf(e)[0].id];
   const tot = first ? first.candidates.reduce((a, c) => a + c.votes, 0) : 0;
   const prev = first && tot ? (first.candidates.map((c) => ({ key: c.party, pct: (c.votes / tot) * 100 })) as unknown as SenateGroup[]) : undefined;
-  return <SenateStateGraphic g={g} st={e} view={view} theme={theme} onClose={onClose} hc={{ name: e, n: view.n[e], kicker: JUR.id === 'tas' ? 'HOUSE OF ASSEMBLY' : 'LEGISLATIVE ASSEMBLY', prev }} />;
+  return <SenateStateGraphic g={g} st={e} view={view} theme={theme} onClose={onClose} hc={{ name: e, n: view.n[e], kicker: JUR.id === 'tas' ? 'HOUSE OF ASSEMBLY' : JUR.nordic ? JUR.house.toUpperCase() : 'LEGISLATIVE ASSEMBLY', prev }} />;
 }
