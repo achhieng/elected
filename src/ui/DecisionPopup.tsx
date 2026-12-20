@@ -853,7 +853,7 @@ function autoChoice(g: GameState, m: Message): string | undefined {
   const cs = m.choices ?? [];
   if (!cs.length) return undefined;
   if (cs.some((c) => NEVER_AUTO.includes(c.id))) return undefined;
-  if (m.eventId === 'primaryBallot' || m.eventId === 'byPick') return undefined;
+  if (m.eventId === 'primaryBallot' || m.eventId === 'byPick' || m.eventId === 'localContest' || m.eventId === 'slatePlan') return undefined;
   const pl = cs.find((c) => PARTY_LINE.test(c.label));
   if (pl) return pl.id;
   // a jurisdiction event: what the player's own party would do

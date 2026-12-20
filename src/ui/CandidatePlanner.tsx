@@ -2,8 +2,9 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Modal, PartyDot } from './common';
-import { SEATS, STATE_NAMES, STATES } from '../engine/model';
-import { CANDIDATE_COST, eligibleSeats, newContestVote, runCandidatesIn } from '../engine/realign';
+import { SEATS, SEAT_BY_ID, STATE_NAMES, STATES } from '../engine/model';
+import { JUR } from '../engine/jur';
+import { candidateCost, eligibleSeats, newContestVote, runCandidatesIn } from '../engine/realign';
 import { withRng } from '../engine/helpers';
 import { money } from '../engine/helpers';
 import { donateToParty } from '../engine/party';
@@ -20,8 +21,14 @@ export function CandidatePlanner({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const eligible = useMemo(() => eligibleSeats(g, party), [g, party]);
   const standing = eligible.filter((d) => g.seats[d.id].candidates[party]);
-  const open = eligible.filter((d) => !g.seats[d.id].candidates[party]);
-  const affordable = org ? Math.floor(org.funds / CANDIDATE_COST) : open.length;
+  const openAll = eligible.filter((d) => !g.seats[d.id].candidates[party]);
+  // list PR: one line for each constituency (its first open place stands for the whole list)
+  const key = (d: { id: string; electorate?: string }) => (JUR.listPR ? d.electorate ?? d.id : d.id);
+  const open = JUR.listPR ? openAll.filter((d, i, a) => a.findIndex((x) => key(x) === key(d)) === i) : openAll;
+  // list PR: one list for a constituency, whatever the number of names on it
+  const CANDIDATE_COST = candidateCost(g, party);
+  const unitOf = (id: string) => (JUR.listPR ? SEAT_BY_ID[id]?.electorate ?? id : id);
+  const affordable = org ? Math.floor((Math.max(0, org.funds) + Math.max(0, g.player.money)) / CANDIDATE_COST) : open.length;
   const toggle = (ids: string[], on?: boolean) =>
     setPick((cur) => {
       const n = new Set(cur);
@@ -31,9 +38,10 @@ export function CandidatePlanner({ onClose }: { onClose: () => void }) {
     });
   const shown = open.filter((d) => `${d.name} ${d.state}`.toLowerCase().includes(q.trim().toLowerCase()));
   const byState = STATES.map((st) => ({ st, seats: shown.filter((d) => d.state === st).sort((a, b) => newContestVote(g, party, b) - newContestVote(g, party, a)) })).filter((x) => x.seats.length);
-  const n = pick.size;
+  const n = new Set([...pick].map(unitOf)).size;
   const run = () => {
-    const out = act((d) => withRng(d, (rng) => runCandidatesIn(d, rng, [...pick]))) as string;
+    const ids = JUR.listPR ? openAll.filter((d) => [...pick].some((id) => unitOf(id) === key(d))).map((d) => d.id) : [...pick];
+    const out = act((d) => withRng(d, (rng) => runCandidatesIn(d, rng, ids))) as string;
     toast(out);
     setPick(new Set());
   };
@@ -45,28 +53,36 @@ export function CandidatePlanner({ onClose }: { onClose: () => void }) {
       foot={
         <>
           <span className="small muted" style={{ marginRight: 'auto' }}>
-            {n} seat{n === 1 ? '' : 's'} chosen · {money(n * CANDIDATE_COST)}
-            {n > affordable ? ` · head office can afford ${affordable}` : ''}
+            {n} {JUR.listPR ? (n === 1 ? 'constituency' : 'constituencies') : `seat${n === 1 ? '' : 's'}`} chosen · {money(n * CANDIDATE_COST)}
+            {n > affordable ? ` · the party and you can afford ${affordable}` : ''}
           </span>
           <button className="btn" onClick={onClose}>
             Done
           </button>
           <button className="btn primary" disabled={!n} onClick={run}>
-            Run Candidates In {n} Seat{n === 1 ? '' : 's'}
+            {JUR.listPR ? `File Lists In ${n} ${n === 1 ? 'Constituency' : 'Constituencies'}` : `Run Candidates In ${n} Seat${n === 1 ? '' : 's'}`}
           </button>
         </>
       }
     >
       <p className="small" style={{ marginTop: 0 }}>
-        {p?.short ?? party} has candidates in <b>{standing.length}</b> of the <b>{eligible.length}</b> seats it can contest
-        {party === 'LIB' || party === 'NAT' ? ' under the Coalition Agreement' : ''}. Each new candidate costs {money(CANDIDATE_COST)} of party funds for the deposit and a local campaign; head office has {org ? money(org.funds) : 'limited funds'} (enough for {affordable}). Seats are listed by how well the party is likely to poll.
+        {JUR.listPR ? (
+          <>
+            {p?.short ?? party} has a list in <b>{new Set(standing.map(key)).size}</b> of the <b>{new Set(eligible.map(key)).size}</b> constituencies. A list costs {money(CANDIDATE_COST)} for a whole constituency; head office has {org ? money(org.funds) : 'limited funds'} and your own money covers the rest (enough for {affordable}). A party is on the ballot paper only where it has a list.
+          </>
+        ) : (
+          <>
+            {p?.short ?? party} has candidates in <b>{standing.length}</b> of the <b>{eligible.length}</b> seats it can contest
+            {party === 'LIB' || party === 'NAT' ? ' under the Coalition Agreement' : ''}. Each new candidate costs {money(CANDIDATE_COST)}{CANDIDATE_COST < 3000 ? ' (with nobody in parliament, candidates are volunteers who pay their own deposits)' : ' of party funds for the deposit and a local campaign'}; head office has {org ? money(org.funds) : 'limited funds'} and your own money covers the rest (enough for {affordable}). Seats are listed by how well the party is likely to poll.
+          </>
+        )}
       </p>
       {org && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
           <span className="tiny muted">Top up from your own money ({money(g.player.money)}):</span>
           {[15000, 30000, 60000].map((v) => (
             <button key={v} className="btn sm" disabled={g.player.money < v} onClick={() => toast(act((d) => donateToParty(d, v, 'candidates')) as string)}>
-              +{money(v)} ({Math.floor(v / CANDIDATE_COST)} seats)
+              +{money(v)} ({Math.floor(v / CANDIDATE_COST)} {JUR.listPR ? 'lists' : 'seats'})
             </button>
           ))}
         </div>

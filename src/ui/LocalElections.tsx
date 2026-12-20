@@ -8,7 +8,8 @@ import { ActionCard } from './ActionCard';
 import { RegimePanel, PresidentPanel } from './NationPanels';
 import { ACTIONS } from '../engine/actions';
 import { JUR } from '../engine/jur';
-import { daysToLocal } from '../engine/localElections';
+import { daysToLocal, inCouncils } from '../engine/localElections';
+import { isLeader } from '../engine/helpers';
 import { LOCAL_GEO, type LocalTier } from '../data/nordicLocal';
 import { NORDIC_WORDS, type NordicId } from '../data/nordic';
 import { fmtDate } from '../engine/setup';
@@ -68,6 +69,7 @@ export function LocalElections({ onClose }: { onClose: () => void }) {
   const geo = LOCAL_GEO[id];
   const W = NORDIC_WORDS[id];
   const days = daysToLocal(g) ?? 0;
+  const me = g.people[g.player.personId];
   const camp = ACTIONS.find((a) => a.id === 'localCampaign');
   const tally: Record<string, number> = {};
   for (const w of res.munis ?? []) tally[w] = (tally[w] ?? 0) + 1;
@@ -82,6 +84,22 @@ export function LocalElections({ onClose }: { onClose: () => void }) {
             <div className="small muted">
               {days > 0 ? `${days} days to go.` : 'Polling day.'} Every {W.municipal} and {W.county} is elected{id === 'se' ? ', on the same day as the Riksdag' : ''}. Local results move with the national mood, and a strong local campaign carries your party's councillors with it.
             </div>
+          </div>
+          <div className="le-plan small">
+            <b>{g.parties[me.party]?.short ?? 'Your party'}:</b>{' '}
+            {me.party === 'IND' || !g.parties[me.party]
+              ? 'independents have no council lists.'
+              : inCouncils(g, me.party)
+                ? L.plan === 'all' ? 'defending its councillors with a full campaign in every council.' : L.plan === 'none' ? 'defending its councillors, with no money for the campaign.' : 'defending its councillors with its usual campaign.'
+                : L.entrants?.[me.party] === 'all'
+                  ? 'standing for every council for the first time. Councillors across the country give the party branches, and a full slate, for the general election.'
+                  : L.entrants?.[me.party] === 'home'
+                    ? 'standing in its home region only.'
+                    : L.plan === 'none'
+                      ? 'not standing this time.'
+                      : days > 92
+                        ? `no councillors yet. Three months before polling day ${isLeader(g) || !g.people[g.leaders[me.party] ?? ''] ? 'you decide' : 'the leader decides'} whether to stand, and how widely.`
+                        : 'no decision yet: answer the chief of staff in your inbox.'}
           </div>
           {camp && <ActionCard g={g} a={camp} />}
         </div>
