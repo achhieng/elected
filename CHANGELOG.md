@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5 (20 December 2026): North America without two-party counts
+- **No two-party-preferred anywhere in the United States or Canada.** First past the post has no preference count, so the 2PP and two-candidate figures are gone from polls, poll graphs and tables, the quarterly reports, election nights (TV and web), the results pages, the Times, Pollypedia's election pages and the by-election footers. In their place: the popular vote, and the lead on it.
+- **No One Nation (or any Australian party) in American or Canadian polls and results.** The poll graphs, poll tables, the minor-parties chart, the night's ticker, the quarterly reports and the creator's starting-vote sliders show only the parties in that country.
+- **Real minor parties on the ballot.** Canada: the Marxist–Leninist Party, the Communists, Christian Heritage, the Rhinoceros Party, the Libertarians and the Animal Protection Party stand in some ridings, with the provincial fringe (New Blue and the Ontario Party; Québec's Verts and Climat Québec; Alberta's Wildrose Loyalty Coalition and Republicans; Saskatchewan's Buffalo Party and PCs; and others). United States: the Constitution Party, the Party for Socialism and Liberation and Forward. Each stands in a fixed set of seats and takes a small share of the vote there; they are counted among "Others" in the polls.
+- **The chamber first.** American and Canadian games open on the chamber (House, Senate, Commons or the provincial legislature) instead of the map.
+- **Fixes.** Pollypedia no longer calls a government that has lost its majority on election night a majority government ("caretaker" until the talks end), says "Liberal" rather than "Liberals" government, and drops "spills" for North America.
+
 ## 2.4 (20 December 2026): Real chambers, and Canada from January 2025
 - **The chambers as they really are.** The Parliament view now draws each house as its own room, seen from the public gallery, filling up party by party:
   - **The US House of Representatives** (and every state House and Assembly): curved rows of leather benches fanning out from the Speaker's rostrum on the blue carpet, the centre aisle, the two party tables and the flag; Democrats on the left as you face the rostrum, Republicans on the right.
