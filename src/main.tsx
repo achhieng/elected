@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './layout.css';
+import './localNight.css';
 import './nsw-theme.css';
 import '@fontsource/unifrakturcook/latin-700.css';
 import '@fontsource/libre-caslon-text/latin-400.css';

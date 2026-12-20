@@ -14,6 +14,7 @@ import { syncListPlaces } from './engine/model';
 import type { JurId } from './engine/jur';
 import { nextWeek } from './engine/tick';
 import { create } from 'zustand';
+import { holdLocalElections } from './engine/localElections';
 import { produce, setAutoFreeze } from 'immer';
 import type { GameState } from './engine/types';
 import { performAction, type ActionParams } from './engine/actions';
@@ -144,6 +145,9 @@ interface Store {
   setDecOpen: (v: boolean) => void;
   setNationTab: (t: NationTab | null) => void;
   rightTab: RightTab | null;
+  /** the local election night on screen: Elected TV or the Elected Times, for one result in the record */
+  localView: { mode: 'tv' | 'times'; at: number } | null;
+  showLocalNight: (mode: 'tv' | 'times' | null, at?: number) => void;
   setLeftTab: (t: LeftTab | null) => void;
   setRightTab: (t: RightTab | null) => void;
   showTrail: boolean;
@@ -252,6 +256,14 @@ export const useStore = create<Store>((set, get) => ({
   decOpen: false,
   setDecOpen: (decOpen) => set((st) => ({ decOpen, nationTab: decOpen ? null : st.nationTab, leftTab: decOpen ? null : st.leftTab })),
   setRightTab: (rightTab) => set({ rightTab }),
+  localView: null,
+  showLocalNight: (mode, at) => {
+    const g = get().game;
+    const idx = at ?? g?.localNight?.at ?? (g?.local?.history.length ?? 1) - 1;
+    // the prompt is answered either way: the night is not offered twice
+    if (g?.localNight) get().act((d) => { delete d.localNight; });
+    set({ localView: mode ? { mode, at: idx } : null, ...(mode ? { modal: null, speed: 0 } : {}) });
+  },
   showTrail: true,
   setShowTrail: (showTrail) => set({ showTrail }),
   preselMap: false,
@@ -678,6 +690,8 @@ export const game = () => useStore.getState().game!;
     syncInForce(g);
   });
 
+/** Test hook: hold the local elections now. */
+(globalThis as unknown as { __electedLocal?: unknown }).__electedLocal = () => useStore.getState().act((g) => holdLocalElections(g));
 /** Test hook: start the election night now and run the count to a given time (minutes after midnight; 1200 = 8pm). */
 (globalThis as unknown as { __electedNight?: unknown }).__electedNight = (clock = 1200) =>
   useStore.getState().act((g) => {

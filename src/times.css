@@ -1295,3 +1295,44 @@ select.tsl-chip { padding-right: 26px; appearance: auto; }
 /* the party bars: one unbroken line, every party in it (a party too small for a figure still has its slice) */
 .tt-trbar.multi { flex-wrap: nowrap; }
 .tt-trbar.multi i { height: 14px; line-height: 14px; min-width: 1px; }
+
+/* 2.12: the list-PR map in the standard layout (mode rail, legend, Geographic / Proportional / Live Map) */
+.tl { grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr) minmax(200px, 0.55fr); }
+.tl-std { min-width: 0; }
+.tl-geo { width: 100%; min-width: 0; box-sizing: border-box; position: relative; background: #f7f7f5; border: 1px solid #e2e2e2; min-height: 500px; max-height: min(84vh, 880px); height: auto; overflow: hidden; }
+.tl-geo .geomap { position: absolute; inset: 0; height: auto; }
+.tl-geo .geomap svg { width: 100%; height: 100%; }
+.tl-geo .map-zoom { left: 10px; bottom: 10px; }
+.tl-geo .tl-map-bar { right: auto; top: 6px; left: 8px; }
+.tl-geo .tt-cartotoggle { background: #fff; }
+.tl-geo .lm-wrap { position: absolute; inset: 0; height: auto; margin: 0; border: 0; }
+.tl-geo .lm-bar.lm-right { top: 40px; }
+.tl-prop { position: absolute; inset: 0; overflow-y: auto; padding: 44px 12px 12px; background: #fff; }
+.tl-thumb { opacity: 1; background: #f4f4f2; }
+.tt-map-tabs button.on .tl-thumb { border-color: #121212; }
+.lm-jumps { position: absolute; left: 8px; bottom: 26px; z-index: 4; display: flex; flex-wrap: wrap; gap: 4px; max-width: 70%; }
+.lm-jumps button { font: 700 11px var(--tt-sans, 'Libre Franklin', Arial, sans-serif); padding: 4px 9px; background: #fff; color: #121212; border: 1px solid #121212; border-radius: 3px; cursor: pointer; }
+.lm-jumps button:hover { background: #121212; color: #fff; }
+/* the constituency's results, in the paper's results table, in list-PR form */
+.tl-detail { border: 0; }
+.tl-detail .tt-seat-in { border: 1px solid var(--tt-line, #dfdfdf); border-bottom: 0; }
+.tl-res { border: 1px solid var(--tt-line, #dfdfdf); }
+.tl-res td:first-child, .tl-res th:first-child { padding-left: 12px; }
+.tl-res .tt-cand { gap: 6px; }
+.tl-res .tt-cbar { left: -12px; }
+.tl-res .tt-cand > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.tl-blocrow td { background: #f4f4f2; font-weight: 700; font-size: 12px; border-top: 1px solid #121212; }
+.tl-blocrow td:first-child i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.tl-letter { font: 800 10px var(--tt-sans, 'Libre Franklin', sans-serif); font-style: normal; border-radius: 2px; padding: 1px 4px; min-width: 18px; text-align: center; flex: none; }
+.tl-seatn { display: inline-block; min-width: 20px; text-align: center; border-radius: 2px; padding: 0 4px; font-size: 12px; }
+.tl-res .tt-pbar { width: 18%; }
+.tl-res .tl-d { font-size: 11px; white-space: nowrap; }
+.tl-detail .tl-mps-h { margin-top: 14px; }
+.tl-members td { padding-top: 4px !important; padding-bottom: 4px !important; }
+.lm-inset .tl-detail { padding: 6px 10px 12px; }
+@media (max-width: 1250px) { .tl { grid-template-columns: minmax(0, 1.2fr) minmax(310px, 0.9fr); } }
+@media (max-width: 820px) { .tl { grid-template-columns: 1fr; } .tl-geo { min-height: 420px; } .tl-std { grid-template-columns: 1fr; } .tl-std .tt-map-tabs { flex-direction: row; flex-wrap: wrap; } }
+.tl-res td.r, .tl-res th.r { white-space: nowrap; }
+.lm-jumps { max-width: calc(100% - 70px); }
+.tl-geo:has(.lm-wrap) .tt-cartotoggle { position: absolute; top: 6px; right: 6px; margin: 0; z-index: 6; width: auto; }
+.tl-geo:has(.lm-wrap) .tl-map-bar { z-index: 6; }
