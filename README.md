@@ -125,7 +125,7 @@ State and territory parliaments (and local councils, playable senators), double 
 
 ### Counts and ballots (version 2.8)
 
-- Canada's poll closing times are Elections Canada's staggered hours (7:00pm ET Newfoundland, 7:30 Maritimes, 9:30 Québec to Alberta, 10:00 British Columbia). The ballots follow each country's real paper: Canada's black paper with circles, Sweden's separate party papers and envelope, Norway's party list papers, Denmark's single paper with party letters, Finland's blank paper with a circle for the candidate's number, and Cambodia's grid of parties. The Khmer party names were written from memory and have not been checked against the National Election Committee's ballot.
+- Canada's poll closing times are Elections Canada's staggered hours (7:00pm ET Newfoundland, 7:30 Maritimes, 9:30 Québec to Alberta, 10:00 British Columbia). The ballots follow each country's real paper: Canada's black paper with circles, Sweden's separate party papers and envelope, Norway's party list papers, Denmark's single paper with party letters, Finland's blank paper with a circle for the candidate's number, and Cambodia's grid of parties. The Cambodian ballot is in English (version 2.9).
 
 ### Finland and Cambodia (version 2.7)
 

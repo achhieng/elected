@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.9 (20 December 2026): Parties outside parliament
+- **The Cambodian ballot paper is in English.** Each box has the party's English name, its emblem and the tick box, under an English title ("Ballot Paper · Election of Members of the National Assembly"). The Khmer text is gone.
+- **Lead a party that has no seats.** In every country you can start as the leader of a party with nobody in parliament, including a party you have just founded. You lead it as a candidate, from outside parliament.
+- **A members' ballot for the leadership.** A party with nobody in parliament has no party room, so its leader is chosen by a vote of its grassroots members. Party Actions → "Stand For Leader In A Members' Ballot": you face the sitting leader, or the party president if the post is vacant. Your standing in the party, your recognition and your speaking, persuasion, charisma and networking decide it; a founder has a head start. If you lose you can stand again in six months.
+- **Contest every seat.** As leader, "Run Candidates In Every Seat" and the candidate planner now reach the whole country:
+  - A party with nobody in parliament runs volunteers who pay their own deposits: $500 a seat in place of $3,000.
+  - Under list PR the cost is for a constituency's whole list, not for each name on it (a full Danish slate is twelve lists; a Cambodian one twenty-five).
+  - When head office runs out, your own money covers the rest, and the result says how much of it was yours.
+  - A party with a hundred members or more can find a candidate everywhere.
+- **Three months before a general election** a leader whose party does not stand everywhere is asked where it will stand: everywhere, where it is strongest, or as it is.
+- **Contest the local elections** (Cambodia, Denmark, Finland, Norway, Sweden). Three months before polling day the leader is asked:
+  - A party with no councillors: stand for every council ($15,000), in your home region only ($3,000, about a fifth of the vote), or sit it out.
+  - A party with councillors: a full campaign ($15,000, about +0.6 points), the usual campaign, or hold the money back (about −0.8).
+  - A party that stands everywhere and wins councillors has branches across the country: it gets a full slate for the general election at once and at no cost, its membership grows, and its national polling is lifted.
+  - Other parties without councillors decide for themselves by their polling. If someone else leads your party, the leadership decides and you are told.
+  - The Local Elections page shows what your party has decided.
+- **A leader keeps the job if the party wins no seats.** Losing your own contest no longer strips the leadership of a party that has nobody in parliament.
+- **Fix: a seatless party's leader was seated in another party's seat.** In 2.8, starting as leader of a party with no seats in a list-PR country put you in parliament in a seat another party held. You now start outside parliament.
+- **Fix: one country's rules leaking into the next game.** Starting a game in one country after playing another in the same session could keep the first country's flags (list PR, no two-party vote, the one-party state). Each game now starts clean.
+- **Not included.** Local elections exist only in the five list-PR countries, so the local route to a national slate is not available in Australia, Canada, New Zealand or the United States; there a full slate is a matter of money. Money is still shown in dollars everywhere.
+
 ## 2.8 (20 December 2026): Counts, ballots and letters that fit each country
 - **Canada's count runs east to west.** Polls close at 7:00pm Eastern in Newfoundland and Labrador, 7:30 in the Maritimes, 9:30 from Québec to Alberta and 10:00 in British Columbia, and the clock on screen is Eastern time. The Atlantic reports alone for two hours, then Québec and Ontario, then the West.
 - **Small rural polls report first.** In Canada, Sweden, Denmark, Norway, Finland and Cambodia the country polls and country ridings come in before the cities, so the early count leans to the right and to the rural parties and then tightens as the towns report. The final result is unchanged; only the order is. Each country's clock shows its own closing time (8pm in Sweden, Denmark and Finland, 9pm in Norway, 3pm in Cambodia).
