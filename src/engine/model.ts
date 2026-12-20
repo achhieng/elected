@@ -6,6 +6,7 @@ import { applyPersonalVote } from './independents';
 import type { JurId } from './jur';
 import seatsJson from '../data/seats.json';
 import { SEAT_LISTS, STATE_CODE } from '../data/allSeats';
+import { fringeVote } from '../data/fringe';
 import { JUR, nswExhaust } from './jur';
 import { blocOf, isCoalition, OWN_POLL, OWN_TPP, PRIMARY_2025, type PollBloc } from '../data/parties';
 import { seatAffinity } from './newParty';
@@ -236,6 +237,12 @@ function seatPrimaries(state: GameState, seatId: string, opts: ModelOpts = {}): 
     let v = prev[p] ?? 0;
     if (opts.baseline) {
       out[p] = v;
+      continue;
+    }
+    // a minor party not polled nationally: its own small vote where it stands
+    const fp = state.parties[p];
+    if (fp?.fringe) {
+      if (s.candidates[p]) out[p] = fringeVote(fp, seatId);
       continue;
     }
     // a party standing here for the first time starts from its average elsewhere

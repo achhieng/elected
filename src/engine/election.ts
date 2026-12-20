@@ -23,6 +23,7 @@ import { msg, news, log, player, playerParty, partyName, withRng, clamp, isLeade
 import { addDays, fmtDate, playerPersonalVote } from './setup';
 import type { ElectionRecord, GameState, Person, SeatResult, SenateResult, Government, Ministry } from './types';
 import type { Rng } from './rng';
+import { standsIn } from '../data/fringe';
 import { JUR, statePollingDay } from './jur';
 
 export function startElectionNight(s: GameState) {
@@ -771,6 +772,7 @@ function prepareNextElection(s: GameState, rng: Rng) {
     for (const [pid, party] of Object.entries(s.parties)) {
       if (party.defunct) want.delete(pid);
       else if (party.contestAll && eligibleSeats(s, pid).some((x) => x.id === data.id)) want.add(pid);
+      else if (standsIn(party, data.id)) want.add(pid);
     }
     for (const pid of Object.keys(seat.candidates)) if (s.parties[pid]?.defunct && !s.people[seat.candidates[pid]]?.isPlayer) delete seat.candidates[pid];
     // parties that will not run again lose their place on the ballot

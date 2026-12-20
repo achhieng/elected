@@ -55,6 +55,7 @@ export interface CreatorConfig {
 
 /** Every game in the shared world can start in January 2025, with the federal election ahead. */
 import { CA_PRE, CA_LEADERS_JAN2025, CA_TRACK_2025 } from '../data/caPre';
+import { standsIn } from '../data/fringe';
 export const WORLD_START = '2025-01-06';
 /** Polling day for the 2025 federal election. */
 export const FED_2025 = '2025-05-03';
@@ -639,6 +640,8 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     // New Zealand: the electorate results lump scattered independents together; only a real showing is a candidate
     if ((d.primaries.IND ?? 0) > (JUR.mmp ? 6 : 0) && holder !== 'IND') want.push('IND');
     for (const p of Object.keys(d.primaries)) if (!want.includes(p) && p !== holder && p !== 'OTH' && !s.candidates[p] && !(p === 'IND' && JUR.mmp)) want.push(p);
+    // the minor parties that stand in some seats (Canada's and America's fringe)
+    for (const [p, party] of Object.entries(parties)) if (standsIn(party, d.id) && !want.includes(p) && p !== holder) want.push(p);
     // Victoria 2026: One Nation and the Socialists stand in every district
     if (JUR.vic) for (const p of ['ONP', 'SOC']) if (parties[p] && !want.includes(p) && p !== holder) want.push(p);
     for (const p of want) {

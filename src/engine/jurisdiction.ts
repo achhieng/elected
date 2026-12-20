@@ -21,6 +21,7 @@ import { SEAT_LISTS } from '../data/allSeats';
 import { setUsStateGeo } from '../data/geo';
 import { JURISDICTIONS, FIRST_STATE_ELECTION, US_STATE_CODE } from './jur';
 import { STATE_STARTS } from './setup';
+import { CA_FED_FRINGE, CA_PROV_FRINGE, US_FRINGE } from '../data/fringe';
 import { CA_FED_PARTIES, CA_LEGIS, CA_PROV_SEATS, CA_PROV_GEO, caProvJur, caProvPack, type CaProv } from '../data/canada';
 import { CA_PROV_CODE, CA_NEXT, COAL_NAME, COAL_SHORT } from './jur';
 import { setCaProvGeo } from '../data/geo';
@@ -87,14 +88,15 @@ function setRoster(want: string) {
     swap(DEFAULT_PARTIES, [...structuredClone(NZ_PARTIES), ...keep]);
     swap(MINOR_PARTIES, ['TOPNZ', 'NZL']);
   } else if (want === 'us') {
-    swap(DEFAULT_PARTIES, [...structuredClone(US_PARTIES), ...keep]);
-    swap(MINOR_PARTIES, ['GRN', 'LBT']);
+    swap(DEFAULT_PARTIES, [...structuredClone(US_PARTIES), ...structuredClone(US_FRINGE), ...keep]);
+    swap(MINOR_PARTIES, ['GRN', 'LBT', ...US_FRINGE.map((p) => p.id)]);
   } else if (want.startsWith('ca')) {
     // Canada: the federal parties, or the province's own
     const code = want.slice(3);
     const list = code ? CA_LEGIS[code as CaProv].parties : CA_FED_PARTIES;
-    swap(DEFAULT_PARTIES, [...structuredClone(list), ...keep]);
-    swap(MINOR_PARTIES, list.filter((p) => p.id !== 'ALP' && p.id !== 'LIB').map((p) => p.id));
+    const fringe = code ? CA_PROV_FRINGE[code] ?? [] : CA_FED_FRINGE;
+    swap(DEFAULT_PARTIES, [...structuredClone(list), ...structuredClone(fringe), ...keep]);
+    swap(MINOR_PARTIES, [...list, ...fringe].filter((p) => p.id !== 'ALP' && p.id !== 'LIB').map((p) => p.id));
   } else {
     swap(DEFAULT_PARTIES, structuredClone(AU_PARTIES));
     swap(MINOR_PARTIES, [...AU_MINORS]);

@@ -150,7 +150,7 @@ const US: Jurisdiction = {
   id: 'us', state: true, nsw: false, vic: false, qld: false, unicameral: false, hareClark: 0, territory: false, code: 'US', short: 'United States', street: 'Capitol Hill', commission: 'Federal Election Commission', commissionShort: 'FEC',
   upperRegions: false, optionalPreferential: false, name: 'the United States', house: 'House of Representatives', upper: 'Senate', upperShort: 'Senate', upperTotal: 100, upperVacancies: 33,
   leader: 'President', governor: 'Chief Justice', election: 'general election', baseYear: 2024, baseElection: '2024-11-05', baseLabel: '2024 general election',
-  govSince: '2025-01-20', upperSince: ['2025-01-03', '2023-01-03'], termYears: 2, fixedTerm: true, budgetMonth: 1, budgetDays: [2, 8], gdp: 29000, budgetBase: -6.2, fptp: true, nation: true, currency: 'US$', presidential: true,
+  govSince: '2025-01-20', upperSince: ['2025-01-03', '2023-01-03'], termYears: 2, fixedTerm: true, budgetMonth: 1, budgetDays: [2, 8], gdp: 29000, budgetBase: -6.2, fptp: true, nation: true, currency: 'US$', presidential: true, noTpp: true,
 };
 /** An American state: its House (or Assembly, or House of Delegates), its Senate and its Governor,
  *  elected apart from the legislature. Which state is set by setUsStateCode (data/usState.ts fills
