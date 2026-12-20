@@ -255,6 +255,9 @@ export const placeName = (id: JurId) => JURISDICTIONS[id].name.replace(/^the /, 
 export const JUR: Jurisdiction = { ...FEDERAL };
 
 export function setJur(id: JurId) {
+  // start clean: a flag one jurisdiction sets (list PR, no two-party vote, a one-party state) must not
+  // carry into the next game played in the same session
+  for (const k of Object.keys(JUR)) delete (JUR as unknown as Record<string, unknown>)[k];
   Object.assign(JUR, JURISDICTIONS[id] ?? FEDERAL);
 }
 

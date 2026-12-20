@@ -1,4 +1,5 @@
-import { daysToLocal, localCampaign } from './localElections';
+import { daysToLocal, localCampaign, inCouncils, localOf } from './localElections';
+import { membersBallot, membersBallotBlock, outsideParliament } from './grassroots';
 import { REGIME_MOVES, regimeOf } from './regime';
 import { presidentOf, presidentialCampaign } from './president';
 import { rankLists } from './listpr';
@@ -507,6 +508,7 @@ export const ACTIONS: ActionDef[] = [
       const d = daysToLocal(s);
       if (d === undefined) return 'No local elections here';
       if (d > 150) return `The local campaign starts about five months out (${d} days to go)`;
+      if (!inCouncils(s, playerParty(s)) && !localOf(s)?.entrants?.[playerParty(s)]) return d > 92 ? 'Your party has no councillors: it decides whether to stand three months out' : 'Your party is not standing in these local elections';
       if (playerParty(s) === 'IND') return 'Independents have no local lists to campaign for';
       return null;
     },
@@ -888,7 +890,7 @@ export const ACTIONS: ActionDef[] = [
   // ---------------------------------------------------------------- leading the party: unity
   {
     id: 'contestAll', name: 'Run Candidates In Every Seat', icon: '🗳️', category: 'Leadership',
-    desc: 'Have head office run candidates in every seat your party can contest, $3,000 a seat.',
+    desc: 'Run candidates everywhere your party can stand, paid from party funds and then your own money.',
     cost: () => ({ hours: 6, energy: 10, pc: 3 }), target: 'none',
     unavailable: (s) => {
       if (!isLeader(s)) return 'Only the party leader can do this';
@@ -1388,8 +1390,16 @@ export const ACTIONS: ActionDef[] = [
     id: 'challengeLeader', name: 'Challenge Party Leadership', icon: '⚔️', category: 'Party Actions',
     desc: 'Challenge the leader in a party-room ballot.',
     cost: () => ({ hours: 6, energy: 30, pc: 15 }), target: 'confirm',
-    unavailable: (s) => (playerParty(s) === 'IND' ? 'Independents have no party room' : isLeader(s) ? 'You are the leader' : !isMP(s) ? 'Only sitting members can challenge' : null),
+    unavailable: (s) => (playerParty(s) === 'IND' ? 'Independents have no party room' : isLeader(s) ? 'You are the leader' : outsideParliament(s, playerParty(s)) ? 'Your party has no party room: stand in a ballot of the members instead' : !isMP(s) ? 'Only sitting members can challenge' : null),
     run: (s, rng) => runSpill(s, rng),
+  },
+  {
+    id: 'membersBallot', name: 'Stand For Leader In A Members’ Ballot', icon: '🗳️', category: 'Party Actions',
+    desc: 'Ask the party’s grassroots members to elect you leader, for parties with nobody in parliament.',
+    cost: () => ({ hours: 8, energy: 20, pc: 5 }), target: 'confirm',
+    hidden: (s) => playerParty(s) === 'IND' || !outsideParliament(s, playerParty(s)),
+    unavailable: (s) => membersBallotBlock(s),
+    run: (s, rng) => membersBallot(s, rng),
   },
   {
     id: 'breakaway', name: 'Form Breakaway Party', icon: '✂️', category: 'Party Actions',

@@ -9,6 +9,8 @@ import { resolveRequest } from './decisions';
 import { UNREST_RESOLVERS } from './budgetPolitics';
 import { DEFECTION_RESOLVERS, defectionEvent } from './defections';
 import { SUPPLY_RESOLVERS } from './supply';
+import { GRASSROOTS_RESOLVERS } from './grassroots';
+import { LOCAL_RESOLVERS } from './localElections';
 import { resolveByRun, resolveByPick } from './byelection';
 import { OUTLETS } from '../data/names';
 import { ISSUES, isCoalition } from '../data/parties';
@@ -189,6 +191,8 @@ const RESOLVERS: Record<string, (s: GameState, rng: Rng, choice: string, data: R
   ...UNREST_RESOLVERS,
   ...DEFECTION_RESOLVERS,
   ...SUPPLY_RESOLVERS,
+  ...GRASSROOTS_RESOLVERS,
+  ...(LOCAL_RESOLVERS as Record<string, (s: GameState, rng: Rng, choice: string, data: Record<string, unknown>) => string>),
   factionAsk: (s, _rng, choice, data) => resolveRequest(s, String(data.faction), Number(data.req ?? -1), choice),
   mandate: () => 'Political capital +250.',
   budgetNight: () => 'Noted. The Budget goes to a vote at the end of the month.',

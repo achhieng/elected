@@ -1,4 +1,5 @@
 import { localWeekly } from './localElections';
+import { slateWeekly } from './grassroots';
 import { regimeWeekly } from './regime';
 import { presidentWeekly } from './president';
 import { usWeekly, usNoOneNation } from './usa';
@@ -169,6 +170,7 @@ function weekly(s: GameState, rng: Rng) {
   regimeWeekly(s, rng);
   presidentWeekly(s, rng);
   localWeekly(s);
+  slateWeekly(s);
   syncInForce(s);
   economyWeekly(s, rng, prevDate);
   votersWeekly(s, prevDate);

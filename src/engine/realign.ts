@@ -3,6 +3,7 @@
 import { MINOR_PARTIES, blocOf, isCoalition, type PollBloc } from '../data/parties';
 import { SEATS, SEAT_BY_ID, lastFederal } from './model';
 import { ensureCandidate } from './election';
+import { JUR } from './jur';
 import { seatAffinity } from './newParty';
 import { clamp, log, msg, news, playerParty } from './helpers';
 import { addHistory, fullName } from './people';
@@ -67,32 +68,71 @@ export const CANDIDATE_COST = 3000;
  * The leader puts up candidates in chosen seats. Head office can only afford so many and
  * can only find so many willing members; the most promising seats are filled first.
  */
-export function runCandidatesIn(s: GameState, rng: Rng, seatIds: string[], where = ''): string {
+/** A party with nobody in parliament runs volunteers who pay their own deposits: head office covers the paperwork and a leaflet. */
+export const PAPER_COST = 500;
+export function candidateCost(s: GameState, party: string) {
+  const key = party === 'LNP' ? 'LIB' : party;
+  const inParliament = SEATS.some((d) => !s.seats[d.id].vacant && (s.seats[d.id].holder === party || s.seats[d.id].holder === key)) || Object.values(s.senate ?? {}).some((st) => (st[party] ?? 0) > 0);
+  return inParliament ? CANDIDATE_COST : PAPER_COST;
+}
+/** What it costs head office to put the party on the ballot in this many seats (or, under list PR, constituencies). */
+export function slateCost(s: GameState, party: string, units: number) {
+  return units * candidateCost(s, party);
+}
+
+export function runCandidatesIn(s: GameState, rng: Rng, seatIds: string[], where = '', maxUnits = Infinity): string {
   const party = playerParty(s);
   const p = s.parties[party];
   if (!p) return 'You need a party.';
   const allowed = new Set(eligibleSeats(s, party).map((d) => d.id));
   const seats = seatIds.filter((id) => allowed.has(id) && !s.seats[id].candidates[party]).map((id) => SEAT_BY_ID[id]);
   if (!seats.length) return `${p.short} already has a candidate in every seat you chose.`;
+  // list PR: the party files one list for a constituency (a name for each of its places), so the
+  // deposit, the paperwork and the search for candidates are counted by constituency
+  const unitOf = (d: SeatData) => (JUR.listPR && d.electorate ? d.electorate : d.id);
+  const groups = new Map<string, SeatData[]>();
+  for (const d of seats) groups.set(unitOf(d), [...(groups.get(unitOf(d)) ?? []), d]);
+  const unit = JUR.listPR ? 'constituency' : 'seat';
+  const units = JUR.listPR ? 'constituencies' : 'seats';
   const org = s.partyOrg?.[party];
   const members = org?.members ?? 1000;
-  const affordable = org ? Math.floor(org.funds / CANDIDATE_COST) : seats.length;
-  const pool = eligibleSeats(s, party).length;
-  const recruitable = Math.max(3, Math.round(pool * clamp(0.35 + members / 25000, 0.35, 1)) - eligibleSeats(s, party).filter((d) => s.seats[d.id].candidates[party]).length);
-  const n = Math.min(seats.length, affordable, Math.max(1, recruitable));
-  if (n <= 0) return `Head office cannot afford candidate deposits and campaigns ($${CANDIDATE_COST.toLocaleString('en-AU')} a seat). Raise party funds first.`;
+  // head office pays first; a leader can put in their own money when the party's runs out
+  const own = Math.max(0, s.player.money ?? 0);
+  const each = candidateCost(s, party);
+  const affordable = org ? Math.floor((Math.max(0, org.funds) + own) / each) : groups.size;
+  const allUnits = new Set(eligibleSeats(s, party).map(unitOf));
+  const filled = new Set([...allUnits].filter((u) => !groups.has(u) && eligibleSeats(s, party).some((d) => unitOf(d) === u && s.seats[d.id].candidates[party])));
+  // willing candidates: a party with branches across the country (it has fought the councils everywhere)
+  // finds them everywhere; otherwise the membership sets the limit
+  const reach = p.branches || members >= 100 ? 1 : clamp(0.5 + members / 200, 0.5, 1);
+  const recruitable = Math.max(3, Math.round(allUnits.size * reach) - filled.size);
+  const n = Math.min(groups.size, affordable, Math.max(1, recruitable), maxUnits);
+  if (n <= 0) return `Head office cannot afford candidate deposits and campaigns ($${each.toLocaleString('en-AU')} a ${unit}). Raise party funds first.`;
   const score = (d: SeatData) => (p.ownPoll ? seatAffinity(s, party, d) : newContestVote(s, party, d));
-  const pick = [...seats].sort((a, b) => score(b) - score(a) || rng.next() - 0.5).slice(0, n);
-  for (const d of pick) {
-    const id = ensureCandidate(s, rng, d.id, party);
-    addHistory(s.people[id], s.date, `Preselected as ${p.name} candidate for ${d.name}`);
+  const pick = [...groups.entries()].sort((a, b) => score(b[1][0]) - score(a[1][0]) || rng.next() - 0.5).slice(0, n);
+  let names = 0;
+  for (const [, ds] of pick)
+    for (const d of ds) {
+      const id = ensureCandidate(s, rng, d.id, party);
+      names++;
+      addHistory(s.people[id], s.date, `Preselected as ${p.name} candidate for ${d.electorate && JUR.listPR ? d.electorate : d.name}`);
+    }
+  const cost = n * each;
+  let fromOwn = 0;
+  if (org) {
+    const fromOrg = Math.min(Math.max(0, org.funds), cost);
+    org.funds -= fromOrg;
+    fromOwn = cost - fromOrg;
+    if (fromOwn > 0) s.player.money -= fromOwn;
   }
-  if (org) org.funds -= n * CANDIDATE_COST;
   p.contestAll = eligibleSeats(s, party).every((d) => s.seats[d.id].candidates[party]);
-  const place = where || (n === 1 ? pick[0].name : `${n} seats`);
-  news(s, { outlet: 'The National Ledger', headline: `${p.short} to field ${n === 1 ? 'a candidate' : `${n} new candidates`} in ${place}`, tone: 'neutral', about: [s.player.personId] });
-  log(s, { kind: 'world', text: `${p.name} preselected ${n} candidate${n === 1 ? '' : 's'} (${place})` });
-  return `Head office preselected ${n} new candidate${n === 1 ? '' : 's'}${n < seats.length ? ` (${seats.length - n} of your chosen seats still have no candidate: ${n === affordable ? 'the party ran out of money' : 'there were not enough willing members'})` : ''}. Cost: $${(n * CANDIDATE_COST).toLocaleString('en-AU')} of party funds.`;
+  const first = pick[0][1][0];
+  const place = where || (n === 1 ? (JUR.listPR && first.electorate ? first.electorate : first.name) : `${n} ${units}`);
+  news(s, { outlet: 'The National Ledger', headline: JUR.listPR ? `${p.short} to stand ${n === 1 ? 'a list' : `lists in ${n} more constituencies`}${n === 1 ? ` in ${place}` : ''}` : `${p.short} to field ${n === 1 ? 'a candidate' : `${n} new candidates`} in ${place}`, tone: 'neutral', about: [s.player.personId] });
+  log(s, { kind: 'world', text: `${p.name} preselected ${names} candidate${names === 1 ? '' : 's'} (${place})` });
+  const short = groups.size - n;
+  const why = n === maxUnits ? '' : n === affordable ? 'the money ran out' : 'there were not enough willing members';
+  return `Head office ${JUR.listPR ? `filed ${n === 1 ? 'a list' : `lists in ${n} constituencies`} (${names} candidates)` : `preselected ${n} new candidate${n === 1 ? '' : 's'}`}${short > 0 && why ? ` (${short} of the ${units} you chose still ${short === 1 ? 'has' : 'have'} no ${JUR.listPR ? 'list' : 'candidate'}: ${why})` : ''}. Cost: $${cost.toLocaleString('en-AU')}${fromOwn > 0 ? `, $${fromOwn.toLocaleString('en-AU')} of it your own money` : ' from party funds'}.`;
 }
 
 /** The leader puts up candidates everywhere the party is allowed to stand (or nationally). */

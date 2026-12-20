@@ -794,7 +794,11 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   pp.quality = Math.round((cfg.skills.charisma + cfg.skills.oration + cfg.skills.debate + cfg.skills.networking) / 4 + 2);
 
   // list PR: a new candidate takes a place on their party's list that no sitting member of theirs holds
-  if (JUR.listPR && cfg.role === 'candidate') {
+  // a leader whose party holds no seat here (a party outside parliament, or one just founded) leads it
+  // as a candidate: nobody's seat is taken over
+  const heldHere = JUR.listPR && SEAT_BY_ID[cfg.seatId]?.electorate ? SEATS.some((d) => d.electorate === SEAT_BY_ID[cfg.seatId].electorate && state.seats[d.id].holder === playerParty) : state.seats[cfg.seatId].holder === playerParty;
+  const outsideLeader = cfg.role === 'leader' && !heldHere && !(cfg.listOnly && JUR.mmp);
+  if (JUR.listPR && (cfg.role === 'candidate' || outsideLeader)) {
     const e = SEAT_BY_ID[cfg.seatId]?.electorate;
     const free = SEATS.filter((d) => d.electorate === e && state.seats[d.id].holder !== playerParty);
     if (state.seats[cfg.seatId].holder === playerParty && free.length) {
@@ -842,7 +846,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   } else if (cfg.role === 'candidate' && cfg.listOnly && JUR.mmp) {
     // a list-only candidate: no electorate of their own, a place on the party list instead
     addHistory(pp, startDate, `Selected as a ${parties[playerParty]?.short ?? ''} list candidate`);
-  } else if (cfg.role === 'candidate') {
+  } else if (cfg.role === 'candidate' || outsideLeader) {
     const existing = seat.candidates[playerParty];
     if (existing && existing !== seat.memberId) delete state.people[existing];
     if (seat.holder === playerParty && seat.memberId !== pp.id) {
@@ -874,6 +878,8 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
       addHistory(pp, startDate, `Appointed ${office}`);
       stats.experience += 10;
     }
+  }
+  {
     if (cfg.role === 'leader') {
       const leaderKey = playerParty === 'LNP' ? 'LIB' : playerParty;
       const prev = state.leaders[leaderKey];

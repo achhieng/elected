@@ -321,10 +321,19 @@ function applyResults(s: GameState, rng: Rng) {
           ? `You fell short in ${SEAT_BY_ID[playerSeat!].name} with ${(r.candidates.find((c) => c.party === myParty)?.pct ?? 0).toFixed(1)}% of the electorate vote${myPlace ? `, and your list place (${myPlace}) was too low to bring you in` : ''}.`
           : `You fell short in ${SEAT_BY_ID[playerSeat!].name}${mine ? ` with ${mine.pct.toFixed(1)}% after preferences` : ` (${(r.candidates.find((c) => c.party === myParty)?.pct ?? 0).toFixed(1)}% of first preferences)`}.`,
     };
-    s.player.role = 'member';
-    me.office = undefined;
-    me.portfolio = undefined;
-    for (const k of Object.keys(s.leaders)) if (s.leaders[k] === me.id) s.leaders[k] = '';
+    // a leader whose party won no seats at all still leads it, from outside parliament; with members
+    // elected, the party room chooses one of its own
+    const stillLeads = Object.keys(s.leaders).some((k) => s.leaders[k] === me.id) && !Object.values(seats).some((x) => x.winner === myParty);
+    if (stillLeads) {
+      s.player.role = 'leader';
+      me.portfolio = undefined;
+      me.office = `Leader of the ${s.parties[myParty]?.name ?? 'party'}`;
+    } else {
+      s.player.role = 'member';
+      me.office = undefined;
+      me.portfolio = undefined;
+      for (const k of Object.keys(s.leaders)) if (s.leaders[k] === me.id) s.leaders[k] = '';
+    }
     if (wasMP) msg(s, { from: s.chiefOfStaffId, title: 'Life after Parliament', body: 'Losing your seat is not the end. Many members come back. In the meantime you can take a job outside politics (Jobs): law, commerce, banking, a union, the building site and more. Each pays differently and builds different connections for a comeback.', kind: 'info' });
   } else if (myPlace) {
     s.lastResult = { personal: `You stood on the ${partyName(s, myParty)} list at ${myPlace}, but the party's list seats ran out before your place.` };
