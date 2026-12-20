@@ -1,0 +1,27 @@
+# Cambodia 2023 general election, 23 July 2023. Province|seats|CPP|FUNCINPEC
+Banteay Meanchey|6|6|0
+Battambang|8|8|0
+Kampong Cham|10|9|1
+Kampong Chhnang|4|4|0
+Kampong Speu|6|6|0
+Kampong Thom|6|5|1
+Kampot|6|6|0
+Kandal|11|10|1
+Koh Kong|1|1|0
+Kratié|3|3|0
+Mondulkiri|1|1|0
+Phnom Penh|12|11|1
+Preah Vihear|1|1|0
+Prey Veng|11|10|1
+Pursat|4|4|0
+Ratanakiri|1|1|0
+Siem Reap|6|6|0
+Preah Sihanouk|3|3|0
+Stung Treng|1|1|0
+Svay Rieng|5|5|0
+Takéo|8|8|0
+Oddar Meanchey|1|1|0
+Kep|1|1|0
+Pailin|1|1|0
+Tboung Khmum|8|8|0
+# national: CPP 82.30, FUNCINPEC 9.22, KNUP 1.73, CYP 1.25, Dharmacracy 1.08, others 4.42; turnout 84.6; invalid 5.36

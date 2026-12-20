@@ -4,6 +4,7 @@
 #
 #   python3 build.py   (reads the *.txt files here and the SVGs in SRC; writes src/data/nordic/)
 import json, math, os, re, sys, unicodedata
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from svgelements import SVG, Path, Group, Move, Close, Line
 from shapely.geometry import Polygon, MultiPolygon
 from shapely.validation import make_valid
@@ -70,44 +71,6 @@ def largest(geom):
     parts = list(geom.geoms) if hasattr(geom, 'geoms') else [geom]
     return max((p for p in parts if p.geom_type == 'Polygon'), key=lambda p: p.area)
 
-def dots(geom, k):
-    """k member circles packed inside the constituency's largest piece, around its pole, in rows."""
-    big = largest(geom)
-    # close up the fjords and inlets so the circles sit in one block
-    big = largest(big.buffer(12).buffer(-12))
-    c = polylabel(big, tolerance=0.5)
-    from shapely.geometry import Point
-    hi = min(26.0, math.sqrt(big.area / max(k, 1)) * 1.1)
-    best = None
-    s = hi
-    while s > 5.5:
-        inner = big.buffer(-s * 0.45)
-        if not inner.is_empty:
-            minx, miny, maxx, maxy = inner.bounds
-            pts = []
-            j = 0
-            y = c.y - math.floor((c.y - miny) / (s * 0.9)) * s * 0.9
-            while y <= maxy:
-                off = (s / 2) if j % 2 else 0
-                x = c.x + off - math.floor((c.x + off - minx) / s) * s
-                while x <= maxx:
-                    if inner.contains(Point(x, y)): pts.append((x, y))
-                    x += s
-                y += s * 0.9; j += 1
-            if len(pts) >= k:
-                pts.sort(key=lambda p: (p[0] - c.x) ** 2 + ((p[1] - c.y) * 1.3) ** 2)
-                best = sorted(pts[:k], key=lambda p: (round(p[1], 1), p[0]))
-                break
-        s *= 0.92
-    if best is None:
-        # too small for its members: a tight grid over the pole
-        s = 5.5
-        cols = max(1, math.ceil(math.sqrt(k * 1.6)))
-        best = [(c.x + ((i % cols) - (cols - 1) / 2) * s, c.y + (i // cols) * s * 0.9) for i in range(k)]
-    r = s * 0.44
-    top = min(p[1] for p in best)
-    return (c.x, top - r - 6), [(x, y, r) for x, y in best], r
-
 def circle(x, y, r):
     return f'M{x + r:.2f} {y:.2f}A{r:.2f} {r:.2f} 0 1 1 {x - r:.2f} {y:.2f}A{r:.2f} {r:.2f} 0 1 1 {x + r:.2f} {y:.2f}Z'
 
@@ -127,9 +90,9 @@ def members(file):
     return out
 
 # ---------------------------------------------------------------- demography (rough, by kind of place)
-URBAN = {'Oslo', 'Stockholm Municipality', 'Göteborg Municipality', 'Malmö Municipality', 'Copenhagen'}
-SUBURB = {'Akershus', 'Stockholm County', 'Greater Copenhagen', 'North Zealand', 'Hordaland', 'Sør-Trøndelag', 'Skåne S', 'Uppsala', 'Halland', 'Västra Götaland W', 'Rogaland', 'East Jutland'}
-REMOTE = {'Finnmark', 'Troms', 'Nordland', 'Sogn og Fjordane', 'Nord-Trøndelag', 'Hedmark', 'Oppland', 'Norrbotten', 'Jämtland', 'Västerbotten', 'Gotland', 'Bornholm', 'Faroe Islands', 'Greenland', 'West Jutland', 'North Jutland', 'Dalarna', 'Värmland'}
+URBAN = {'Helsinki', 'Oslo', 'Stockholm Municipality', 'Göteborg Municipality', 'Malmö Municipality', 'Copenhagen'}
+SUBURB = {'Uusimaa', 'Pirkanmaa', 'Varsinais-Suomi', 'Akershus', 'Stockholm County', 'Greater Copenhagen', 'North Zealand', 'Hordaland', 'Sør-Trøndelag', 'Skåne S', 'Uppsala', 'Halland', 'Västra Götaland W', 'Rogaland', 'East Jutland'}
+REMOTE = {'Lapland', 'Oulu', 'Savo-Karelia', 'Åland', 'Finnmark', 'Troms', 'Nordland', 'Sogn og Fjordane', 'Nord-Trøndelag', 'Hedmark', 'Oppland', 'Norrbotten', 'Jämtland', 'Västerbotten', 'Gotland', 'Bornholm', 'Faroe Islands', 'Greenland', 'West Jutland', 'North Jutland', 'Dalarna', 'Värmland'}
 def demo(name):
     if name in URBAN: return 'inner', {'medianAge': 36, 'renters': 52, 'bornOverseas': 28, 'degree': 52, 'income': 120, 'mining': 0.2, 'agriculture': 0.2}
     if name in SUBURB: return 'outer', {'medianAge': 39, 'renters': 30, 'bornOverseas': 20, 'degree': 40, 'income': 112, 'mining': 1, 'agriculture': 1.2}
@@ -144,52 +107,93 @@ SE_ID = {'S': 'ALP', 'M': 'LIB', 'SD': 'SD', 'V': 'VANS', 'C': 'CEN', 'KD': 'KD'
 DK_ID = {'A': 'ALP', 'V': 'LIB', 'F': 'GRN', 'I': 'LA', 'O': 'DF', 'M': 'MOD', 'C': 'KF', 'Ø': 'EL', 'B': 'RV', 'Æ': 'DD', 'Å': 'ALT', 'H': 'BP', 'IND': 'IND', 'JF': 'JF', 'SP': 'SAMB', 'IA': 'IA', 'NA': 'NAL'}
 DK_NAT = {'ALP': 21.84, 'GRN': 11.58, 'LIB': 10.14, 'LA': 9.37, 'DF': 9.10, 'MOD': 7.70, 'KF': 7.59, 'EL': 6.34, 'RV': 5.81, 'DD': 5.75, 'ALT': 2.57, 'BP': 2.13, 'OTH': 0.07}
 
+# electors per member (the national roll over the seats): each place carries its share of its constituency's ballots
+ENROL = {'no': 24000, 'se': 22300, 'dk': 24000, 'fi': 22500, 'kh': 77700}
+
 def lean_sort(ms, order):
     return sorted(ms, key=lambda m: order.index(m[0]) if m[0] in order else 99)
 
-def build(cc, results, mem, idmap, shapes, scale, crop, names_svg, pv_order=False):
+def build(cc, results, mem, idmap, shapes, scale, crop, names_svg, pv_order=False, insets=(), R=4.6, fs=11, pad=(0, 0, 0, 0), ORIG=None):
+    """pad: extra room (left, top, right, bottom) in output units around the crop, for insets and blocks out to sea."""
+    from shapely.affinity import affine_transform
+    from shapely.geometry import box as sbox
+    from layout import place, fit
     seats, geo_seats, backdrop = [], {}, {}
     x0, y0 = crop[0], crop[1]
-    W, H = (crop[2] - crop[0]) * scale, (crop[3] - crop[1]) * scale
-    from shapely.affinity import affine_transform
+    W, H = (crop[2] - crop[0]) * scale + pad[0] + pad[2], (crop[3] - crop[1]) * scale + pad[1] + pad[3]
+    G = {}
+    for name in mem:
+        G[name] = affine_transform(shapes[names_svg.get(name, name)], [scale, 0, 0, scale, -x0 * scale + pad[0], -y0 * scale + pad[1]])
+    in_inset = {n: ins for ins in insets for n in ins['members']}
+    panels, IG = [], {}
+    for ins in insets:
+        ms = [G[n] for n in ins['members']]
+        u = unary_union(ms)
+        bx0, by0, bx1, by1 = u.bounds
+        m = ins.get('margin', 0.12)
+        dx, dy = (bx1 - bx0) * m + 4, (by1 - by0) * m + 4
+        view = sbox(bx0 - dx, by0 - dy, bx1 + dx, by1 + dy)
+        T, s = fit([view], ins['rect'], pad=0)
+        for n in ins['members']: IG[n] = affine_transform(G[n], T)
+        ctx = [affine_transform(G[n].intersection(view), T) for n in G if n not in ins['members'] and G[n].intersects(view)]
+        ctx += [affine_transform(g.intersection(view), T) for g in ins.get('extra', []) if g.intersects(view)]
+        r = ins['rect']
+        panels.append({'id': ins['id'], 'name': ins['name'], 'rect': list(r), 'frame': list(r), 'seats': [],
+                       'land': to_d(unary_union(ctx), 0.4) if ctx else '', 'src': [round(v, 1) for v in (bx0 - dx, by0 - dy, bx1 - bx0 + 2 * dx, by1 - by0 + 2 * dy)]})
+    # the circles are one size across a map, sized so they read the same on screen whatever the map's height
+    f = max(1.0, min(1.5, max(W, H) / 1050))
+    R, fs = R * f, fs * f
+    units = []
     for name, ms in mem.items():
-        g = shapes[names_svg.get(name, name)]
-        g = affine_transform(g, [scale, 0, 0, scale, -x0 * scale, -y0 * scale])
+        ins = in_inset.get(name)
+        units.append({'id': name, 'name': name, 'k': len(ms), 'geom': IG[name] if ins else G[name], 'within': (ins['rect'][0], ins['rect'][1] + 34, ins['rect'][0] + ins['rect'][2], ins['rect'][1] + ins['rect'][3]) if ins else None})
+    lay = place(units, R, fs, (0, 0, W, H), keepout=[(r[0], r[1], r[0] + r[2], r[1] + r[3]) for r in (i['rect'] for i in insets)])
+    # an inset's blocks may not sit outside it, but main blocks keep out of insets: lay those out against their own panel
+    ORIG = ORIG or {'Jacob Harris': 'BP', 'Emilie Schytte': 'BP', 'Nadja Natalie Isaksen': 'BP', 'Cecilie Liv Hansen': 'LA', 'Preben Bang Henriksen': 'LIB'}
+    for name, ms in mem.items():
+        g = G[name]
         eid = slug(name)
         k = len(ms)
-        # list order inside each party: personal votes where they are published (Denmark), else as listed
         byp = {}
         for p, n, pv in ms: byp.setdefault(idmap[p], []).append((n, pv))
         if pv_order:
             for v in byp.values(): v.sort(key=lambda x: -(x[1] or 0))
         prim = results[name]
         cls, dm = demo(name)
-        (lx, ly), circ, r = dots(g, k)
-        # places grouped by party, largest party first (the circles read left to right like a chamber)
+        L = lay[name]
         order = sorted(byp, key=lambda p: (-len(byp[p]), p))
         slot = 0
-        # the parties the voters elected (members who have since left their party count with it)
-        ORIG = {'Jacob Harris': 'BP', 'Emilie Schytte': 'BP', 'Nadja Natalie Isaksen': 'BP', 'Cecilie Liv Hansen': 'LA', 'Preben Bang Henriksen': 'LIB'}
-        elected = sorted([ORIG.get(n, p) if p == 'IND' else p for p in order for n, _ in byp[p]], key=lambda p: (-len(byp.get(p, [])), p))
+        elected = sorted([ORIG.get(n, p) for p in order for n, _ in byp[p]], key=lambda p: (-len(byp.get(p, [])), p))
         for p in order:
             for rank, (n, pv) in enumerate(byp[p]):
                 slot += 1
                 sid = f'{eid}-{slot}'
-                hold = p if p != 'IND' else 'IND'
                 top = sorted(prim.items(), key=lambda x: -x[1])
+                st = cc.upper() if name not in ('Faroe Islands', 'Greenland', 'Åland') else {'Faroe Islands': 'FO', 'Greenland': 'GL', 'Åland': 'AX'}[name]
                 seats.append({
-                    'id': sid, 'name': name, 'state': cc.upper() if name not in ('Faroe Islands', 'Greenland') else ('FO' if name == 'Faroe Islands' else 'GL'),
-                    'cls': cls, 'region': name, 'area': name, 'enrolment': 0, 'holder': hold, 'primaries': prim,
+                    'id': sid, 'name': name, 'state': st,
+                    'cls': cls, 'region': name, 'area': name, 'enrolment': ENROL.get(cc, 0), 'holder': p, 'primaries': prim,
                     'tcp': [{'party': top[0][0], 'pct': 50 + (top[0][1] - top[1][1]) / 2}, {'party': top[1][0], 'pct': 50 - (top[0][1] - top[1][1]) / 2}],
                     'tppAlp': 50, 'nonClassic': True, 'estimated': [], 'demo': dm,
-                    'electorate': name, 'slot': slot, 'members': k, 'elected': elected, 'member': n, 'listRank': rank + 1, **({'pv': pv} if pv else {}),
+                    'electorate': name, 'slot': slot, 'members': k, 'elected': elected, 'member': '' if n == '?' else n, 'listRank': rank + 1, **({'pv': pv} if pv else {}),
                 })
-                x, y, rr = circ[slot - 1]
-                geo_seats[sid] = {'main': circle(x, y, rr * 0.92), 'insets': {}, 'label': {'main': [round(x, 1), round(y, 1)]}}
-        backdrop[eid] = {'main': to_d(g, 0.35), 'insets': {}, 'label': {'main': [round(lx, 1), round(ly, 1)]}, 'r': round(r * 1.6, 1), 'name': name}
-    return seats, {'width': round(W, 1), 'height': round(H, 1), 'panels': [], 'seats': geo_seats, 'backdrop': backdrop, 'source': ''}
+                x, y = L['slots'][slot - 1]
+                geo_seats[sid] = {'main': circle(x, y, L['r']), 'insets': {}, 'label': {'main': [x, y]}}
+        ins = in_inset.get(name)
+        backdrop[eid] = {'main': to_d(g, 0.35), 'insets': {ins['id']: to_d(IG[name], 0.35)} if ins else {}, 'label': {'main': L['tag']}, 'name': name,
+                         'r': L['r'], 'fs': L['fs'], 'slots': L['slots'], 'tag': L['tag'], 'lead': L['lead'], 'box': L['box'], 'anchor': L['anchor'], **({'panel': ins['id']} if ins else {})}
+    return seats, {'width': round(W, 1), 'height': round(H, 1), 'panels': panels, 'seats': geo_seats, 'backdrop': backdrop, 'source': ''}
 
-def shapes_by(f, layer, pick):
+def shapes_by(f, layer, pick, tag=''):
+    """(cached in /tmp by file, layer and tag: parsing the Commons maps is the slow part)"""
+    import pickle, hashlib
+    ck = '/tmp/shapes-' + hashlib.md5((f + layer + tag + str(os.path.getmtime(f))).encode()).hexdigest() + '.pkl'
+    if tag and os.path.exists(ck): return pickle.load(open(ck, 'rb'))
+    out = _shapes_by(f, layer, pick)
+    if tag: pickle.dump(out, open(ck, 'wb'))
+    return out
+
+def _shapes_by(f, layer, pick):
     out = {}
     for lab, bb, e in collect(f, layer):
         key = pick(lab, bb, e)
@@ -208,11 +212,14 @@ for line in open(os.path.join(HERE, 'no2025.txt'), encoding='utf8'):
 NO_PATH = {'path16': 'Finnmark', 'path9-8': 'Troms', 'path10-8': 'Nordland', 'path3-6': 'Nord-Trøndelag', 'path5-4': 'Sør-Trøndelag', 'path21': 'Møre og Romsdal', 'path1-77': 'Sogn og Fjordane',
            'path19-7': 'Hordaland', 'path18': 'Rogaland', 'path7-7': 'Vest-Agder', 'path14-8': 'Aust-Agder', 'path2-1': 'Telemark', 'path12-2': 'Buskerud', 'path17-4': 'Oppland', 'path11-4': 'Hedmark',
            'path13-4': 'Akershus', 'path6-6': 'Vestfold', 'path8-9': 'Østfold', 'path35': 'Oslo'}
-no_shapes = shapes_by(f'{SRC}/837b000e-Stortingsvalget_2025.svg', 'Constituencies', lambda lab, bb, e: NO_PATH.get(e.id))
+no_shapes = shapes_by(f'{SRC}/837b000e-Stortingsvalget_2025.svg', 'Constituencies', lambda lab, bb, e: NO_PATH.get(e.id), 'no')
+# Oslo: only the real city by Akershus, not the old enlarged copy in the top corner
+no_shapes['Oslo'] = unary_union([p for p in (no_shapes['Oslo'].geoms if hasattr(no_shapes['Oslo'], 'geoms') else [no_shapes['Oslo']]) if p.centroid.y > 300])
 no_mem = {k: [(p, n, pv) for p, n, pv in v] for k, v in members('no_members.txt').items()}
-seats, geo = build('no', no_res, no_mem, NO_ID, no_shapes, 1.7, (0, 0, 608, 756), {})
+NO_INSETS = [{'id': 'oslofjord', 'name': 'Oslo and the Oslofjord', 'members': ['Oslo', 'Akershus', 'Østfold', 'Vestfold'], 'rect': (520, 600, 505, 670), 'margin': 0.06}]
+seats, geo = build('no', no_res, no_mem, NO_ID, no_shapes, 1.7, (0, 0, 608, 756), {}, insets=NO_INSETS)
 json.dump(seats, open(f'{OUT}/noSeats.json', 'w'), ensure_ascii=False)
-geo['source'] = 'Wikimedia Commons, Stortingsvalget 2025 (constituency map); each constituency drawn with its members'
+geo['source'] = 'Wikimedia Commons, Stortingsvalget 2025 (constituency map); Oslo and the Oslofjord enlarged'
 json.dump(geo, open(f'{OUT}/noGeo.json', 'w'), ensure_ascii=False)
 print('NO', len(seats))
 
@@ -233,12 +240,18 @@ def se_pick(lab, bb, e):
     if not n or bb[0] > 560: return None
     city = n.endswith('Municipality')
     # the three cities: the enlarged insets beside the map, not their dots on it
-    if city and (bb[2] - bb[0]) < 40: return None
+    # the three cities: their real outlines on the map, not the enlarged copies beside it (the game draws its own insets)
+    if city and (bb[2] - bb[0]) >= 40: return None
     return n
-se_shapes = shapes_by(f'{SRC}/e7ba074f-Riksdagsvalet_2026.svg', 'Constituencies', se_pick)
-seats, geo = build('se', se_res, members('se_members.txt'), SE_ID, se_shapes, 1.75, (40, 45, 562, 860), {})
+se_shapes = shapes_by(f'{SRC}/e7ba074f-Riksdagsvalet_2026.svg', 'Constituencies', se_pick, 'se2')
+SE_INSETS = [
+    {'id': 'stockholm', 'name': 'Stockholm', 'members': ['Stockholm County', 'Stockholm Municipality'], 'rect': (838, 740, 410, 480), 'margin': 0.05},
+    {'id': 'goteborg', 'name': 'Göteborg and Västra Götaland', 'members': ['Göteborg Municipality', 'Västra Götaland W', 'Västra Götaland N', 'Västra Götaland S', 'Västra Götaland E'], 'rect': (4, 700, 400, 520), 'margin': 0.04},
+    {'id': 'skane', 'name': 'Skåne and Malmö', 'members': ['Malmö Municipality', 'Skåne W', 'Skåne S', 'Skåne NE'], 'rect': (748, 1245, 500, 305), 'margin': 0.04},
+]
+seats, geo = build('se', se_res, members('se_members.txt'), SE_ID, se_shapes, 1.75, (40, 45, 562, 860), {}, insets=SE_INSETS, pad=(340, 0, 0, 130))
 json.dump(seats, open(f'{OUT}/seSeats.json', 'w'), ensure_ascii=False)
-geo['source'] = 'Wikimedia Commons, Riksdagsvalet 2026 (constituency map); the three city constituencies enlarged beside the map'
+geo['source'] = 'Wikimedia Commons, Riksdagsvalet 2026 (constituency map); Stockholm, Göteborg and Skåne enlarged'
 json.dump(geo, open(f'{OUT}/seGeo.json', 'w'), ensure_ascii=False)
 print('SE', len(seats), sorted(set(se_res) - set(se_shapes)))
 
@@ -264,11 +277,85 @@ def dk_pick(lab, bb, e):
     for n, b in DK_BOX:
         if all(abs(round(bb[i]) - b[i]) <= 1 for i in range(4)): return n
     return None
-dk_shapes = shapes_by(f'{SRC}/81c82b5f-2026_Danish_Election_by_Bloc_1.svg', 'Storkredse', dk_pick)
+dk_shapes = shapes_by(f'{SRC}/81c82b5f-2026_Danish_Election_by_Bloc_1.svg', 'Storkredse', dk_pick, 'dk')
 for lay, n in (('GL', 'Greenland'), ('FØ', 'Faroe Islands')):
-    dk_shapes.update(shapes_by(f'{SRC}/81c82b5f-2026_Danish_Election_by_Bloc_1.svg', lay, lambda lab, bb, e, n=n: n))
-seats, geo = build('dk', dk_res, dk_mem, DK_ID, dk_shapes, 2.0, (0, 0, 510, 412), {}, pv_order=True)
+    dk_shapes.update(shapes_by(f'{SRC}/81c82b5f-2026_Danish_Election_by_Bloc_1.svg', lay, lambda lab, bb, e, n=n: n, 'dk' + lay))
+seats, geo = build('dk', dk_res, dk_mem, DK_ID, dk_shapes, 2.0, (0, 0, 510, 412), {}, pv_order=True, pad=(0, 0, 300, 0))
 json.dump(seats, open(f'{OUT}/dkSeats.json', 'w'), ensure_ascii=False)
 geo['source'] = 'Wikimedia Commons, 2026 Danish election by bloc (storkredse); Copenhagen, Greater Copenhagen and Bornholm enlarged; Greenland and the Faroe Islands'
 json.dump(geo, open(f'{OUT}/dkGeo.json', 'w'), ensure_ascii=False)
 print('DK', len(seats), sorted(set(dk_mem) - set(dk_shapes)))
+
+# ---------------- Finland (the Eduskunta: 200 members from 13 electoral districts, D'Hondt, no levelling seats)
+FI_P = ['LIB', 'PS', 'ALP', 'KESK', 'GRN', 'VAS', 'SFP', 'KD', 'LIIK']
+FI_ID = {'KOK': 'LIB', 'PS': 'PS', 'SDP': 'ALP', 'KESK': 'KESK', 'VIHR': 'GRN', 'VAS': 'VAS', 'SFP': 'SFP', 'KD': 'KD', 'LIIK': 'LIIK', 'ÅL': 'ALAND', 'IND': 'IND'}
+fi_res = {}
+for line in open(os.path.join(HERE, 'fi2023.txt'), encoding='utf8'):
+    if line.startswith('#'): continue
+    f = line.strip().split('|')
+    if f[0] == 'Åland': fi_res[f[0]] = {'ALAND': 85.57, 'OTH': 14.43}; continue
+    v = dict(zip(FI_P, [float(x.split(';')[0]) for x in f[2:11]]))
+    v['OTH'] = round(100 - sum(v.values()), 2)
+    fi_res[f[0]] = v
+FI_BOX = {'Lapland': (523, 66), 'Oulu': (761, 1152), 'Vaasa': (371, 1866), 'Savo-Karelia': (1086, 1893), 'Central Finland': (800, 2018), 'Southeast Finland': (1106, 2348), 'Satakunta': (396, 2393),
+          'Pirkanmaa': (561, 2348), 'Häme': (650, 2566), 'Varsinais-Suomi': (328, 2746), 'Uusimaa': (587, 2853), 'Helsinki': (893, 3017), 'Åland': (92, 2902)}
+def fi_pick(lab, bb, e):
+    for n, b in FI_BOX.items():
+        if abs(bb[0] - b[0]) < 2 and abs(bb[1] - b[1]) < 2: return n
+    return None
+fi_shapes = shapes_by(f'{SRC}/045beff2-2023_Finnish_election.svg', 'Valgkredse', fi_pick, 'fi')
+# Uusimaa surrounds Helsinki: cut the city out of it
+fi_shapes['Uusimaa'] = fi_shapes['Uusimaa'].difference(fi_shapes['Helsinki'])
+FI_INSETS = [{'id': 'helsinki', 'name': 'Helsinki and Uusimaa', 'members': ['Helsinki', 'Uusimaa'], 'rect': (10, 560, 400, 330), 'margin': 0.05}]
+FI_ORIG = {'Timo Vornanen': 'PS', 'Pekka Aittakumpu': 'KESK'}
+seats, geo = build('fi', fi_res, members('fi_members.txt'), FI_ID, fi_shapes, 0.52, (60, 40, 1870, 3170), {}, pv_order=True, insets=FI_INSETS, ORIG=FI_ORIG)
+json.dump(seats, open(f'{OUT}/fiSeats.json', 'w'), ensure_ascii=False)
+geo['source'] = 'Wikimedia Commons, 2023 Finnish parliamentary election (electoral districts); Helsinki and Uusimaa enlarged'
+json.dump(geo, open(f'{OUT}/fiGeo.json', 'w'), ensure_ascii=False)
+print('FI', len(seats), sorted(set(fi_res) - set(fi_shapes)))
+
+# ---------------- Cambodia (the National Assembly: 125 members from 25 provinces, D'Hondt)
+KH_IDX = {0: 'Kampong Chhnang', 1: 'Phnom Penh', 2: 'Prey Veng', 3: 'Svay Rieng', 4: 'Kampong Speu', 5: 'Kampot', 6: 'Kandal', 7: 'Koh Kong', 8: 'Koh Kong', 9: 'Preah Sihanouk', 10: 'Preah Sihanouk', 11: 'Takeo',
+          12: 'Kep', 13: 'Battambang', 14: 'Pursat', 15: 'Pailin', 16: 'Banteay Meanchey', 17: 'Kampong Thom', 18: 'Preah Vihear', 19: 'Siem Reap', 20: 'Oddar Meanchey', 21: 'Kampong Cham', 22: 'Tboung Khmum',
+          23: 'Kratie', 24: 'Mondulkiri', 25: 'Ratanakiri', 26: 'Stung Treng'}
+def kh_shapes_():
+    import pickle
+    ck = '/tmp/shapes-kh.pkl'
+    if os.path.exists(ck): return pickle.load(open(ck, 'rb'))
+    svg = SVG.parse(f'{SRC}/2432586d-2023_Cambodian_general_election_by_province.svg', reify=True)
+    F = {'#002029', '#01556d', '#008cb4', '#000405', '#01b2e6', '#00a7d7', '#272c30'}
+    out, i = {}, 0
+    for e in svg.select():
+        if isinstance(e, Path) and e.fill is not None and str(e.fill.hex).lower()[:7] in F:
+            bb = e.bbox()
+            if bb and max(bb[2] - bb[0], bb[3] - bb[1]) > 30:
+                n = KH_IDX.get(i)
+                if n:
+                    g = polys(e)
+                    out[n] = g if n not in out else unary_union([out[n], g])
+                i += 1
+    # Battambang surrounds Pailin, and Kandal surrounds Phnom Penh
+    out['Battambang'] = out['Battambang'].difference(out['Pailin'])
+    out['Kandal'] = out['Kandal'].difference(out['Phnom Penh'])
+    pickle.dump(out, open(ck, 'wb'))
+    return out
+kh_shapes = kh_shapes_()
+kh_mem = members('kh_members.txt')
+# the vote by province: the latent vote (the 2022 commune elections, the last the Candlelight Party contested:
+# CPP 74.3%, Candlelight 22.3%, FUNCINPEC 1.3%), leaning to how each province voted in 2023
+KH_NAT = {'LIB': 73.6, 'ALP': 20.5, 'NPP': 2.0, 'FUN': 1.3, 'KWP': 0.8, 'KNUP': 0.6, 'GRN': 0.5, 'OTH': 0.7}
+kh_res = {}
+KH_OPP = {'Phnom Penh': 1.5, 'Kandal': 1.3, 'Kampong Cham': 1.3, 'Prey Veng': 1.2, 'Kampong Thom': 1.2, 'Tboung Khmum': 1.15, 'Takeo': 1.1, 'Siem Reap': 1.1, 'Battambang': 1.05, 'Kampong Speu': 1.0, 'Kampot': 1.0, 'Svay Rieng': 0.8,
+          'Banteay Meanchey': 0.9, 'Kampong Chhnang': 0.9, 'Pursat': 0.7, 'Kratie': 0.9, 'Preah Sihanouk': 0.8, 'Koh Kong': 0.6, 'Mondulkiri': 0.5, 'Ratanakiri': 0.5, 'Stung Treng': 0.5, 'Preah Vihear': 0.5, 'Oddar Meanchey': 0.6, 'Kep': 0.6, 'Pailin': 0.7}
+for name in kh_mem:
+    o = KH_OPP[name]
+    v = {p: x * (o if p != 'LIB' else 1) for p, x in KH_NAT.items()}
+    v['LIB'] = 100 - sum(x for p, x in v.items() if p != 'LIB')
+    kh_res[name] = {p: round(x, 2) for p, x in v.items()}
+KH_INSETS = [{'id': 'phnompenh', 'name': 'Phnom Penh and Kandal', 'members': ['Phnom Penh', 'Kandal'], 'rect': (750, 505, 255, 255), 'margin': 0.04}]
+URBAN.add('Phnom Penh'); SUBURB.update({'Kandal', 'Siem Reap', 'Preah Sihanouk'}); REMOTE.update({'Mondulkiri', 'Ratanakiri', 'Stung Treng', 'Preah Vihear', 'Oddar Meanchey', 'Koh Kong', 'Pailin', 'Kratie'})
+seats, geo = build('kh', kh_res, kh_mem, {'CPP': 'LIB', 'FUN': 'FUN'}, kh_shapes, 0.66, (222, 332, 1765, 1508), {}, insets=KH_INSETS, pad=(0, 0, 330, 0))
+json.dump(seats, open(f'{OUT}/khSeats.json', 'w'), ensure_ascii=False)
+geo['source'] = 'Wikimedia Commons, 2023 Cambodian general election by province; Phnom Penh and Kandal enlarged'
+json.dump(geo, open(f'{OUT}/khGeo.json', 'w'), ensure_ascii=False)
+print('KH', len(seats), sorted(set(kh_mem) - set(kh_shapes)))

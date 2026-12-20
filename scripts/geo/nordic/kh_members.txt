@@ -1,0 +1,27 @@
+# The National Assembly of Cambodia as elected on 23 July 2023: seats by province (CPP 120, FUNCINPEC 5).
+# Only members whose constituency is well documented are named; the game draws the rest.
+## Banteay Meanchey ## CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ?
+## Battambang ## CPP Sar Kheng / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ?
+## Kampong Cham ## CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / FUN ?
+## Kampong Chhnang ## CPP ? / CPP ? / CPP ? / CPP ?
+## Kampong Speu ## CPP Hun Many / CPP ? / CPP ? / CPP ? / CPP ? / CPP ?
+## Kampong Thom ## CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / FUN ?
+## Kampot ## CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ?
+## Kandal ## CPP Khuon Sudary / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / FUN ?
+## Koh Kong ## CPP ?
+## Kratie ## CPP ? / CPP ? / CPP ?
+## Mondulkiri ## CPP ?
+## Phnom Penh ## CPP Hun Manet / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / FUN Norodom Chakravuth
+## Preah Vihear ## CPP ?
+## Prey Veng ## CPP Cheam Yeap / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / FUN ?
+## Pursat ## CPP ? / CPP ? / CPP ? / CPP ?
+## Ratanakiri ## CPP ?
+## Siem Reap ## CPP Tea Banh / CPP ? / CPP ? / CPP ? / CPP ? / CPP ?
+## Preah Sihanouk ## CPP ? / CPP ? / CPP ?
+## Stung Treng ## CPP ?
+## Svay Rieng ## CPP Men Sam An / CPP ? / CPP ? / CPP ? / CPP ?
+## Takeo ## CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ?
+## Oddar Meanchey ## CPP ?
+## Kep ## CPP ?
+## Pailin ## CPP ?
+## Tboung Khmum ## CPP Heng Samrin / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ? / CPP ?
