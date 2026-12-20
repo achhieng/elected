@@ -734,6 +734,10 @@ export interface Negotiation {
 export interface GameState {
   /** the Nordic local elections: their results and the next date */
   local?: import('./localElections').LocalState;
+  /** a dominant-party state (Cambodia): the opposition's standing with the regime */
+  regime?: import('./regime').Regime;
+  /** a directly elected head of state (Finland) */
+  president?: import('./president').PresidentState;
   /** the United States: the President, the governors and the statewide races */
   us?: import('./usa').UsData;
   /** the United States: the statewide and presidential primaries, and the player's primary campaign */

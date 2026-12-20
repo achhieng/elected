@@ -7,6 +7,7 @@ import { blocOf } from '../data/parties';
 import { LOCAL_LAST, LOCAL_GEO, localAfter, type LocalResult, type LocalTier, type LocalOffice } from '../data/nordicLocal';
 import { NORDIC_VOTE, type NordicId } from '../data/nordic';
 import { msg, news, log, player } from './helpers';
+import { regimeTier } from './regime';
 import { fullName } from './people';
 import type { GameState } from './types';
 
@@ -76,8 +77,8 @@ export function holdLocalElections(s: GameState) {
   const L = localOf(s);
   if (!id || !L) return;
   const last = L.history[L.history.length - 1];
-  const municipal = projectTier(s, id, last.municipal, L.push, `${s.date}|m`);
-  const regional = projectTier(s, id, last.regional, L.push, `${s.date}|r`);
+  const municipal = regimeTier(s, projectTier(s, id, last.municipal, L.push, `${s.date}|m`));
+  const regional = regimeTier(s, projectTier(s, id, last.regional, L.push, `${s.date}|r`));
   // the municipal map: a municipality changes hands where its winner fell back and a rival surged
   const gain = (p: string) => (municipal.parties[p]?.pct ?? 0) / Math.max(0.5, last.municipal.parties[p]?.pct ?? 0.5);
   const contenders = Object.keys(municipal.parties).filter((p) => p !== 'OTH').sort((a, b) => gain(b) - gain(a));
@@ -102,7 +103,7 @@ export function holdLocalElections(s: GameState) {
   const name = (p: string) => s.parties[p]?.short ?? p;
   const delta = (p: string) => (municipal.parties[p]?.pct ?? 0) - (last.municipal.parties[p]?.pct ?? 0);
   const line = top.slice(0, 5).map(([p, r]) => `${name(p)} ${r.pct.toFixed(1)}% (${delta(p) >= 0 ? '+' : '−'}${Math.abs(delta(p)).toFixed(1)})`).join(', ');
-  news(s, { outlet: 'Nordic Broadcasting Service', headline: `Local elections: ${name(top[0][0])} the largest party in the councils, ${top[0][1].pct.toFixed(1)}%`, tone: 'neutral' });
+  news(s, { outlet: id === 'kh' ? 'Mekong Wire' : 'Nordic Broadcasting Service', headline: `Local elections: ${name(top[0][0])} the largest party in the councils, ${top[0][1].pct.toFixed(1)}%`, tone: 'neutral' });
   log(s, { kind: 'election', text: `Local elections: ${line}` });
   const me = player(s);
   const mine = delta(me.party);

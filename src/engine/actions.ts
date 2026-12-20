@@ -1,4 +1,6 @@
 import { daysToLocal, localCampaign } from './localElections';
+import { REGIME_MOVES, regimeOf } from './regime';
+import { presidentOf, presidentialCampaign } from './president';
 import { rankLists } from './listpr';
 import { leadBid, runForLeadership } from './usLeadership';
 import { enterUsRun } from './usPrimary';
@@ -460,6 +462,40 @@ export const ACTIONS: ActionDef[] = [
       const cut = listCutoff(s, after.party);
       const outlook = !cut ? 'The party is polling below the threshold, so no list place is safe yet.' : after.place <= cut ? `On current polling the list elects about ${cut}: you would be in.` : `On current polling the list elects about ${cut}: you need to climb ${after.place - cut} more.`;
       return after.place < before.place ? `The ranking committee moves you up from #${before.place} to #${after.place} of ${after.of}. ${outlook}` : `You make your case, but you stay at #${after.place} for now. ${outlook}`;
+    },
+  },
+  // a dominant-party state: the opposition's fight for the right to stand (engine/regime.ts)
+  ...REGIME_MOVES.map((m): ActionDef => ({
+    id: m.id, name: m.name, desc: m.desc, icon: '🕯️', category: 'Party Actions', target: 'none',
+    cost: () => m.cost,
+    hidden: () => !JUR.oneParty,
+    unavailable: (s) => {
+      const R = regimeOf(s);
+      if (!R) return 'Not in this country';
+      if (playerParty(s) !== R.party) return `Only ${s.parties[R.party]?.short ?? 'the opposition'} has this fight`;
+      return m.unavailable?.(s, R) ?? null;
+    },
+    run: (s, rng) => m.run(s, regimeOf(s)!, rng, (k) => skill(s, k as Parameters<typeof skill>[1])),
+  })),
+  {
+    id: 'presCampaign', name: 'Campaign For The Presidency', icon: '🏛️', category: 'Campaign',
+    desc: 'Tour the market squares and the television studios for your party’s presidential candidate.',
+    cost: () => ({ hours: 10, energy: 10, money: 1500 }), target: 'none',
+    hidden: () => !JUR.electedPresident,
+    unavailable: (s) => {
+      const P = presidentOf(s);
+      if (!P) return 'No presidential election here';
+      const field = P.pending?.candidates ?? P.field;
+      if (!field) return `The parties nominate about four months before the election (${P.next})`;
+      const mine = P.pending ? P.pending.candidates.slice().sort((a, b) => (b.r1 ?? 0) - (a.r1 ?? 0)).slice(0, 2).find((c) => c.party === playerParty(s)) : field.find((c) => c.party === playerParty(s));
+      if (!mine) return P.pending ? 'Your party’s candidate is not in the second round' : 'Your party has no candidate';
+      return null;
+    },
+    run: (s, rng) => {
+      const gain = presidentialCampaign(s, 0.25 + skill(s, 'oration') * 0.03 + skill(s, 'charisma') * 0.03 + rng.next() * 0.15);
+      s.player.stats.recognition = Math.min(100, s.player.stats.recognition + 1);
+      practise(s, 'oration', 1);
+      return gain > 0.001 ? `Your candidate gains about ${gain.toFixed(2)} points, and the country sees more of you.` : 'You have given the campaign all one campaigner can.';
     },
   },
   {
@@ -1583,6 +1619,7 @@ for (const a of ACTIONS) {
 }
 
 export function canAfford(s: GameState, c: ActionCost) {
+  if (s.regime?.detainedUntil && s.date < s.regime.detainedUntil) return `You are held at Prey Sar prison until your bail hearing (${s.regime.detainedUntil})`;
   if (s.player.hours < c.hours) return 'Not enough hours left this week';
   if (s.player.energy < c.energy) return 'Not enough energy';
   if ((c.money ?? 0) > s.player.money) return 'Not enough money';

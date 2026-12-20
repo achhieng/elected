@@ -18,7 +18,9 @@ import { ensureSenators, syncSenate } from './senate';
 import { ideologyOf, ideologyLabel } from './ideology';
 import type { AvatarSpec, BeliefPick, ElectionRecord, GameState, Person, Settings, SkillId, Stats } from './types';
 import { ISSUES } from '../data/parties';
-import { JUR, statePollingDay, FIRST_STATE_ELECTION } from './jur';
+import { regimeOf } from './regime';
+import { presidentOf } from './president';
+import { JUR, statePollingDay, FIRST_STATE_ELECTION, isListNation } from './jur';
 import { pack } from '../data/statePack';
 import { PRE_2025_HOLDERS, SENATE_JAN_2025, SENATE_CONTINUING_2022, BASE_2022, ECONOMY_JAN_2025, PRIMARY_2022, TPP_2022, ELECTED_2022_AS, track2025 } from '../data/federal2025';
 import FED_2022 from '../data/fed2022.json';
@@ -100,6 +102,9 @@ export const STATE_STARTS: Partial<Record<JurId, { year: string; campaign: strin
   no: { year: '2029-01-01', campaign: '2029-07-30' },
   se: { year: '2030-01-07', campaign: '2030-07-27' },
   dk: { year: '2029-07-02', campaign: '2030-02-19' },
+  // Finland votes on 18 April 2027, three months after the game opens; Cambodia on 23 July 2028
+  fi: { year: '2027-01-04', campaign: '2027-03-08' },
+  kh: { year: '2028-01-03', campaign: '2028-07-01' },
 };
 /** Start dates and polling day for each parliament: NSW votes on 27 March 2027, Victoria on 28 November 2026. */
 export function setStartDates(id: JurId) {
@@ -109,7 +114,7 @@ export function setStartDates(id: JurId) {
   if (id === 'ca') Object.assign(START_DATES, { jan2025: WORLD_START, term: '2027-01-04', ...st });
   else if (id === 'caprov') Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
   // the Nordic parliaments: as they stand in December 2026
-  else if (id === 'no' || id === 'se' || id === 'dk') Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
+  else if (isListNation(id)) Object.assign(START_DATES, { jan2025: '2027-01-04', term: '2027-01-04', ...st });
   else if (st) Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', ...st });
   else Object.assign(START_DATES, { jan2025: WORLD_START, term: '2025-07-07', year: '2028-01-03', campaign: '2028-04-10' });
   FIRST_ELECTION = id === 'federal' ? '2028-05-20' : statePollingDay(id, FIRST_STATE_ELECTION[id] ?? 2027);
@@ -576,7 +581,8 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   dpm.office = 'Deputy Prime Minister';
   if (partnerLeader) partyDeputy.office = `Deputy Leader of the ${state.parties[pm.party]?.short ?? 'Government'} Party`;
   state.deputies[coalGov ? 'LIB' : 'ALP'] = partyDeputy.id;
-  const dop = deputy(coalGov ? 'ALP' : ['LIB', 'LNP', 'CLP'], opp.id);
+  // an opposition with no members (Cambodia's, struck off the last ballot) has its deputy outside the House
+  const dop = deputy(coalGov ? 'ALP' : ['LIB', 'LNP', 'CLP'], opp.id) ?? generatePerson(state, rng, { party: coalGov ? 'ALP' : 'LIB', state: JUR.code, year, minAge: 40, maxAge: 66, quality: rng.range(5, 7) });
   dop.office = 'Deputy Leader of the Opposition';
   state.deputies[coalGov ? 'ALP' : 'LIB'] = dop.id;
 
@@ -708,7 +714,12 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     p.office = p.occupation;
   }
 
+  // a dominant-party state: who is on the ballot paper shapes the count the calibration reproduces
+  if (JUR.oneParty) regimeOf(state);
   calibrate(state);
+  // where the polls stand as the game opens, when the last election is years back (Finland, December 2026)
+  const nowPolls = (pack() as unknown as { now?: Record<string, number> }).now;
+  if (JUR.nordic && nowPolls && !statePre) Object.assign(state.national.primary, nowPolls);
 
   // ---- the player -----------------------------------------------------------------
   const ideo = ideologyOf(cfg.beliefs);
@@ -965,6 +976,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
   }
   // the Nordic local councils, as last elected
   if (JUR.nordic) localOf(state);
+  if (JUR.electedPresident) presidentOf(state);
   return state;
 }
 

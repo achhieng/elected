@@ -8,6 +8,7 @@ import seatsJson from '../data/seats.json';
 import { SEAT_LISTS, STATE_CODE } from '../data/allSeats';
 import { fringeVote } from '../data/fringe';
 import { listPRCount, listRankOf, setElectorateLookup } from './listpr';
+import { ballotVote } from './ballot';
 import { JUR, nswExhaust } from './jur';
 import { blocOf, isCoalition, OWN_POLL, OWN_TPP, PRIMARY_2025, type PollBloc } from '../data/parties';
 import { seatAffinity } from './newParty';
@@ -217,7 +218,8 @@ export function modelPrimaries(state: GameState, seatId: string, opts: ModelOpts
     const all = electorateSeats(seatId).map((d) => seatPrimaries(state, d.id, opts));
     const sum: Record<string, number> = {};
     for (const one of all) for (const [p, v] of Object.entries(one)) sum[p] = (sum[p] ?? 0) + v / all.length;
-    return norm(sum);
+    // a dominant-party state: only what the regime lets onto the ballot paper is counted
+    return norm(JUR.oneParty ? ballotVote(state, sum) : sum);
   }
   return seatPrimaries(state, seatId, opts);
 }

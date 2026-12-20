@@ -1,4 +1,6 @@
 import { localWeekly } from './localElections';
+import { regimeWeekly } from './regime';
+import { presidentWeekly } from './president';
 import { usWeekly, usNoOneNation } from './usa';
 import { usPrimaryWeekly } from './usPrimary';
 import { steerToReal } from './realSteer';
@@ -164,6 +166,8 @@ function weekly(s: GameState, rng: Rng) {
   steerToReal(s);
   caRealWeekly(s, rng);
   nominationSeason(s);
+  regimeWeekly(s, rng);
+  presidentWeekly(s, rng);
   localWeekly(s);
   syncInForce(s);
   economyWeekly(s, rng, prevDate);

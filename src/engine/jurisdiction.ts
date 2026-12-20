@@ -13,7 +13,8 @@ import { setBudgetJurisdiction } from './budget';
 import { setStartDates } from './setup';
 import { BASE_SALIENCE } from './dynamics';
 import { pack, ALL_EXTRA_PARTIES, PACKS } from '../data/statePack';
-import { isJur } from './jur';
+import { isJur, isListNation } from './jur';
+import { nameBeliefs } from '../data/creator';
 import { NZ_PARTIES } from '../data/nz';
 import { US_PARTIES } from '../data/us';
 import { usStateSeatList, usStateGeo, usStateJur, usStatePack, US_LEGIS } from '../data/usState';
@@ -91,7 +92,7 @@ function setRoster(want: string) {
   } else if (want === 'us') {
     swap(DEFAULT_PARTIES, [...structuredClone(US_PARTIES), ...structuredClone(US_FRINGE), ...keep]);
     swap(MINOR_PARTIES, ['GRN', 'LBT', ...US_FRINGE.map((p) => p.id)]);
-  } else if (want === 'no' || want === 'se' || want === 'dk') {
+  } else if (isListNation(want)) {
     // the Nordic countries: each its own parties
     const list = NORDIC_PARTIES[want as NordicId];
     swap(DEFAULT_PARTIES, [...structuredClone(list), ...keep]);
@@ -116,13 +117,14 @@ export function applyJurisdiction(id: JurId = 'federal') {
   if (id === 'usst') configureUsState(US_STATE_CODE);
   if (id === 'caprov') configureCaProv(CA_PROV_CODE);
   setJur(id);
-  setRoster(id === 'no' || id === 'se' || id === 'dk' ? id : id === 'nz' ? 'nz' : id === 'us' || id === 'usst' ? 'us' : id === 'ca' ? 'ca' : id === 'caprov' ? `ca-${CA_PROV_CODE}` : 'au');
+  nameBeliefs(id);
+  setRoster(isListNation(id) ? id : id === 'nz' ? 'nz' : id === 'us' || id === 'usst' ? 'us' : id === 'ca' ? 'ca' : id === 'caprov' ? `ca-${CA_PROV_CODE}` : 'au');
   const st = JUR.state;
   const P = pack(id);
   // the state's colours (see src/nsw-theme.css; every state parliament shares them)
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('jur-nsw', st);
-    for (const j of ['vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt', 'nz', 'us', 'ca', 'no', 'se', 'dk', 'nordic']) document.documentElement.classList.toggle(`jur-${j}`, id === j || (j === 'us' && id === 'usst') || (j === 'ca' && id === 'caprov') || (j === 'nordic' && (id === 'no' || id === 'se' || id === 'dk')));
+    for (const j of ['vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt', 'nz', 'us', 'ca', 'no', 'se', 'dk', 'fi', 'kh', 'nordic']) document.documentElement.classList.toggle(`jur-${j}`, id === j || (j === 'us' && id === 'usst') || (j === 'ca' && id === 'caprov') || (j === 'nordic' && isListNation(id)));
   }
   setSeatsFor(id);
   setGeo(id);

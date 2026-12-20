@@ -685,7 +685,7 @@ function rawTerms(jur: string, t: string) {
   if (jur === 'vic') return vicText(t);
   if (jur === 'qld') return qldText(t);
   if (jur === 'ca' || jur === 'caprov') return caText(jur, t);
-  if (jur === 'no' || jur === 'se' || jur === 'dk') return nordicText(jur, t);
+  if (jur === 'no' || jur === 'se' || jur === 'dk' || jur === 'fi' || jur === 'kh') return nordicText(jur, t);
   let out = t;
   for (const [re, to] of jur === 'nz' ? NZ_TERMS : jur === 'us' ? US_TERMS : jur === 'usst' ? USST_TERMS : PLACE_TERMS[jur] ?? []) out = out.replace(re, to);
   return out;
@@ -932,6 +932,8 @@ function nordicTerms(jur: string): [RegExp, string][] {
     no: { people: 'Norwegians', adj: 'Norwegian', country: 'Norway', capital: 'Oslo', bank: 'Norges Bank', tax: 'the Tax Administration', welfare: 'NAV', cur: 'NOK ', minority: 'Sámi' },
     se: { people: 'Swedes', adj: 'Swedish', country: 'Sweden', capital: 'Stockholm', bank: 'the Riksbank', tax: 'the Tax Agency', welfare: 'the Social Insurance Agency', cur: 'SEK ', minority: 'Sámi' },
     dk: { people: 'Danes', adj: 'Danish', country: 'Denmark', capital: 'Copenhagen', bank: 'Danmarks Nationalbank', tax: 'the Tax Agency', welfare: 'Udbetaling Danmark', cur: 'DKK ', minority: 'Greenlandic' },
+    fi: { people: 'Finns', adj: 'Finnish', country: 'Finland', capital: 'Helsinki', bank: 'the Bank of Finland', tax: 'the Tax Administration (Vero)', welfare: 'Kela', cur: '€', minority: 'Sámi' },
+    kh: { people: 'Cambodians', adj: 'Cambodian', country: 'Cambodia', capital: 'Phnom Penh', bank: 'the National Bank of Cambodia', tax: 'the General Department of Taxation', welfare: 'the National Social Security Fund', cur: '$', minority: 'indigenous highland' },
   };
   const w = W[jur];
   const house = J.house;

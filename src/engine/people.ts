@@ -23,7 +23,7 @@ export function randomAvatar(rng: Rng, gender: string, age: number, heritage?: s
   const male = gender === 'Male';
   const darkHeritage = !!heritage && ['Aboriginal', 'Torres Strait Islander', 'South Sudanese', 'West African', 'Pacific Islander', 'Indian', 'Sri Lankan', 'Māori'].includes(heritage);
   const black = !!heritage && ['Aboriginal', 'Torres Strait Islander', 'South Sudanese', 'West African', 'Pacific Islander'].includes(heritage);
-  const asian = !!heritage && ['Chinese', 'Vietnamese', 'Filipino', 'Korean', 'Japanese', 'Indonesian'].includes(heritage);
+  const asian = !!heritage && ['Chinese', 'Vietnamese', 'Filipino', 'Korean', 'Japanese', 'Indonesian', 'Khmer', 'Cham'].includes(heritage);
   const skin = darkHeritage ? rng.pick([5, 6, 7, 8, 10, 11]) : asian ? rng.int(1, 3) : rng.pick([0, 1, 2, 3, 4, 9]);
   let hairColor = rng.weighted([0, 1, 2, 3, 4, 5, 10, 11], (c) => ({ 0: 3, 1: 4, 2: 4, 3: 1, 4: 0.4, 5: 1.6, 10: 0.4, 11: 1.6 })[c] ?? 1);
   if (darkHeritage || asian) hairColor = rng.pick([0, 0, 1]);
@@ -182,7 +182,7 @@ export function generatePerson(state: GameState, rng: Rng, o: GenOpts): Person {
   const caQc = JUR.canada && (o.state === 'QC' || (JUR.id === 'caprov' && JUR.code === 'QC'));
   const caW: Record<string, number> = { 'Anglo-American': caQc ? 1 : 22, 'Irish-Australian': caQc ? 0.5 : 5, 'Scottish-Australian': caQc ? 0.3 : 5, 'French-Canadian': caQc ? 70 : o.state === 'NB' ? 20 : 3, 'First Nations': 2.5, German: 2, Italian: caQc ? 2 : 3, Ukrainian: 2, Polish: 1, Dutch: 1, Portuguese: 1, Greek: 0.6, Lebanese: caQc ? 2 : 0.8, Chinese: caQc ? 1 : 4, Indian: caQc ? 0.5 : 4, Punjabi: caQc ? 0 : 3, Filipino: 1.5, Vietnamese: 0.6, Korean: 0.5, Iranian: 0.8, Hispanic: 1, 'West African': caQc ? 1.5 : 0.8, Haitian: caQc ? 2 : 0.2, 'African American': caQc ? 0 : 1, Pakistani: 1, Other: 0.5 };
   // the Nordic countries: mostly Norwegians, Swedes or Danes, with the larger immigrant communities
-  const nordicW: Record<string, number> = JUR.nordic === 'no' ? { Norwegian: 80, Swedish: 1.5, Danish: 1, Pakistani: 2, Somali: 1.5, Polish: 2, Vietnamese: 0.6, Iranian: 0.8, Turkish: 0.5, Scandinavian: 1 } : JUR.nordic === 'se' ? { Swedish: 75, Norwegian: 0.8, Danish: 0.8, Scandinavian: 2, Iranian: 2, Turkish: 1.5, Lebanese: 1, Somali: 1.4, Polish: 1.2, Bosnian: 1, Serbian: 0.6, Croatian: 0.4, Afghan: 0.6 } : { Danish: 80, Swedish: 1, Norwegian: 1, Turkish: 2, Pakistani: 0.8, Lebanese: 0.8, Iranian: 0.6, Polish: 1.2, Somali: 0.6, German: 1, Bosnian: 0.5 };
+  const nordicW: Record<string, number> = JUR.nordic === 'no' ? { Norwegian: 80, Swedish: 1.5, Danish: 1, Pakistani: 2, Somali: 1.5, Polish: 2, Vietnamese: 0.6, Iranian: 0.8, Turkish: 0.5, Scandinavian: 1 } : JUR.nordic === 'se' ? { Swedish: 75, Norwegian: 0.8, Danish: 0.8, Scandinavian: 2, Iranian: 2, Turkish: 1.5, Lebanese: 1, Somali: 1.4, Polish: 1.2, Bosnian: 1, Serbian: 0.6, Croatian: 0.4, Afghan: 0.6 } : JUR.nordic === 'fi' ? { Finnish: 86, 'Finland-Swedish': 5, Swedish: 0.5, Somali: 0.8, Iranian: 0.4, Vietnamese: 0.3, Turkish: 0.3 } : JUR.nordic === 'kh' ? { Khmer: 92, Cham: 2.5, Chinese: 3, Vietnamese: 1 } : { Danish: 80, Swedish: 1, Norwegian: 1, Turkish: 2, Pakistani: 0.8, Lebanese: 0.8, Iranian: 0.6, Polish: 1.2, Somali: 0.6, German: 1, Bosnian: 0.5 };
   const heritage = JUR.id === 'nz' && o.state === 'MAO' ? 'Māori' : rng.weighted(HERITAGES, (h) => (JUR.nordic ? nordicW[h] ?? 0 : JUR.canada ? caW[h] ?? 0 : JUR.id === 'us' || JUR.id === 'usst' ? usW[h] ?? 0 : JUR.mmp ? nzW[h] ?? (HERITAGE_NAMES[h]?.weight ? 0.12 : 0) : HERITAGE_NAMES[h]?.weight ?? 0.5));
   const pool = HERITAGE_NAMES[heritage] ?? HERITAGE_NAMES['Anglo-Australian'];
   const anglo = HERITAGE_NAMES['Anglo-Australian'];
@@ -204,9 +204,11 @@ export function generatePerson(state: GameState, rng: Rng, o: GenOpts): Person {
   const NORDIC_TOWNS: Record<string, string[]> = {
     no: ['Oslo', 'Bergen', 'Trondheim', 'Stavanger', 'Kristiansand', 'Drammen', 'Tromsø', 'Bodø', 'Ålesund', 'Lillehammer', 'Hamar', 'Fredrikstad', 'Skien', 'Molde', 'Harstad', 'Alta'],
     se: ['Stockholm', 'Gothenburg', 'Malmö', 'Uppsala', 'Västerås', 'Örebro', 'Linköping', 'Umeå', 'Luleå', 'Jönköping', 'Växjö', 'Karlstad', 'Sundsvall', 'Gävle', 'Kalmar', 'Visby'],
+    fi: ['Helsinki', 'Espoo', 'Tampere', 'Vantaa', 'Oulu', 'Turku', 'Jyväskylä', 'Kuopio', 'Lahti', 'Pori', 'Joensuu', 'Lappeenranta', 'Vaasa', 'Rovaniemi', 'Seinäjoki', 'Kotka'],
+    kh: ['Phnom Penh', 'Battambang', 'Siem Reap', 'Kampong Cham', 'Takeo', 'Prey Veng', 'Kandal', 'Kampot', 'Svay Rieng', 'Kampong Thom', 'Pursat', 'Kratie', 'Sihanoukville', 'Kampong Speu', 'Kampong Chhnang', 'Banteay Meanchey'],
     dk: ['Copenhagen', 'Aarhus', 'Odense', 'Aalborg', 'Esbjerg', 'Randers', 'Kolding', 'Horsens', 'Vejle', 'Roskilde', 'Herning', 'Silkeborg', 'Næstved', 'Viborg', 'Rønne', 'Svendborg'],
   };
-  const birthplace = JUR.nordic && !(overseas && pool.overseas && rng.chance(0.5) && !['Norwegian', 'Swedish', 'Danish'].includes(heritage)) ? `${rng.pick(NORDIC_TOWNS[JUR.nordic])}, ${JUR.name}` : JUR.canada && !(overseas && pool.overseas && rng.chance(0.6)) ? `${rng.pick(CA_BIRTHPLACES[caSt])}, ${caSt}` : (JUR.id === 'us' || JUR.id === 'usst') && !(overseas && pool.overseas) ? `${rng.pick(US_BIRTHPLACES[usSt])}, ${usSt}` : overseas && !(nz && rng.chance(0.4)) ? rng.pick(pool.overseas ?? OVERSEAS) : nz ? `${rng.pick(NZ_TOWNS)}, New Zealand` : `${rng.pick(BIRTHPLACES[st] ?? BIRTHPLACES.NSW)}, ${st}`;
+  const birthplace = JUR.nordic && !(overseas && pool.overseas && rng.chance(0.5) && !['Norwegian', 'Swedish', 'Danish', 'Finnish', 'Finland-Swedish', 'Khmer', 'Cham'].includes(heritage)) ? `${rng.pick(NORDIC_TOWNS[JUR.nordic])}, ${JUR.name}` : JUR.canada && !(overseas && pool.overseas && rng.chance(0.6)) ? `${rng.pick(CA_BIRTHPLACES[caSt])}, ${caSt}` : (JUR.id === 'us' || JUR.id === 'usst') && !(overseas && pool.overseas) ? `${rng.pick(US_BIRTHPLACES[usSt])}, ${usSt}` : overseas && !(nz && rng.chance(0.4)) ? rng.pick(pool.overseas ?? OVERSEAS) : nz ? `${rng.pick(NZ_TOWNS)}, New Zealand` : `${rng.pick(BIRTHPLACES[st] ?? BIRTHPLACES.NSW)}, ${st}`;
   const party = o.party ?? '';
   const p = state.parties[party];
   const faction = o.faction ?? (p && p.factions.length ? rng.weighted(p.factions, (f) => f.share).id : '');
@@ -215,7 +217,7 @@ export function generatePerson(state: GameState, rng: Rng, o: GenOpts): Person {
   for (const s of ['persuasion', 'oration', 'debate', 'charisma', 'intelligence', 'networking', 'economics', 'empathy', 'darkArts', 'management', 'media'] as SkillId[]) {
     skills[s] = Math.max(0, Math.min(10, Math.round(base + rng.normal(0, 1.8))));
   }
-  const languages = JUR.nordic ? [`${JUR.nordic === 'no' ? 'Norwegian' : JUR.nordic === 'se' ? 'Swedish' : 'Danish'} (native)`, 'English (fluent)'] : heritage === 'French-Canadian' ? ['French (native)', 'English (fluent)'] : ['English (native)'];
+  const languages = JUR.nordic === 'kh' ? ['Khmer (native)', ...(rng.chance(0.5) ? ['English (conversational)'] : []), ...(rng.chance(0.15) ? ['French (conversational)'] : [])] : JUR.nordic === 'fi' ? (heritage === 'Finland-Swedish' ? ['Swedish (native)', 'Finnish (fluent)', 'English (fluent)'] : ['Finnish (native)', 'English (fluent)', ...(rng.chance(0.4) ? ['Swedish (conversational)'] : [])]) : JUR.nordic ? [`${JUR.nordic === 'no' ? 'Norwegian' : JUR.nordic === 'se' ? 'Swedish' : 'Danish'} (native)`, 'English (fluent)'] : heritage === 'French-Canadian' ? ['French (native)', 'English (fluent)'] : ['English (native)'];
   if (JUR.canada && heritage !== 'French-Canadian' && rng.chance(caQc ? 0.9 : 0.3)) languages.push(caQc ? 'French (fluent)' : 'French (conversational)');
   if (pool.languages && rng.chance(overseas ? 0.85 : 0.5)) {
     const l = rng.pick(pool.languages);

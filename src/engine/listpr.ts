@@ -59,7 +59,8 @@ export function listPRCount(prim: Record<string, number>, k: number, national?: 
     if (!ok.has(p) || v <= 0) continue;
     quotients[p] = [];
     for (let n = 0; n < k + 1; n++) {
-      const q = v / (n === 0 ? first : 2 * n + 1);
+      // D'Hondt (Finland, Cambodia) divides by 1, 2, 3 …; Sainte-Laguë by 1 (or 1.4, 1.2), 3, 5 …
+      const q = v / (JUR.listPR?.dhondt ? n + 1 : n === 0 ? first : 2 * n + 1);
       quotients[p].push(q);
       quot.push({ party: p, q, n });
     }
@@ -147,8 +148,9 @@ export function setElectorateLookup(f: (id: string) => string | undefined) {
 export function listSystemText() {
   const L = JUR.listPR;
   if (!L) return '';
-  const div = L.first === 1 ? 'Sainte-Laguë (1, 3, 5, 7 …)' : `modified Sainte-Laguë (${L.first}, 3, 5, 7 …)`;
-  return `${L.system}. Seats are shared within each constituency by ${div}; ${L.levelling} levelling seats keep the result proportional nationally for parties above ${L.threshold}%${L.local ? ` (or ${L.local}% in a constituency)` : ''}. ${L.open ? 'Voters can give a personal vote to one candidate, and the personal votes decide who fills a party’s seats.' : 'The parties’ nomination meetings rank their candidates, and the list order decides who fills a party’s seats.'}`;
+  const div = L.dhondt ? 'the D’Hondt method (each party’s vote divided by 1, 2, 3, 4 …)' : L.first === 1 ? 'Sainte-Laguë (1, 3, 5, 7 …)' : `modified Sainte-Laguë (${L.first}, 3, 5, 7 …)`;
+  const lev = L.levelling ? `${L.levelling} levelling seats keep the result proportional nationally for parties above ${L.threshold}%${L.local ? ` (or ${L.local}% in a constituency)` : ''}.` : `there are no levelling seats and no national threshold, so a small party needs a full seat’s worth of the vote in one ${JUR.oneParty ? 'province' : 'district'}.`;
+  return `${L.system}. Seats are shared within each constituency by ${div}; ${lev} ${L.open ? 'Voters can give a personal vote to one candidate, and the personal votes decide who fills a party’s seats.' : 'The parties’ nomination meetings rank their candidates, and the list order decides who fills a party’s seats.'}`;
 }
 
 /**
