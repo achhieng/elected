@@ -297,7 +297,7 @@ export function TopBar() {
           return (
             <button key={t.id} className={`tb-tab ${on ? 'on' : ''}`} onClick={() => openTopTab(t.id)} data-tip-title={t.label} data-tip={t.tip} data-tip-key={t.key}>
               <Glyph name={t.icon} size={12} />
-              <span className="tb-tab-label">{t.label}</span>
+              <span className="tb-tab-label">{t.id === 'local' && JUR.oneParty ? 'Regime And Communes' : t.id === 'local' && JUR.electedPresident ? 'President And Councils' : t.label}</span>
               {t.id === 'inbox' && unread > 0 && <span className="tb-badge">{unread > 99 ? '99+' : unread}</span>}
               {t.id === 'decisions' && pending > 0 && <span className="tb-badge alert">{pending}</span>}
             </button>

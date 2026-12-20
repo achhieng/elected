@@ -29,7 +29,17 @@ export interface GeoMapProps {
   svgOverlay?: ReactNode | ((zoom: number) => ReactNode);
   /** draw another parliament's map (default: the current one) */
   geo?: GeoData;
+  /** multi-member maps: the order of a constituency's members in its block (low first: left to right, row by row) */
+  rank?: (seatId: string) => number;
+  /** multi-member maps: the colour washed over a constituency (who leads it); default, the colour most of its members wear */
+  wash?: (electorateId: string) => string | undefined;
+  /** multi-member maps: clicking a constituency's shape (default: selects its first member) */
+  onElectorate?: (electorateId: string) => void;
 }
+
+/** How much a seat block shrinks in map units as the map is zoomed in: on screen the circles still grow,
+ *  but slower than the land, so a block that crowded its constituency comes to sit inside it. */
+export const blockScale = (zoom: number) => Math.pow(Math.max(1, zoom), -0.55);
 
 type View = { x: number; y: number; w: number; h: number };
 const full = (G: GeoData = GEO): View => ({ x: 0, y: 0, w: G.width, h: G.height });
@@ -54,7 +64,7 @@ const Shape = memo(function Shape({ id, d, fill, opacity, stroke, strokeW, delay
   );
 });
 
-export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, onHover, interactive = true, showInsets = true, animateIn, theme = 'light', className, overlay, defs, svgOverlay, geo }: GeoMapProps) {
+export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, onHover, interactive = true, showInsets = true, animateIn, theme = 'light', className, overlay, defs, svgOverlay, geo, rank, wash, onElectorate }: GeoMapProps) {
   const G = geo ?? GEO;
   const [view, setView] = useState<View>(() => full(G));
   const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
@@ -71,6 +81,7 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
     const max = Math.max(...Object.values(xs));
     return Object.fromEntries(ids.map((id) => [id, Math.round((xs[id] / max) * 900)]));
   }, [ids]);
+  const order_ = order;
 
   const toUnits = (dx: number, dy: number) => {
     const el = svgRef.current;
@@ -97,9 +108,73 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
     cbs.current.onSelect?.(id);
   }, []);
 
+  // multi-member maps: each constituency's members, in block order
+  const blocks = useMemo(() => {
+    if (!G.backdrop || !Object.values(G.backdrop).some((b) => b.slots)) return null;
+    const by: Record<string, string[]> = {};
+    for (const id of ids) {
+      const eid = id.replace(/-\d+$/, '');
+      if (G.backdrop[eid]?.slots) (by[eid] ??= []).push(id);
+    }
+    for (const list of Object.values(by)) list.sort((a, b) => +a.slice(a.lastIndexOf('-') + 1) - +b.slice(b.lastIndexOf('-') + 1));
+    return by;
+  }, [G, ids]);
+  const zoom = G.width / view.w;
+  const k = blockScale(zoom);
   const shapes: ReactNode[] = [];
   const top: ReactNode[] = [];
+  const blockNodes: ReactNode[] = [];
+  if (blocks) {
+    for (const [eid, list] of Object.entries(blocks)) {
+      const b = G.backdrop![eid];
+      const [ax, ay] = b.anchor ?? b.label.main;
+      // members ordered by party (left to right), biggest group first when no order is given
+      const cols: Record<string, number> = {};
+      for (const id of list) cols[fill(id)] = (cols[fill(id)] ?? 0) + 1;
+      const order = list
+        .map((id, i) => ({ id, i, key: rank ? rank(id) : -cols[fill(id)] }))
+        .sort((x, y) => x.key - y.key || (rank ? 0 : fill(x.id).localeCompare(fill(y.id))) || x.i - y.i);
+      const r = (b.r ?? 4.6) * k;
+      if (b.lead) blockNodes.push(<line key={eid + 'l'} x1={b.lead[0]} y1={b.lead[1]} x2={ax} y2={ay} stroke={dark ? '#c8d2ce' : '#2b3531'} strokeWidth={1} vectorEffect="non-scaling-stroke" style={{ pointerEvents: 'none' }} />);
+      if (b.lead) blockNodes.push(<circle key={eid + 'ld'} cx={b.lead[0]} cy={b.lead[1]} r={1.6 * k} fill={dark ? '#c8d2ce' : '#2b3531'} style={{ pointerEvents: 'none' }} />);
+      order.forEach((o, n) => {
+        const sl = b.slots![n] ?? b.slots![b.slots!.length - 1];
+        const cx = ax + (sl[0] - ax) * k;
+        const cy = ay + (sl[1] - ay) * k;
+        const isSel = selected === o.id;
+        const hi = highlight?.has(o.id);
+        const st = stroke?.(o.id);
+        blockNodes.push(
+          <circle
+            key={o.id}
+            data-seat={o.id}
+            cx={cx}
+            cy={cy}
+            r={isSel ? r * 1.12 : r}
+            fill={fill(o.id)}
+            fillOpacity={opacity ? opacity(o.id) : 1}
+            stroke={isSel ? (dark ? '#ffffff' : '#111a16') : st ?? (hi ? '#e2b23a' : dark ? 'rgba(10,18,15,0.9)' : '#ffffff')}
+            strokeWidth={isSel ? 2.4 : st || hi ? 2 : 0.7}
+            vectorEffect="non-scaling-stroke"
+            className={animateIn ? 'seat-in' : undefined}
+            style={{ ...(animateIn ? { animationDelay: `${order_[o.id] ?? 0}ms` } : {}), cursor: interactive ? 'pointer' : 'default' }}
+            onPointerEnter={(e) => hoverHandler(o.id, e)}
+            onPointerMove={(e) => hoverHandler(o.id, e)}
+            onPointerLeave={leave}
+            onClick={() => click(o.id)}
+          />,
+        );
+      });
+      const tag = b.tag ?? b.label.main;
+      blockNodes.push(
+        <text key={eid + 't'} x={ax + (tag[0] - ax) * k} y={ay + (tag[1] - ay) * k} textAnchor="middle" fontSize={(b.fs ?? 11) * k} fontWeight={800} fill={dark ? '#eef3f1' : '#1b2521'} style={{ pointerEvents: 'none', paintOrder: 'stroke' }} stroke={dark ? '#0e1714' : '#ffffffdd'} strokeWidth={(b.fs ?? 11) * k * 0.28}>
+          {b.name ?? eid}
+        </text>,
+      );
+    }
+  }
   for (const id of ids) {
+    if (blocks && blocks[id.replace(/-\d+$/, '')]) continue;
     const s = G.seats[id];
     const f = fill(id);
     const op = opacity ? opacity(id) : 1;
@@ -170,6 +245,22 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
               ) : (
                 <rect x={p.rect[0]} y={p.rect[1]} width={p.rect[2]} height={p.rect[3]} fill={water} stroke={frameCol} strokeWidth={1.2} vectorEffect="non-scaling-stroke" rx={6} />
               )}
+              {p.land && <path d={p.land} fill={dark ? '#2a3833' : '#cdd6d2'} stroke={dark ? '#52635c' : '#a9b5b0'} strokeWidth={0.8} vectorEffect="non-scaling-stroke" style={{ pointerEvents: 'none' }} />}
+              {p.src && (
+                // where on the main map the inset is, and a line joining the two
+                <g style={{ pointerEvents: 'none' }}>
+                  <rect x={p.src[0]} y={p.src[1]} width={p.src[2]} height={p.src[3]} fill="none" stroke={frameCol} strokeWidth={1.1} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+                  {(() => {
+                    const sx = p.src[0] + p.src[2] / 2;
+                    const sy = p.src[1] + p.src[3] / 2;
+                    const tx = Math.max(p.rect[0], Math.min(p.rect[0] + p.rect[2], sx));
+                    const ty = Math.max(p.rect[1], Math.min(p.rect[1] + p.rect[3], sy));
+                    const ex = Math.max(p.src[0], Math.min(p.src[0] + p.src[2], tx));
+                    const ey = Math.max(p.src[1], Math.min(p.src[1] + p.src[3], ty));
+                    return <line x1={ex} y1={ey} x2={tx} y2={ty} stroke={frameCol} strokeWidth={1.1} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />;
+                  })()}
+                </g>
+              )}
             </g>
           ))}
         {G.backdrop && (
@@ -178,7 +269,7 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
               // the electorate takes a wash of the colour most of its members wear
               const tally: Record<string, number> = {};
               for (const id of ids) if (id.startsWith(eid + '-')) tally[fill(id)] = (tally[fill(id)] ?? 0) + 1;
-              const wash = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '#ccc';
+              const washCol = wash?.(eid) ?? Object.entries(tally).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '#ccc';
               const paths = [b.main, ...(showInsets ? Object.values(b.insets) : [])];
               // the electorate itself is clickable (it opens the electorate's count), not just its members' circles
               const first = ids.find((id) => id.startsWith(eid + '-'));
@@ -187,19 +278,19 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
                   key={eid + i}
                   d={d}
                   className="geo-bd"
-                  fill={wash}
-                  fillOpacity={0.28}
+                  fill={washCol}
+                  fillOpacity={b.slots ? 0.62 : 0.28}
                   stroke={dark ? '#7d918a' : '#56645e'}
                   strokeWidth={1.1}
                   vectorEffect="non-scaling-stroke"
                   style={{ pointerEvents: interactive && first ? 'auto' : 'none', cursor: 'pointer' }}
                   onPointerMove={first ? (e) => hoverHandler(first, e) : undefined}
                   onPointerLeave={leave}
-                  onClick={first ? () => click(first) : undefined}
+                  onClick={first ? () => (onElectorate && !drag.current?.moved ? onElectorate(eid) : click(first)) : undefined}
                 />
               ));
             })}
-            {Object.entries(G.backdrop).map(([eid, b]) => {
+            {Object.entries(G.backdrop).filter(([, b]) => !b.slots).map(([eid, b]) => {
               const [x, y] = b.label.main;
               return (
                 <text key={eid + 't'} x={x} y={y} textAnchor="middle" fontSize={Math.max(11, Math.min(24, ((b as { r?: number }).r ?? 20) * 0.95))} fontWeight={800} fill={dark ? '#dfe8e4' : '#25302b'} style={{ pointerEvents: 'none', paintOrder: 'stroke' }} stroke={dark ? '#0e1714' : '#ffffffcc'} strokeWidth={4}>
@@ -219,6 +310,7 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
           </g>
         )}
         <g>{top}</g>
+        {blockNodes.length > 0 && <g className="geo-blocks">{blockNodes}</g>}
         {typeof svgOverlay === 'function' ? svgOverlay(G.width / view.w) : svgOverlay}
         {showInsets &&
           G.panels.map((p) => (
@@ -249,7 +341,7 @@ export function GeoMap({ fill, opacity, stroke, selected, highlight, onSelect, o
             }}
           >
             <option value="">Jump to…</option>
-            <option value="all">{G.states ? 'All of the United States' : 'All of Australia'}</option>
+            <option value="all">{G.states ? 'All of the United States' : blocks ? 'The whole country' : 'All of Australia'}</option>
             {G.panels
               .slice()
               .sort((a, b) => b.seats.length - a.seats.length)

@@ -1,3 +1,4 @@
+import { memberColor, leadColor, partyRank, electorateId, blocColor, blocName } from './listMap';
 import { BlocView } from './BlocView';
 import { blocPolitics } from '../engine/mmp';
 import { leadershipRows } from '../engine/usLeadership';
@@ -129,6 +130,8 @@ export function MapArea() {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, []);
+  // list PR: the map by party or by bloc (who leads each constituency, and each member's side)
+  const [blocMap, setBlocMap] = useSticky<boolean>('mainMapBloc', false);
   const [hover, setHover] = useState<string | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const proj = useProjection(g);
@@ -143,10 +146,10 @@ export function MapArea() {
       case 'presel':
         return preselFill(g, preselParty, id, preselFac).fill;
       case 'party':
-        return partyColor(g, s.holder);
+        return JUR.listPR ? memberColor(g, s.holder, blocMap) : partyColor(g, s.holder);
       case 'margin':
       case 'projected':
-        return partyColor(g, mode === 'margin' ? s.holder : proj[id].winner);
+        return JUR.listPR ? memberColor(g, mode === 'margin' ? s.holder : proj[id].winner, blocMap) : partyColor(g, mode === 'margin' ? s.holder : proj[id].winner);
       case 'partyvote': {
         const [lead] = Object.entries(seatPartyVote(id, avgPv, false, g)).sort((a, b) => b[1] - a[1]);
         return partyColor(g, lead?.[0] ?? s.holder);
@@ -192,6 +195,22 @@ export function MapArea() {
     }
     return 1;
   };
+  // list PR: a constituency is washed in the colour of whoever leads it (the last result, or the projection)
+  const rankOf = useMemo(() => (JUR.listPR ? partyRank() : undefined), [g.parties]);
+  const firstOf = useMemo(() => {
+    const m: Record<string, string> = {};
+    if (JUR.listPR) for (const d of SEATS) if (d.electorate && !m[electorateId(d.id)]) m[electorateId(d.id)] = d.id;
+    return m;
+  }, [g.settings.jurisdiction]);
+  const wash = JUR.listPR && (mode === 'party' || mode === 'margin' || mode === 'projected')
+    ? (eid: string) => {
+        const id = firstOf[eid];
+        if (!id) return undefined;
+        const prim = mode === 'projected' ? proj[id]?.prim : Object.fromEntries((last.seats[id]?.candidates ?? []).map((c) => [c.party, c.pct]));
+        return leadColor(g, prim && Object.keys(prim).length ? prim : SEAT_BY_ID[id].primaries, blocMap);
+      }
+    : undefined;
+  const rank = rankOf ? (id: string) => rankOf(mode === 'projected' ? proj[id]?.winner ?? g.seats[id].holder : g.seats[id].holder) : undefined;
   const targets = g.player.targets;
   const myCampaignSeats = useMemo(() => new Set([me.seatId, ...(targets ?? [])].filter(Boolean) as string[]), [me.seatId, targets]);
 
@@ -221,6 +240,25 @@ export function MapArea() {
             <Glyph name="pin" size={15} />
           </button>
         </div>
+        {JUR.listPR && (mode === 'party' || mode === 'margin' || mode === 'projected') && (
+          <div className="mm-sub lm-sub" role="toolbar" aria-label="Seats shown" data-noloc>
+            <span className="segctl sm">
+              <button className={mode !== 'projected' ? 'on' : ''} onClick={() => setMode('party')} data-tip="The members as they sit now, and who led each constituency at the last election.">Current</button>
+              <button className={mode === 'projected' ? 'on' : ''} onClick={() => setMode('projected')} data-tip="The members the polls would elect today, and who would lead each constituency.">Projected</button>
+            </span>
+            <span className="segctl sm">
+              <button className={!blocMap ? 'on' : ''} onClick={() => setBlocMap(false)} data-tip="Each member in their party’s colour; each constituency in the colour of the largest party.">Party</button>
+              <button className={blocMap ? 'on' : ''} onClick={() => setBlocMap(true)} data-tip="Each member in their bloc’s colour; each constituency in the colour of the larger bloc.">Bloc</button>
+            </span>
+            <span className="lm-key">
+              {blocMap
+                ? (['left', 'centre', 'right'] as const).map((sd) => (
+                    <span key={sd}><i style={{ background: blocColor(g, sd) }} />{blocName(sd)}</span>
+                  ))
+                : null}
+            </span>
+          </div>
+        )}
         {mode === 'presel' && <PreselStrip party={preselParty} setParty={setPreselParty} fac={preselFac} setFac={setPreselFac} />}
         {isDemo(mode) && (
           <div className="mm-sub" role="toolbar" aria-label="Demographic">
@@ -245,6 +283,8 @@ export function MapArea() {
           }}
           overlay={hv && pos ? <SeatTooltip id={hv.id} proj={proj[hv.id]} x={pos.x} y={pos.y} presel={mode === 'presel' ? preselParty : undefined} /> : null}
           svgOverlay={showTrail ? (z: number) => <TravelLine g={g} zoom={z} /> : null}
+          rank={rank}
+          wash={wash}
         />
       </div>
       {mapPick && (
@@ -603,7 +643,7 @@ export function Parliament() {
     return out;
   })();
   // the American and Canadian houses are drawn as their own rooms; Australia and New Zealand keep the horseshoe
-  const chamberRoom = JUR.nordic ? ({ kind: JUR.nordic === 'no' ? 'storting' : JUR.nordic === 'se' ? 'riksdag' : 'folketing', theme: JUR.nordic === 'no' ? 'storting' : JUR.nordic === 'se' ? 'riksdag' : 'folketing' } as const) : JUR.presidential || JUR.id === 'usst' ? ({ kind: 'usHouse', theme: 'usHouse' } as const) : JUR.id === 'ca' ? ({ kind: 'commons', theme: 'commons' } as const) : JUR.id === 'caprov' ? ({ kind: 'commons', theme: CA_PROV_CODE === 'QC' ? 'qc' : 'prov' } as const) : undefined;
+  const chamberRoom = JUR.nordic ? (() => { const k = ({ no: 'storting', se: 'riksdag', dk: 'folketing', fi: 'eduskunta', kh: 'rodthsaphea' } as const)[JUR.nordic!]; return { kind: k, theme: k }; })() : JUR.presidential || JUR.id === 'usst' ? ({ kind: 'usHouse', theme: 'usHouse' } as const) : JUR.id === 'ca' ? ({ kind: 'commons', theme: 'commons' } as const) : JUR.id === 'caprov' ? ({ kind: 'commons', theme: CA_PROV_CODE === 'QC' ? 'qc' : 'prov' } as const) : undefined;
   const markOf = (memberId: string) => (memberId === gov.pmId ? 'PM' : memberId === gov.oppLeaderId ? 'L' : undefined);
   const counts: Record<string, number> = {};
   for (const s of seats) counts[s.holder] = (counts[s.holder] ?? 0) + 1;

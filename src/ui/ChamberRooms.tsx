@@ -14,8 +14,8 @@
 import { useMemo, useState } from 'react';
 import type { ChamberMember } from './Chamber';
 
-export type RoomKind = 'usHouse' | 'usSenate' | 'commons' | 'storting' | 'riksdag' | 'folketing';
-const NORDIC_ROOMS = ['storting', 'riksdag', 'folketing'];
+export type RoomKind = 'usHouse' | 'usSenate' | 'commons' | 'storting' | 'riksdag' | 'folketing' | 'eduskunta' | 'rodthsaphea';
+const NORDIC_ROOMS = ['storting', 'riksdag', 'folketing', 'eduskunta', 'rodthsaphea'];
 export interface RoomTheme {
   carpet: string;
   carpet2: string;
@@ -26,7 +26,7 @@ export interface RoomTheme {
   desk: string;
   accent: string;
   /** what hangs behind the chair: the US flag and the Senate's, or the Canadian and a provincial flag */
-  flags: 'us' | 'usSenate' | 'ca' | 'prov' | 'qc' | 'no' | 'se' | 'dk';
+  flags: 'us' | 'usSenate' | 'ca' | 'prov' | 'qc' | 'no' | 'se' | 'dk' | 'fi' | 'kh';
   /** the provincial chamber's cream and columns rather than the Commons' stone and stained glass */
   classical?: boolean;
   chairLabel: string;
@@ -43,6 +43,11 @@ export const THEMES: Record<string, RoomTheme> = {
   riksdag: { carpet: '#7d8fa6', carpet2: '#8fa1b8', wall: '#e9e4da', wall2: '#cdb48a', wood: '#dcc193', chair: '#2a5ea6', desk: '#e2c999', accent: '#c9a54a', flags: 'se', chairLabel: 'TALMAN' },
   // the Folketing: dark carved wood, green leather chairs in a semicircle, the Speaker under the flag
   folketing: { carpet: '#5b2026', carpet2: '#6e2a30', wall: '#d8ccb4', wall2: '#3f2818', wood: '#4a2e1c', chair: '#2f6b46', desk: '#5a3822', accent: '#c9a54a', flags: 'dk', chairLabel: 'FORMAND' },
+  // the Eduskunta's Session Hall: a round hall in pale grey-blue with dark wooden desks, the gallery above
+  // and Wäinö Aaltonen's five gilded statues in their niches behind the Speaker
+  eduskunta: { carpet: '#6f8193', carpet2: '#7f91a3', wall: '#e4ddd0', wall2: '#b9ad98', wood: '#6b4a32', chair: '#3c5a78', desk: '#7a5638', accent: '#c9a54a', flags: 'fi', chairLabel: 'PUHEMIES' },
+  // Cambodia's National Assembly: a red-carpeted hemicycle of dark carved desks under a gilded Khmer backdrop
+  rodthsaphea: { carpet: '#8f1d22', carpet2: '#a8282c', wall: '#f0dfb4', wall2: '#b8862b', wood: '#5a3018', chair: '#7a1c1f', desk: '#6a3a1c', accent: '#e0b84a', flags: 'kh', chairLabel: 'PRESIDENT' },
   qc: { carpet: '#2f4f86', carpet2: '#3d63a3', wall: '#e9e2cf', wall2: '#2f4f86', wood: '#5b3a24', chair: '#2c5aa0', desk: '#6a4227', accent: '#d4b25a', flags: 'qc', classical: true, chairLabel: 'PRÉSIDENT' },
 };
 
@@ -146,7 +151,7 @@ function fan(n: number, kind: RoomKind) {
   const a0 = kind === 'riksdag' ? 8 : 16;
   const a1 = kind === 'riksdag' ? 172 : 164;
   // the centre aisle, and in the House two side aisles (the Nordic chambers: the aisles between the sections)
-  const aisles = senate || kind === 'folketing' ? [90] : kind === 'riksdag' ? [90, 46, 134] : kind === 'storting' ? [90, 50, 130] : [90, 52, 128];
+  const aisles = senate || kind === 'folketing' ? [90] : kind === 'riksdag' || kind === 'eduskunta' ? [90, 46, 134] : kind === 'storting' ? [90, 50, 130] : [90, 52, 128];
   const gapW = senate ? 34 : 22;
   const rows: { r: number; spans: [number, number][]; cap: number }[] = [];
   let cap = 0;
@@ -364,6 +369,34 @@ export function ChamberRoom({ kind, theme, members, caption, onHover, onClick, h
                 <path key={i} d={`M${CX - 210},${80 + i * 12} Q${CX - 60},${66 + i * 13} ${CX + 40},${84 + i * 11} T${CX + 210},${76 + i * 12}`} fill="none" stroke={i % 2 ? '#a9b6c3' : '#6f7f90'} strokeWidth={4} opacity={0.75} />
               ))}
             </g>
+          ) : T.flags === 'fi' ? (
+            // pale stone walls with five niches: Aaltonen's gilded figures (Work and the Future) behind the Speaker
+            <g>
+              <rect x={0} y={50} width={W} height={back.sy - 50} fill={tone(T.wall, -0.03)} />
+              {[-2, -1, 0, 1, 2].map((i) => (
+                <g key={i}>
+                  <path d={`M${CX + i * 84 - 24},${back.sy - 34} V${82} Q${CX + i * 84},${58} ${CX + i * 84 + 24},${82} V${back.sy - 34} Z`} fill={tone(T.wall2, -0.18)} />
+                  <ellipse cx={CX + i * 84} cy={96} rx={7} ry={8} fill="#d8b04a" />
+                  <path d={`M${CX + i * 84 - 9},${back.sy - 36} L${CX + i * 84 - 7},${106} H${CX + i * 84 + 7} L${CX + i * 84 + 9},${back.sy - 36} Z`} fill="#c9a54a" />
+                </g>
+              ))}
+              {Array.from({ length: 8 }, (_, i) => (
+                <rect key={i} x={i < 4 ? 20 + i * 62 : W - 20 - (i - 3) * 62} y={60} width={44} height={back.sy - 96} fill={tone(T.wall, 0.04)} stroke={T.wall2} strokeWidth={1.5} />
+              ))}
+            </g>
+          ) : T.flags === 'kh' ? (
+            // a gilded Khmer backdrop: tiered roof gables (kbach) over the royal arms, red drapes to each side
+            <g>
+              <rect x={0} y={50} width={W} height={back.sy - 50} fill={T.wall} />
+              {Array.from({ length: 14 }, (_, i) => (
+                <rect key={i} x={i * 64 + 6} y={56} width={52} height={back.sy - 88} fill={tone(T.wall2, 0.3)} stroke={T.accent} strokeWidth={1} opacity={0.7} />
+              ))}
+              <rect x={CX - 150} y={52} width={300} height={back.sy - 82} fill="#7a1c1f" stroke={T.accent} strokeWidth={4} />
+              {[0, 1, 2].map((i) => (
+                <path key={i} d={`M${CX - 120 + i * 26},${back.sy - 40 - i * 26} L${CX},${70 + i * 4 - (2 - i) * 2} L${CX + 120 - i * 26},${back.sy - 40 - i * 26} Z`} fill={i % 2 ? '#c9982e' : '#e0b84a'} stroke="#8a6414" strokeWidth={1.5} />
+              ))}
+              <circle cx={CX} cy={back.sy - 62} r={15} fill="#7a1c1f" stroke="#f3d98a" strokeWidth={3} />
+            </g>
           ) : (
             // dark carved panelling with gilt lines, the gallery's balustrade above
             <g>
@@ -503,6 +536,18 @@ export function ChamberRoom({ kind, theme, members, caption, onHover, onClick, h
               <rect width={fw} height={fw * 0.63} fill="#006aa7" />
               <rect x={fw * 0.31} width={fw * 0.13} height={fw * 0.63} fill="#fecc02" />
               <rect y={fw * 0.25} width={fw} height={fw * 0.13} fill="#fecc02" />
+            </g>
+          ) : T.flags === 'fi' ? (
+            <g transform={`translate(${x + 62} ${y - 120})`}>
+              <rect width={fw} height={fw * 0.61} fill="#fff" stroke="#bbb" strokeWidth={0.5} />
+              <rect x={fw * 0.28} width={fw * 0.17} height={fw * 0.61} fill="#003580" />
+              <rect y={fw * 0.22} width={fw} height={fw * 0.17} fill="#003580" />
+            </g>
+          ) : T.flags === 'kh' ? (
+            <g transform={`translate(${x + 62} ${y - 120})`}>
+              <rect width={fw} height={fw * 0.64} fill="#032ea1" />
+              <rect y={fw * 0.16} width={fw} height={fw * 0.32} fill="#e00025" />
+              <path d={`M${fw * 0.3},${fw * 0.42} H${fw * 0.7} V${fw * 0.36} H${fw * 0.62} L${fw * 0.58},${fw * 0.27} L${fw * 0.54},${fw * 0.34} L${fw * 0.5},${fw * 0.2} L${fw * 0.46},${fw * 0.34} L${fw * 0.42},${fw * 0.27} L${fw * 0.38},${fw * 0.36} H${fw * 0.3} Z`} fill="#fff" />
             </g>
           ) : (
             <g transform={`translate(${x + 62} ${y - 120})`}>

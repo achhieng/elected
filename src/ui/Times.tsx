@@ -1,3 +1,4 @@
+import { ListResults } from './TimesList';
 import { useSticky } from './useSticky';
 // The Elected Times: the election as a newspaper's live results page. It follows the count on
 // election night (the same night the TV coverage shows) and keeps every result afterwards in its
@@ -116,7 +117,7 @@ export function TimesPage({ g, d, controls, area, setArea }: { g: GameState; d: 
       ) : (
         <MapBlock g={g} d={d} seats={seats} sel={sel} setSel={setSel} area={area} onOpenEl={openEl} />
       )}
-      <div className="tt-side">
+      <div className="tt-side" style={JUR.listPR && !d.by ? { display: 'none' } : undefined}>
         {sel && d.seats.find((s) => s.id === sel) && (JUR.hareClark
           ? <div className="tt-seatbox"><HcCard g={g} d={d} el={(SEAT_BY_ID[sel] as { electorate?: string } | undefined)?.electorate ?? sel.replace(/-\d+$/, '')} onOpen={openEl} sel={sel} /></div>
           : <SeatBox g={g} d={d} s={d.seats.find((s) => s.id === sel)!} onDetail={() => openSeat(sel)} />)}
@@ -597,6 +598,8 @@ function MapBlock({ g, d, seats, sel, setSel, area, onOpenEl }: { g: GameState; 
         </div>
       </div>
   );
+  // list PR: the constituency map with its blocs, the chamber and the leaders
+  if (JUR.listPR && !d.by) return <ListResults g={g} d={d} onOpenEl={onOpenEl} />;
   return (
     <div className="tt-map">
       {tabsEl}

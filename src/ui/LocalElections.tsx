@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useStore } from '../store';
 import { Modal, partyColor } from './common';
 import { ActionCard } from './ActionCard';
+import { RegimePanel, PresidentPanel } from './NationPanels';
 import { ACTIONS } from '../engine/actions';
 import { JUR } from '../engine/jur';
 import { daysToLocal } from '../engine/localElections';
@@ -71,8 +72,10 @@ export function LocalElections({ onClose }: { onClose: () => void }) {
   const tally: Record<string, number> = {};
   for (const w of res.munis ?? []) tally[w] = (tally[w] ?? 0) + 1;
   return (
-    <Modal title="Local Elections" onClose={onClose} size="wide">
+    <Modal title={JUR.oneParty ? 'The Opposition And The Regime' : JUR.electedPresident ? 'President And Local Elections' : 'Local Elections'} onClose={onClose} size="wide">
       <div className="le">
+        <RegimePanel />
+        <PresidentPanel />
         <div className="le-next">
           <div>
             <b>Next {W.local}: {fmtDate(L.next, { day: 'numeric', month: 'long', year: 'numeric' })}</b>

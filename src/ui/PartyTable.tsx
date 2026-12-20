@@ -1,5 +1,6 @@
 // Wikipedia-style national results: party table with the Coalition grouped,
 // a hemicycle, and the leaders' infobox.
+import { NationFlag } from './NationFlag';
 import { Fragment, useState, type ReactNode } from 'react';
 import { GeoMap } from './GeoMap';
 import { useStore } from '../store';
@@ -414,18 +415,7 @@ export function AusFlag({ width = 54 }: { width?: number }) {
       </svg>
     );
   // the Nordic crosses
-  if (JUR.nordic) {
-    const [bg, cross, inner, label] = JUR.nordic === 'no' ? ['#BA0C2F', '#fff', '#00205B', 'Flag of Norway'] : JUR.nordic === 'se' ? ['#006AA7', '#FECC02', '', 'Flag of Sweden'] : ['#C60C30', '#fff', '', 'Flag of Denmark'];
-    return (
-      <svg viewBox="0 0 110 80" width={width} height={(width * 8) / 11} role="img" aria-label={label} style={{ display: 'block', margin: '4px auto', border: '1px solid #ccc' }}>
-        <rect width="110" height="80" fill={bg} />
-        <rect x="30" width="20" height="80" fill={cross} />
-        <rect y="30" width="110" height="20" fill={cross} />
-        {inner && <rect x="35" width="10" height="80" fill={inner} />}
-        {inner && <rect y="35" width="110" height="10" fill={inner} />}
-      </svg>
-    );
-  }
+  if (JUR.nordic) return <NationFlag id={JUR.nordic} width={width} style={{ display: 'block', margin: '4px auto', border: '1px solid #ccc' }} />;
   // Canada: the Maple Leaf (for the House of Commons and the provinces alike)
   if (JUR.canada)
     return (
