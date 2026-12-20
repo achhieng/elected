@@ -123,6 +123,12 @@ State and territory parliaments (and local councils, playable senators), double 
 
 ## Data sources
 
+### Finland and Cambodia (version 2.7)
+
+- Finland: the 2023 parliamentary election by electoral district (party % and seats; Ministry of Justice via Wikipedia, "2023 Finnish parliamentary election"), the members of the Eduskunta 2023–2027 with their personal votes and the changes since (Wikipedia, "List of members of the Parliament of Finland, 2023–2027"), the 2024 presidential election (both rounds), and the Verian poll of 16 November – 12 December 2026 for the starting polls. The 2025 municipal and county elections: vote shares as reported; seat counts approximate.
+- Cambodia: the 2023 general election by province (seats; National Election Committee via Wikipedia, "2023 Cambodian general election"), the 2022 commune elections (vote and councillors), and the events of 2017–2024 in the regime's record. The vote by province is modelled from the 2022 commune elections (the last the Candlelight Party contested), leaning by province. The 2024 provincial council counts are approximate, and only members whose constituency is well documented are named.
+- Maps: the 2023 Finnish election map (electoral districts) and the 2023 Cambodian general election map by province, supplied by the player from Wikimedia Commons, converted by `scripts/geo/nordic/build.py`; the seat blocks and insets are laid out by `scripts/geo/nordic/layout.py`.
+
 ### Norway, Sweden and Denmark (version 2.6)
 
 - Norway: the 2025 Storting election by constituency (party %, constituency and levelling seats; valgresultat.no via Wikipedia, "2025 Norwegian parliamentary election") and the members of the Storting 2025–2029 in list order (Norwegian Wikipedia, "Liste over stortingsrepresentanter 2025–2029").
