@@ -1,3 +1,4 @@
+import { JUR } from '../../engine/jur';
 import { useMemo, useState } from 'react';
 import { IconOf } from '../Glyph';
 import { BIZ_FACTORS, CONCESSIONS, CPI_CATS, DEMOCRACY, DEPARTMENTS, INCOME_GROUPS, LAW_PORTFOLIOS, PAYMENTS, PORTFOLIOS, SETTING, TAXES } from '../../data/australia';
@@ -1411,8 +1412,8 @@ function DemElections() {
         ))}
       </div>
       <div className="st-split">
-        <Panel title="Primary Vote and Two-Party Preferred, by Election">
-          <TrendChart unit="pct" series={[{ name: 'Labor 2PP', pts: pts((r) => r.tpp), color: partyColor(g, 'ALP'), dashed: true }, { name: 'Labor primary', pts: pts((r) => r.ALP), color: partyColor(g, 'ALP') }, { name: 'Coalition primary', pts: pts((r) => r.COAL), color: partyColor(g, 'LIB') }, { name: 'Minor parties and independents', pts: pts((r) => 100 - r.ALP - r.COAL), color: '#7b8a83' }]} />
+        <Panel title={JUR.noTpp ? 'Primary Vote, by Election' : 'Primary Vote and Two-Party Preferred, by Election'}>
+          <TrendChart unit="pct" series={[...(JUR.noTpp ? [] : [{ name: 'Labor 2PP', pts: pts((r) => r.tpp), color: partyColor(g, 'ALP'), dashed: true }]), { name: 'Labor primary', pts: pts((r) => r.ALP), color: partyColor(g, 'ALP') }, { name: 'Coalition primary', pts: pts((r) => r.COAL), color: partyColor(g, 'LIB') }, { name: 'Minor parties and independents', pts: pts((r) => 100 - r.ALP - r.COAL), color: '#7b8a83' }]} />
         </Panel>
         <Panel title="Election Statistics">
           <table className="st-table">
@@ -1421,7 +1422,7 @@ function DemElections() {
                 <th>Election</th>
                 <th className="num">Turnout</th>
                 <th className="num">Informal</th>
-                <th className="num">Labor 2PP</th>
+                {!JUR.noTpp && <th className="num">Labor 2PP</th>}
                 <th className="num">Minor Share</th>
               </tr>
             </thead>
@@ -1431,7 +1432,7 @@ function DemElections() {
                   <td>{r.year}</td>
                   <td className="num">{fmt(r.turnout, 'pct')}</td>
                   <td className="num">{fmt(r.informal, 'pct')}</td>
-                  <td className="num">{fmt(r.tpp, 'pct')}</td>
+                  {!JUR.noTpp && <td className="num">{fmt(r.tpp, 'pct')}</td>}
                   <td className="num">{fmt(100 - r.ALP - r.COAL, 'pct')}</td>
                 </tr>
               ))}
