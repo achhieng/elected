@@ -122,9 +122,9 @@ const DK_PARTIES: Party[] = [
     blurb: 'Alternativet, led by Franciska Rosenkilde: green transition first; it supports the government from outside.' }, GREEN),
   party({ id: 'BP', abbr: 'H', name: 'Citizens’ Party', short: 'Borgernes Parti', color: '#0b3d91', bloc: 'right', founded: 2024, econ: 4, social: 7, ownPoll: true,
     blurb: 'Borgernes Parti, founded by Lars Boje Mathiesen: four seats in 2026, three of whom have since left it.' }, POP),
-  party({ id: 'JF', abbr: 'B', name: 'Social Democratic Party (Faroe Islands)', short: 'Javnaðarflokkurin', color: '#e30613', bloc: 'other', founded: 1925, econ: -2, social: -1, ownPoll: true, states: ['FO'],
+  party({ id: 'JF', abbr: 'JF', name: 'Social Democratic Party (Faroe Islands)', short: 'Javnaðarflokkurin', color: '#e30613', bloc: 'other', founded: 1925, econ: -2, social: -1, ownPoll: true, states: ['FO'],
     blurb: 'Javnaðarflokkurin, the Faroese social democrats; Sjúrður Skaale sits in the Folketing and supports Frederiksen.' }, LEFT),
-  party({ id: 'SAMB', abbr: 'A', name: 'Union Party (Faroe Islands)', short: 'Sambandsflokkurin', color: '#0072bc', bloc: 'other', founded: 1906, econ: 3, social: 2, ownPoll: true, states: ['FO'],
+  party({ id: 'SAMB', abbr: 'SP', name: 'Union Party (Faroe Islands)', short: 'Sambandsflokkurin', color: '#0072bc', bloc: 'other', founded: 1906, econ: 3, social: 2, ownPoll: true, states: ['FO'],
     blurb: 'Sambandsflokkurin: the Faroese unionists, for keeping the islands in the Danish Realm.' }, RIGHT),
   party({ id: 'IA', abbr: 'IA', name: 'Inuit Ataqatigiit', short: 'Inuit Ataqatigiit', color: '#c4161c', bloc: 'other', founded: 1976, econ: -3, social: -2, ownPoll: true, states: ['GL'],
     blurb: 'Inuit Ataqatigiit, Greenland’s democratic socialists; Naaja Nathanielsen sits in the Folketing.' }, LEFT),
@@ -196,11 +196,11 @@ export interface NordicGov {
   rightName: string;
 }
 export const NORDIC_GOV: Record<NordicId, NordicGov> = {
-  no: { government: 'labor', govType: 'minority', partners: [], support: ['SV', 'SP', 'RODT', 'GRN'], govSince: '2025-02-04', leaderSince: '2014-06-14', cabinet: 'Støre’s Cabinet', left: ['ALP', 'SV', 'SP', 'RODT', 'GRN'], right: ['LIB', 'HOY', 'KRF', 'VENS'], leftName: 'Red–Green', rightName: 'Non-socialist' },
-  se: { government: 'coalition', govType: 'minority', partners: ['KD', 'LIBS'], support: ['SD', 'CEN'], govSince: '2026-11-30', leaderSince: '2017-10-01', cabinet: 'Kristersson Cabinet', left: ['ALP', 'VANS', 'GRN', 'CEN'], right: ['LIB', 'SD', 'KD', 'LIBS'], leftName: 'Andersson’s bloc', rightName: 'Tidö bloc' },
-  fi: { government: 'coalition', govType: 'majority', partners: ['PS', 'SFP', 'KD'], support: [], govSince: '2023-06-20', leaderSince: '2016-06-11', cabinet: 'Orpo Cabinet', left: ['ALP', 'VAS', 'GRN'], right: ['LIB', 'PS', 'SFP', 'KD'], leftName: 'Red–green opposition', rightName: 'Orpo coalition' },
-  kh: { government: 'coalition', govType: 'majority', partners: [], support: ['FUN'], govSince: '2023-08-22', leaderSince: '2023-08-22', cabinet: 'Hun Manet Cabinet', left: ['ALP', 'NPP', 'KWP', 'GRN'], right: ['LIB', 'FUN', 'KNUP'], leftName: 'Democratic opposition', rightName: 'CPP and allies' },
-  dk: { government: 'labor', govType: 'minority', partners: ['GRN', 'MOD', 'RV'], support: ['EL', 'ALT', 'JF', 'IA'], govSince: '2026-06-03', leaderSince: '2015-06-28', cabinet: 'Frederiksen III', left: ['ALP', 'GRN', 'EL', 'RV', 'ALT', 'JF', 'IA'], right: ['LIB', 'LA', 'DF', 'KF', 'DD', 'BP', 'SAMB'], leftName: 'Red bloc', rightName: 'Blue bloc' },
+  no: { government: 'labor', govType: 'minority', partners: [], support: ['SV', 'SP', 'RODT', 'GRN'], govSince: '2025-02-04', leaderSince: '2014-06-14', cabinet: 'Støre’s Cabinet', left: ['ALP', 'SV', 'SP', 'RODT', 'GRN'], right: ['LIB', 'HOY', 'KRF', 'VENS'], leftName: 'Red–Green', rightName: 'Non-Socialist' },
+  se: { government: 'coalition', govType: 'minority', partners: ['KD', 'LIBS'], support: ['SD', 'CEN'], govSince: '2026-11-30', leaderSince: '2017-10-01', cabinet: 'Kristersson Cabinet', left: ['ALP', 'VANS', 'GRN', 'CEN'], right: ['LIB', 'SD', 'KD', 'LIBS'], leftName: 'Andersson’s Bloc', rightName: 'Tidö Bloc' },
+  fi: { government: 'coalition', govType: 'majority', partners: ['PS', 'SFP', 'KD'], support: [], govSince: '2023-06-20', leaderSince: '2016-06-11', cabinet: 'Orpo Cabinet', left: ['ALP', 'VAS', 'GRN'], right: ['LIB', 'PS', 'SFP', 'KD'], leftName: 'Red–Green Opposition', rightName: 'Orpo Coalition' },
+  kh: { government: 'coalition', govType: 'majority', partners: [], support: ['FUN'], govSince: '2023-08-22', leaderSince: '2023-08-22', cabinet: 'Hun Manet Cabinet', left: ['ALP', 'NPP', 'KWP', 'GRN'], right: ['LIB', 'FUN', 'KNUP'], leftName: 'Democratic Opposition', rightName: 'CPP And Allies' },
+  dk: { government: 'labor', govType: 'minority', partners: ['GRN', 'MOD', 'RV'], support: ['EL', 'ALT', 'JF', 'IA'], govSince: '2026-06-03', leaderSince: '2015-06-28', cabinet: 'Frederiksen III', left: ['ALP', 'GRN', 'EL', 'RV', 'ALT', 'JF', 'IA'], right: ['LIB', 'LA', 'DF', 'KF', 'DD', 'BP', 'SAMB'], leftName: 'Red Bloc', rightName: 'Blue Bloc' },
 };
 /** The leaders in office (December 2026), by party: the name as the member lists have it. */
 export const NORDIC_LEADERS: Record<NordicId, Record<string, string>> = {
@@ -402,4 +402,12 @@ export function nordicPack(id: NordicId) {
     ...(id === 'fi' ? { now: { COAL: 15.5, PS: 15.8, ALP: 22.6, KESK: 14.1, VAS: 12.1, GRN: 8.7, SFP: 4.0, KD: 2.6, LIIK: 2.6, ALAND: 0.37, OTH: 1.63, IND: 0, ONP: 0 } } : {}),
   };
 }
+/** Each party's name as its own ballot paper prints it. */
+export const NATIVE_NAME: Record<NordicId, Record<string, string>> = {
+  no: { ALP: 'Arbeiderpartiet', LIB: 'Fremskrittspartiet', HOY: 'Høyre', SV: 'Sosialistisk Venstreparti', SP: 'Senterpartiet', RODT: 'Rødt', GRN: 'Miljøpartiet De Grønne', KRF: 'Kristelig Folkeparti', VENS: 'Venstre' },
+  se: { ALP: 'Arbetarepartiet-Socialdemokraterna', LIB: 'Moderaterna', SD: 'Sverigedemokraterna', VANS: 'Vänsterpartiet', CEN: 'Centerpartiet', KD: 'Kristdemokraterna', GRN: 'Miljöpartiet de gröna', LIBS: 'Liberalerna' },
+  dk: { ALP: 'Socialdemokratiet', LIB: 'Venstre, Danmarks Liberale Parti', GRN: 'SF – Socialistisk Folkeparti', LA: 'Liberal Alliance', DF: 'Dansk Folkeparti', MOD: 'Moderaterne', KF: 'Det Konservative Folkeparti', EL: 'Enhedslisten – De Rød-Grønne', RV: 'Radikale Venstre', DD: 'Danmarksdemokraterne – Inger Støjberg', ALT: 'Alternativet', BP: 'Borgernes Parti', JF: 'Javnaðarflokkurin', SAMB: 'Sambandsflokkurin', IA: 'Inuit Ataqatigiit', NAL: 'Naleraq' },
+  fi: { ALP: 'Suomen Sosialidemokraattinen Puolue', LIB: 'Kansallinen Kokoomus', PS: 'Perussuomalaiset', KESK: 'Suomen Keskusta', GRN: 'Vihreä liitto', VAS: 'Vasemmistoliitto', SFP: 'Svenska folkpartiet i Finland', KD: 'Suomen Kristillisdemokraatit', LIIK: 'Liike Nyt', ALAND: 'För Åland' },
+  kh: { LIB: 'គណបក្សប្រជាជនកម្ពុជា', ALP: 'គណបក្សភ្លើងទៀន', FUN: 'គណបក្សហ៊្វុនស៊ិនប៉ិច', NPP: 'គណបក្សកម្លាំងជាតិ', KWP: 'គណបក្សឆន្ទៈខ្មែរ', KNUP: 'គណបក្សខ្មែររួបរួមជាតិ', GRN: 'គណបក្សប្រជាធិបតេយ្យមូលដ្ឋាន' },
+};
 export const NORDIC_SOURCES = 'Finnish Ministry of Justice (vaalit.fi) and the Eduskunta; Cambodia’s National Election Committee; '+'Valgdirektoratet (valgresultat.no) and the Storting; Valmyndigheten and the Riksdag; Danmarks Statistik and the Folketing; Wikipedia (members, results and governments, December 2026); constituency maps from Wikimedia Commons.';
