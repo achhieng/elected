@@ -95,7 +95,8 @@ export type Modal =
   | { kind: 'focusTree'; focus?: string; tab?: 'national' | 'personal' }
   | { kind: 'primaries'; season?: string; view?: 'web' | 'tv' | 'live' | 'final' }
   | { kind: 'primaryBallot' }
-  | { kind: 'usCampaign' };
+  | { kind: 'usCampaign' }
+  | { kind: 'local' };
 
 export interface Toast {
   id: number;
@@ -105,8 +106,8 @@ export interface Toast {
 interface Store {
   screen: Screen;
   /** the country chosen on the title screen (Australia, New Zealand) */
-  scenario: 'au' | 'nz' | 'us' | 'ca';
-  setScenario: (s: 'au' | 'nz' | 'us' | 'ca') => void;
+  scenario: 'au' | 'nz' | 'us' | 'ca' | 'nordic';
+  setScenario: (s: 'au' | 'nz' | 'us' | 'ca' | 'nordic') => void;
   game: GameState | null;
   modal: Modal;
   /** another parliament's election result open in the archive: the whole screen switches to that parliament's tables while it is open */
@@ -270,7 +271,7 @@ export const useStore = create<Store>((set, get) => ({
     if (screen === 'creator') {
       registerSystems(null);
       const sc = get().scenario;
-      applyJurisdiction(sc === 'nz' ? 'nz' : sc === 'us' ? 'us' : sc === 'ca' ? 'ca' : 'federal');
+      applyJurisdiction(sc === 'nz' ? 'nz' : sc === 'us' ? 'us' : sc === 'ca' ? 'ca' : sc === 'nordic' ? 'no' : 'federal');
     }
     set({ screen });
   },
@@ -294,7 +295,7 @@ export const useStore = create<Store>((set, get) => ({
     recordTrend(g);
     withRng(g, (rng) => ensureStats(g, rng));
     chiefWelcome(g);
-    set({ game: g, screen: 'game', modal: null, selectedSeat: g.people[g.player.personId].seatId ?? null, view: /^(us|usst|ca|caprov)$/.test(g.settings.jurisdiction ?? '') ? 'parliament' : 'map', speed: 0, mapJur: null });
+    set({ game: g, screen: 'game', modal: null, selectedSeat: g.people[g.player.personId].seatId ?? null, view: /^(us|usst|ca|caprov|no|se|dk)$/.test(g.settings.jurisdiction ?? '') ? 'parliament' : 'map', speed: 0, mapJur: null });
     // the other parliaments run alongside from day one (built just after the first screen appears)
     setTimeout(() => {
       get().act((d) => ensureOthers(d));

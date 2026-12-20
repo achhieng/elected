@@ -15593,3 +15593,46 @@ input[type="range"] { accent-color: var(--ink, #121212); }
 .jur-pick .us-statepick select { display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
 
 .tt-pv-l{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:4px 0}
+/* the blocs and the government (Nordic parliaments, New Zealand) */
+.bloc-view { max-width: 980px; margin: 10px auto 0; padding: 12px 14px; border: 1px solid var(--line, #d8dedb); border-radius: 10px; background: var(--card, #fff); }
+.bv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.bv-head b { font-size: 15px; }
+.bv-label { margin: 6px 0 3px; }
+.bv-bar { position: relative; display: flex; height: 22px; border-radius: 5px; overflow: hidden; background: #eef1f0; }
+.bv-bar i { display: flex; align-items: center; justify-content: center; height: 100%; transition: width 0.6s ease; }
+.bv-bar i span { color: #fff; font-size: 11px; font-weight: 700; text-shadow: 0 1px 1px rgba(0,0,0,.35); font-style: normal; }
+.bv-maj { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #17201c; }
+.bv-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 10px 0 6px; }
+.bv-colhead { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--line, #d8dedb); padding-bottom: 3px; margin-bottom: 3px; font-size: 13px; }
+.bv-row { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+.bv-row i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.bv-row .num { min-width: 34px; text-align: right; }
+.bv-verdict { margin-top: 4px; color: #8a5a1a; }
+.bv-verdict.ok { color: #1f6b4a; }
+.hct-cut { text-align: center; border-top: 2px dashed #b9c2c0; margin: 3px 0; padding-top: 1px; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; }
+.list-note { margin: 4px 0 8px; }
+.list-note p { margin: 0 0 6px; }
+/* the Nordic chambers keep their size: the view scrolls to the blocs below rather than shrinking the room */
+.parliament-view:has(.bloc-view) { overflow-y: auto; }
+.parliament-view:has(.bloc-view) .chamber { flex: none; min-height: 440px; }
+/* the Nordic local elections */
+.le-next { display: grid; grid-template-columns: 1fr minmax(240px, 320px); gap: 14px; align-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--line, #d8dedb); }
+.le-tabs { margin: 10px 0 4px; }
+.le-h { margin: 6px 0; font-size: 16px; }
+.le-grid { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr); gap: 18px; }
+.le-grid h4 { margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.le-table { width: 100%; border-collapse: collapse; }
+.le-table td, .le-table th { padding: 3px 6px; border-bottom: 1px solid var(--line, #e3e7e5); }
+.le-table td:first-child { position: relative; }
+.le-table .r { text-align: right; }
+.le-bar { position: absolute; left: 0; top: 2px; bottom: 2px; border-left: 3px solid; }
+.le-name { position: relative; }
+.le-table .up { color: #1f6b4a; }
+.le-table .down { color: #a3242b; }
+.le-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+.le-map { width: 100%; max-height: 520px; display: block; }
+.le-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; }
+.le-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; }
+@media (max-width: 900px) { .le-grid, .le-next { grid-template-columns: 1fr; } }
+.lb-paper .lb-col.on { background: color-mix(in srgb, #f3d34a 14%, transparent); }
+.lb-paper .lb-n { width: 18px; text-align: right; margin-right: 6px; }
