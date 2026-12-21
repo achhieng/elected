@@ -2,7 +2,7 @@
 // the left, the map filling in across the rest of the screen (states, counties or House districts,
 // with a state's own page one click away), the tally against the winning post along the bottom, and
 // the count's controls under it. One layout for President, Senate, House and Governors.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { useSticky } from '../ui/useSticky';
 import { Avatar } from '../ui/Avatar';
@@ -10,12 +10,17 @@ import { LogoMark } from '../ui/Logo';
 import { partyColor } from '../ui/common';
 import { mixHex, countyFill } from '../ui/UsCountyMap';
 import { UsCountyLive } from '../ui/UsCountyLive';
-import { UsCanvasMap, Gauge, Hatches, clock12, type HoverAt, type Layer } from '../ui/UsBase';
+import { UsCanvasMap, UsStateHouseMap, Gauge, Hatches, clock12, type HoverAt, type Layer } from '../ui/UsBase';
+import { SideBySide, Watch, ThroughNight, RoadTo, DemoShifts, type MoreItem, type NightSeries, type SideCol } from './UsCanvasMore';
+import { JUR, US_STATE_CODE } from '../engine/jur';
+import { ShiftLine, Duel, Bars, CountyHover, lead, big, sideName } from '../ui/UsHover';
+import { geoFor } from '../data/geo';
+import { US_LEGIS } from '../data/usState';
 import { racesOf, senateTonight, governorsTonight, usOffices } from './UsNight';
 import { raceCount, stateHouseCount, electoralVotes, type UsRace } from '../engine/usa';
 import { raceCounties, type CountyResult } from '../engine/usCounty';
 import { tally } from '../engine/night';
-import { lastFederal, SEATS, SEAT_BY_ID } from '../engine/model';
+import { SEATS, SEAT_BY_ID, MAJORITY } from '../engine/model';
 import { US_STATE, US_STATE_NAMES, DC } from '../data/us';
 import { STATE_D24, COUNTIES_BY_STATE, countyWord } from '../data/usCounties';
 import type { ElectionNight, GameState, NightSeat } from '../engine/types';
@@ -25,7 +30,6 @@ const R = 'LIB';
 export type UsChamber = 'house' | 'senate' | 'governor' | 'president';
 const OFFICE: Record<UsChamber, string> = { president: 'President', senate: 'Senate', house: 'House', governor: 'Governors' };
 const OFFICE_ONE: Record<UsChamber, string> = { president: 'President', senate: 'U.S. Senate', house: 'U.S. House', governor: 'Governor' };
-const sideName = (p: string) => (p === R ? 'Republicans' : p === 'IND' ? 'Independent' : 'Democrats');
 const sideAdj = (p: string) => (p === R ? 'Republican' : p === 'IND' ? 'Independent' : 'Democratic');
 const phi = (z: number) => {
   // the normal curve's running total (Abramowitz and Stegun 26.2.17)
@@ -36,7 +40,6 @@ const phi = (z: number) => {
 };
 /** How far the whole country may yet move, in points of margin: wide before the count, narrow at its end. */
 const natS = (inPct: number) => 0.5 + 5 * (1 - Math.min(1, inPct * 1.6));
-const big = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : `${Math.round(n)}`);
 const rating = (m: number) => {
   const a = Math.abs(m);
   return a < 3 ? 'Toss-up' : `${a < 8 ? 'Lean' : a < 15 ? 'Likely' : 'Safe'} ${m > 0 ? 'D' : 'R'}`;
@@ -122,12 +125,24 @@ export function UsCanvas({
   const [hoverFull, setHoverFull] = useSticky<boolean>('usc.hoverFull', true);
   const [cities, setCities] = useSticky<boolean>('usc.cities', true);
   const [needle, setNeedle] = useSticky<boolean>('usc.needle', true);
-  const [st, setSt] = useState<string | null>(null);
+  const [within, setWithin] = useSticky<'counties' | 'districts'>('usc.sub', 'counties');
+  const [stPick, setSt] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverAt | null>(null);
+  // a state's own night: its lower house on the state's map, and the Governor's race on the state's counties
+  const stateMode = JUR.id === 'usst';
+  const home = US_STATE_CODE;
+  const lowerName = home === 'NE' ? 'Legislature' : US_LEGIS[home]?.lower ?? 'House of Representatives';
+  const lowerShort = stateMode ? lowerName.replace(/^House of Representatives$/, 'House').replace(/^State /, '') : 'House';
+  const officeTab = (o: UsChamber) => (stateMode ? (o === 'house' ? lowerShort : 'Governor') : OFFICE[o]);
+  const st = stateMode ? (chamber === 'house' ? null : home) : stPick;
+  const postH = stateMode ? MAJORITY : 218;
+  const totalH = SEATS.length;
+  const lastHouse = stateMode ? 'last time' : `${+night.date.slice(0, 4) - 2}`;
   const [calls, setCalls] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const [lastSpeed, setLastSpeed] = useState(1);
   const year = +night.date.slice(0, 4);
-  const offices: UsChamber[] = [...usOffices(night).filter((o) => o === 'president'), ...usOffices(night).filter((o) => o === 'senate'), 'house', ...usOffices(night).filter((o) => o === 'governor')];
+  const offices: UsChamber[] = stateMode ? ['house', ...usOffices(night).filter((o) => o === 'governor')] : [...usOffices(night).filter((o) => o === 'president'), ...usOffices(night).filter((o) => o === 'senate'), 'house', ...usOffices(night).filter((o) => o === 'governor')];
   const statewide = chamber !== 'house';
   const races = statewide ? racesOf(night, chamber) : [];
   const dCol = partyColor(g, D);
@@ -165,7 +180,7 @@ export function UsCanvas({
       }
       const list = Object.values(seatsNow);
       const flips = (p: string) => list.filter((x) => x.flip && x.lead === p).length;
-      return { post: 218, total: 435, have: { [D]: won(D), [R]: won(R) }, lead: { [D]: ahead(D), [R]: ahead(R) }, tonight: { [D]: won(D), [R]: won(R) }, flips: { [D]: flips(D), [R]: flips(R) }, votes: { [D]: dv, [R]: rv }, all, inPct: total ? all / total : 0, toCall: 435 - won(D) - won(R) - Object.entries(t.won).filter(([p]) => p !== D && p !== R).reduce((a, [, v]) => a + v, 0), n: 435, called: Object.values(t.won).reduce((a, v) => a + v, 0), p: chance(list.filter((x) => !x.done).map((x) => ({ m: x.m, s: x.sg, w: 1 })), won(D), 218, natS(total ? all / total : 0)) };
+      return { post: postH, total: totalH, have: { [D]: won(D), [R]: won(R) }, lead: { [D]: ahead(D), [R]: ahead(R) }, tonight: { [D]: won(D), [R]: won(R) }, flips: { [D]: flips(D), [R]: flips(R) }, votes: { [D]: dv, [R]: rv }, all, inPct: total ? all / total : 0, toCall: totalH - won(D) - won(R) - Object.entries(t.won).filter(([p]) => p !== D && p !== R).reduce((a, [, v]) => a + v, 0), n: totalH, called: Object.values(t.won).reduce((a, v) => a + v, 0), p: chance(list.filter((x) => !x.done).map((x) => ({ m: x.m, s: x.sg, w: 1 })), won(D), postH, natS(total ? all / total : 0)) };
     }
     const all = [...byState.values()];
     let dv = 0, rv = 0, votes = 0, total = 0;
@@ -195,7 +210,10 @@ export function UsCanvas({
   const anyPres = races.find((r) => r.office === 'president');
   const who = (p: string) => {
     if (chamber === 'president') return g.people[anyPres?.cands[p] ?? ''] ?? g.people[g.us?.nominees?.[p]?.personId ?? ''];
-    return g.people[g.leaders[p] ?? ''];
+    // the chamber's own leaders where the game names them (the Speaker or the party's floor leader)
+    const L = g.us?.leaders ?? {};
+    const own = chamber === 'house' ? L[`speaker-${p}`] ?? L[`hLeader-${p}`] : chamber === 'senate' ? L[`sLeader-${p}`] : undefined;
+    return g.people[own ?? ''] ?? g.people[g.leaders[p] ?? ''];
   };
   const one = st ? byState.get(st) : undefined;
 
@@ -226,7 +244,29 @@ export function UsCanvas({
     if (x.done) return x.flip && (x.lead === D || x.lead === R) ? `url(#usc-h-${x.lead === R ? 'R' : 'D'})` : c;
     return tint(c, x.classic ? (x.dPct! - 50) * 2 : 8);
   };
-  const layer: Layer = chamber === 'house' ? 'districts' : st ? 'counties' : view === 'counties' ? 'counties' : 'states';
+  // a statewide race read through the state's districts: the state's count moved by each district's own lean
+  const est = (id: string) => {
+    if (!one) return undefined;
+    const d = SEAT_BY_ID[id];
+    const ns = night.seats[id];
+    if (!d || !ns) return undefined;
+    const { n } = one;
+    const counted = n.closed && ns.formalTotal ? ns.countedTotal / ns.formalTotal : 0;
+    const was = +((d as unknown as { tppAlp?: number | string }).tppAlp ?? 50) || 50;
+    const two = Math.max(2, Math.min(98, n.dem2 + (was - n.was) * 0.92));
+    const share = (100 - (n.c.pct.OTH ?? 0)) / 100;
+    const l = two * share;
+    const r = (100 - two) * share;
+    return { l, r, m: l - r, counted, votes: ns.countedTotal, lead: l >= r ? n.left : R, shift: two - was, was };
+  };
+  const fillEst = (id: string) => {
+    const x = est(id);
+    if (!x || x.counted <= 0) return undefined;
+    if (mode === 'shift') return shiftCol(x.shift);
+    return tint(col(x.lead), x.m * 1.5);
+  };
+  const subDistricts = !!st && statewide && within === 'districts' && view !== 'live';
+  const layer: Layer = chamber === 'house' || subDistricts ? 'districts' : st ? 'counties' : view === 'counties' ? 'counties' : 'states';
   const dc = chamber === 'president' && !st && byState.get('DC') ? [{ id: 'DC', x: 1712, y: 505, fill: fillState('DC') ?? blank, label: 'DC' }] : undefined;
 
   // ---------------------------------------------------------------- the left column
@@ -241,7 +281,7 @@ export function UsCanvas({
       return <><b className="pct" style={{ color: col(lead) }}>{Math.round(Math.max(p, 1 - p) * 100)}<i>%</i></b> <b>{g.people[r.cands[lead] ?? '']?.last ?? sideName(lead)}</b> to win</>;
     }
     const noun = chamber === 'president' ? (p: string) => who(p)?.last ?? sideName(p) : sideName;
-    if (decided) return chamber === 'president' ? <><b style={{ color: col(decided) }}>{noun(decided)}</b> wins</> : <><b style={{ color: col(decided) }}>{sideName(decided)}</b> {chamber === 'governor' ? 'hold most governorships' : `control the ${OFFICE[chamber]}`}</>;
+    if (decided) return chamber === 'president' ? <><b style={{ color: col(decided) }}>{noun(decided)}</b> wins</> : <><b style={{ color: col(decided) }}>{sideName(decided)}</b> {chamber === 'governor' ? 'hold most governorships' : `control the ${officeTab(chamber)}`}</>;
     const lead = nat.p >= 0.5 ? D : R;
     return <><b className="pct" style={{ color: col(lead) }}>{Math.round(Math.max(nat.p, 1 - nat.p) * 100)}<i>%</i></b> <b>{noun(lead)}</b> {chamber === 'president' ? 'to win' : chamber === 'governor' ? 'to hold most' : 'to control'}</>;
   })();
@@ -322,10 +362,14 @@ export function UsCanvas({
       if (!x) return null;
       const race = byState.get(x.c.st);
       body = <CountyHover g={g} x={x} r={race?.r} full={hoverFull} col={col} />;
+    } else if (statewide) {
+      const x = est(hover.id);
+      if (!x || !one) return null;
+      body = <EstHover g={g} id={hover.id} x={x} r={one.r} full={hoverFull} col={col} word={stateMode ? `${lowerShort} district` : 'Congressional district'} />;
     } else {
       const x = seatsNow[hover.id];
       if (!x) return null;
-      body = <SeatHover g={g} id={hover.id} x={x} full={hoverFull} col={(p) => (p === D || p === R ? col(p) : partyColor(g, p))} />;
+      body = <SeatHover g={g} id={hover.id} x={x} full={hoverFull} col={(p) => (p === D || p === R ? col(p) : partyColor(g, p))} chamber={stateMode ? lowerName : 'U.S. House'} />;
     }
     const right = hover.x > 520;
     return <div className={`usc-hover ${hoverFull ? 'full' : 'compact'}`} style={{ left: right ? undefined : hover.x + 18, right: right ? `calc(100% - ${hover.x - 18}px)` : undefined, top: Math.max(8, hover.y - 120) }}>{body}</div>;
@@ -367,17 +411,155 @@ export function UsCanvas({
 
   const title = st ? US_STATE_NAMES[st] : null;
   const playing = speed > 0;
+
+  // ---------------------------------------------------------------- below the map
+  const candLast = (r: UsRace, p: string) => g.people[r.cands[p] ?? '']?.last ?? (p === R ? 'Republican' : p === 'IND' ? 'Independent' : 'Democrat');
+  const toTop = () => root.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  const items = useMemo((): MoreItem[] => {
+    if (one) {
+      // one race: its biggest counties
+      return [...counties.values()].filter((x) => x.c.st === one.r.st).sort((a, b) => b.c.votes - a.c.votes).slice(0, 8).map((x) => {
+        const l = x.pct[one.n.left] ?? 0;
+        const r = x.pct[R] ?? 0;
+        return { id: x.c.fips, name: x.c.name.replace(/,\s*[A-Z]{2}$/, ''), code: x.c.fips, w: x.c.votes, m: x.counted > 0 ? l - r : undefined, was: (x.c.d24 - 50) * 2, counted: x.counted, called: x.counted >= 0.995, lead: x.counted > 0 ? (l >= r ? 'L' : 'R') : undefined, flip: x.counted >= 0.995 && (l >= r) !== (x.c.d24 >= 50), lPct: x.counted > 0 ? l : undefined, rPct: x.counted > 0 ? r : undefined, lName: candLast(one.r, one.n.left), rName: candLast(one.r, R) };
+      });
+    }
+    if (chamber === 'house')
+      return SEATS.map((d) => {
+        const x = seatsNow[d.id];
+        const on = !!x && x.counted > 0;
+        const m = on && x.classic ? (x.dPct! - 50) * 2 : undefined;
+        const nm = (p: string) => g.people[g.seats[d.id]?.candidates[p] ?? '']?.last ?? (p === D ? 'Dem' : 'Rep');
+        const code = stateMode ? `${lowerShort === 'Assembly' ? 'AD' : lowerShort === 'Legislature' ? 'LD' : 'HD'} ${d.id.replace(/^.*-h/, '')}` : d.id.replace(/^([a-z]{2})-(\d+)$/, (_, a: string, b: string) => `${a.toUpperCase()}-${b.padStart(2, '0')}`).toUpperCase();
+        return { id: d.id, name: d.name, code, w: 1, m, was: ((x?.was ?? 50) - 50) * 2, counted: x?.counted ?? 0, called: !!x?.done, lead: on || x?.done ? (x.lead === D ? 'L' : x.lead === R ? 'R' : x.lead ? 'O' : undefined) : undefined, flip: !!x?.flip, lPct: on && x.classic ? x.dPct : undefined, rPct: on && x.classic ? 100 - x.dPct! : undefined, lName: nm(D), rName: nm(R), demo: d.demo ? { degree: d.demo.degree, bornOverseas: d.demo.bornOverseas } : undefined, pick: () => onSeat(d.id) };
+      });
+    return [...byState.values()].map(({ r, n }) => {
+      const on = n.closed && n.counted > 0;
+      const dm = stateDemo(r.st);
+      return { id: r.id, name: `${US_STATE_NAMES[r.st]}${r.special ? ' (special)' : ''}`, code: r.st, w: chamber === 'president' ? (r.st === 'DC' ? DC.ev : US_STATE[r.st]?.ev ?? 0) : 1, m: on ? n.margin : undefined, was: (n.was - 50) * 2, counted: n.closed ? n.counted : 0, called: n.called, lead: on || n.called ? (n.lead === R ? 'R' : 'L') : undefined, flip: n.flip, lPct: on ? n.c.pct[n.left] : undefined, rPct: on ? n.c.pct[R] : undefined, lName: candLast(r, n.left), rName: candLast(r, R), st: r.st === 'DC' ? undefined : r.st, demo: dm ? { degree: dm.degree, bornOverseas: dm.bornOverseas } : undefined, pick: r.st === 'DC' ? undefined : () => { setSt(r.st); toTop(); } };
+    });
+  }, [tick, chamber, st, byState, seatsNow, counties]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the tally as each call came in
+  const tallySeries = useMemo((): NightSeries[] | undefined => {
+    if (one) return undefined;
+    const out: NightSeries[] = [{ t: 1080, l: nat.have[D] - nat.tonight[D], r: nat.have[R] - nat.tonight[R] }];
+    const add = (t: number, side: string, w: number) => {
+      const last = out[out.length - 1];
+      out.push({ t, l: last.l + (side === R ? 0 : w), r: last.r + (side === R ? w : 0) });
+    };
+    if (chamber === 'house') {
+      const seen = new Set<string>();
+      for (const c of [...night.calls].sort((a, b) => a.minute - b.minute)) {
+        if (seen.has(c.seatId) || (c.party !== D && c.party !== R)) continue;
+        seen.add(c.seatId);
+        add(c.minute, c.party, 1);
+      }
+    } else
+      for (const r of races.filter((x) => x.calledAt && x.winner).sort((a, b) => a.calledAt! - b.calledAt!)) add(r.calledAt!, r.winner === R ? R : D, chamber === 'president' ? (r.st === 'DC' ? DC.ev : US_STATE[r.st]?.ev ?? 0) : 1);
+    return out;
+  }, [tick, chamber, st]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the vote as it stood each time the count moved on
+  const voteNow = one ? (one.n.counted > 0 && one.n.closed ? { l: one.n.c.pct[one.n.left] ?? 0, r: one.n.c.pct[R] ?? 0 } : undefined) : nat.all > 0 ? { l: (nat.votes[D] / nat.all) * 100, r: (nat.votes[R] / nat.all) * 100 } : undefined;
+  // (kept for every office and every race, whichever one is on screen, so each has its whole night)
+  const sBase = `${night.date}|${JUR.id}`;
+  const put = (key: string, v?: { l: number; r: number }) => {
+    let a = SAMPLES.get(key);
+    if (!a) SAMPLES.set(key, (a = []));
+    if (v && (!a.length || a[a.length - 1].t < night.clock)) a.push({ t: night.clock, ...v });
+    return a;
+  };
+  useMemo(() => {
+    const tot: Record<string, { l: number; r: number; all: number }> = {};
+    for (const r of night.us?.races ?? []) {
+      const n = raceNow(night, r);
+      if (!n.closed || n.counted <= 0) continue;
+      const l = n.c.pct[n.left] ?? 0;
+      const rr = n.c.pct[R] ?? 0;
+      put(`${sBase}|race|${r.id}`, { l, r: rr });
+      const t = (tot[r.office] ??= { l: 0, r: 0, all: 0 });
+      t.l += (n.votes * l) / 100;
+      t.r += (n.votes * rr) / 100;
+      t.all += n.votes;
+    }
+    for (const [o, t] of Object.entries(tot)) if (t.all > 0) put(`${sBase}|${o}`, { l: (t.l / t.all) * 100, r: (t.r / t.all) * 100 });
+    let dv = 0, rv = 0, all = 0;
+    for (const ns of Object.values(night.seats)) {
+      dv += ns.counted[D] ?? 0;
+      rv += ns.counted[R] ?? 0;
+      all += ns.countedTotal;
+    }
+    if (all > 0) put(`${sBase}|house`, { l: (dv / all) * 100, r: (rv / all) * 100 });
+  }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const samples = put(one ? `${sBase}|race|${one.r.id}` : `${sBase}|${chamber}`);
+  const sideCol = (p: string): SideCol => {
+    const k = one && p === D ? one.n.left : p;
+    const person = one ? g.people[one.r.cands[k] ?? ''] : who(p);
+    const c = col(k);
+    const avatar = person ? <Avatar spec={person.avatar} party={c} size={210} rounded={0} bare /> : <span className="usc-glyph">{k === R ? 'R' : k === 'IND' ? 'I' : 'D'}</span>;
+    if (one) {
+      const pct = one.n.counted > 0 ? one.n.c.pct[k] ?? 0 : 0;
+      const won = one.n.called && one.n.lead === k;
+      return { kick: <b>{sideAdj(k)}</b>, name: person ? <>{person.first} <b>{person.last}</b></> : <b>{sideName(k)}</b>, big: <b className="usc-big num">{pct.toFixed(1)}<i>%</i></b>, sub: `${Math.round((one.n.votes * pct) / 100).toLocaleString()} votes`, col: c, avatar, won, fill: pct / 100 };
+    }
+    const pct = nat.all > 0 ? (nat.votes[p] / nat.all) * 100 : 0;
+    const pres = chamber === 'president';
+    return {
+      kick: pres ? <b>{sideAdj(p)}</b> : <><b>{person ? `${person.first} ${person.last}` : sideName(p)}</b>{person ? ' · Leader' : ''}</>,
+      name: pres && person ? <>{person.first} <b>{person.last}</b></> : <>The <b>{sideName(p)}</b></>,
+      big: pres ? <b className="usc-big num">{pct.toFixed(1)}<i>%</i></b> : <b className="usc-big num">{nat.have[p]}<small>{chamber === 'governor' ? 'GOVERNORS' : 'SEATS'}</small></b>,
+      n2: pres ? <span className="usc-n2"><b className="num">{nat.have[p]}</b><small>ELECTORAL<br />VOTES</small></span> : <span className="usc-n2"><b className="num">{pct.toFixed(1)}<i>%</i></b></span>,
+      sub: `${Math.round(nat.votes[p]).toLocaleString()} votes${!pres && nat.flips[p] ? ` · ${nat.flips[p]} flipped` : ''}`,
+      col: c, avatar, won: decided === p, fill: pres ? pct / 100 : nat.have[p] / Math.max(1, nat.total),
+    };
+  };
+  const reach = tallySeries?.find((x) => x.l >= nat.post || x.r >= nat.post);
+  const lN = one ? candLast(one.r, one.n.left) : chamber === 'president' ? who(D)?.last ?? 'Democrats' : 'Democrats';
+  const rN = one ? candLast(one.r, R) : chamber === 'president' ? who(R)?.last ?? 'Republicans' : 'Republicans';
+  const vGap = voteNow ? voteNow.l - voteNow.r : 0;
+  const unitName = chamber === 'president' ? 'Electoral votes' : chamber === 'governor' ? 'Governorships' : 'Seats';
+  const more = (
+    <div className="usm">
+      <button className="usm-up" onClick={toTop}>↑ Map</button>
+      <SideBySide left={sideCol(D)} right={sideCol(R)} p={gaugeP} lCol={one ? col(one.n.left) : dCol} rCol={rCol} dark={dark} headline={headline} sub={sub} post={bar.label} share={one ? [one.n.counted > 0 ? one.n.c.pct[one.n.left] ?? 0 : 0, one.n.counted > 0 ? one.n.c.pct[R] ?? 0 : 0] : [(nat.have[D] / nat.total) * 100, (nat.have[R] / nat.total) * 100]} />
+      <Watch
+        items={items}
+        ordered={!!one}
+        title={one ? <>The biggest <b>{countyWord(one.r.st) === 'parish' ? 'parishes' : countyWord(one.r.st) === 'borough' ? 'boroughs' : 'counties'}</b></> : chamber === 'house' ? <>Districts to <b>watch</b></> : <>States to <b>watch</b></>}
+        lede={one ? `Where most of ${title}'s votes are, as counted so far.` : 'The flips first, then the closest as counted.'}
+        lCol={one ? col(one.n.left) : dCol}
+        rCol={rCol}
+        oCol={partyColor(g, 'IND')}
+      />
+      <ThroughNight
+        tally={tallySeries}
+        vote={samples}
+        post={nat.post}
+        postWord={chamber === 'president' ? 'to win' : 'for a majority'}
+        unit={unitName}
+        clock={night.clock}
+        lCol={one ? col(one.n.left) : dCol}
+        rCol={rCol}
+        lName={lN}
+        rName={rN}
+        tallyTitle={reach ? <>{!one && chamber !== 'president' ? 'The ' : ''}{reach.l >= nat.post ? lN : rN} reached {nat.post} at {clock12(reach.t)}.</> : <>{nat.have[D] === nat.have[R] ? 'Level' : `${nat.have[D] > nat.have[R] ? lN : rN} ahead`}, {Math.max(nat.have[D], nat.have[R])} to {Math.min(nat.have[D], nat.have[R])}.</>}
+        voteTitle={!voteNow ? <>No votes counted yet.</> : <>{!one && chamber !== 'president' ? 'The ' : ''}{vGap >= 0 ? lN : rN} {nightOver ? 'won' : !one && chamber !== 'president' ? 'lead' : 'leads'} the vote by {Math.abs(vGap).toFixed(1)} points.</>}
+      />
+      {!one && <RoadTo items={items} post={nat.post} have={chamber === 'president' || chamber === 'house' ? [0, 0] : [nat.have[D] - nat.tonight[D], nat.have[R] - nat.tonight[R]]} lCol={dCol} rCol={rCol} oCol={partyColor(g, 'IND')} blank={dark ? '#4a504e' : '#cfcac1'} lSide="D" unit={chamber === 'president' ? 'electoral vote' : chamber === 'governor' ? 'governorship' : 'seat'} lastLabel={chamber === 'house' ? lastHouse : '2024'} />}
+      {!one && <DemoShifts items={items} lCol={dCol} rCol={rCol} noun={chamber === 'house' ? (stateMode ? 'districts' : 'seats') : 'states'} lastLabel={chamber === 'house' ? lastHouse : '2024'} note={chamber !== 'house' ? 'States banded by the share of residents born abroad and the share of adults with a degree.' : stateMode ? 'Districts banded by the congressional district each sits in: its share of residents born abroad and of adults with a degree.' : 'Districts banded by the share of residents born abroad and the share of adults with a degree.'} />}
+    </div>
+  );
   const cap = 1780;
   return (
-    <div className={`usc ${theme}`} data-noloc>
+    <div className={`usc ${theme}`} data-noloc ref={root}>
+     <div className="usc-screen">
       <header className="usc-top">
         <div className="usc-brand">
           <LogoMark size={34} />
-          <div><b>Elected</b><small>Election night {year}</small></div>
+          <div><b>Elected</b><small>{stateMode ? `${US_STATE_NAMES[home]} · election night ${year}` : `Election night ${year}`}</small></div>
         </div>
         <nav className="usc-tabs" aria-label="Office">
           {offices.map((o) => (
-            <button key={o} className={chamber === o ? 'on' : ''} onClick={() => { setChamber(o); setSt(null); setHover(null); }}>{OFFICE[o]}</button>
+            <button key={o} className={chamber === o ? 'on' : ''} onClick={() => { setChamber(o); setSt(null); setHover(null); }}>{officeTab(o)}</button>
           ))}
         </nav>
         <div className="usc-opts">
@@ -402,6 +584,7 @@ export function UsCanvas({
           </div>
           {panel(D)}
           {panel(R)}
+          <button className="usc-more" onClick={() => root.current?.querySelector('#usm-sbs')?.scrollIntoView({ behavior: 'smooth' })}>Side by side ↓</button>
           <button className="usc-more" onClick={() => setCalls(!calls)}>{calls ? 'Hide the calls ↑' : `Calls so far (${feed.length}) ↓`}</button>
           {calls && (
             <div className="usc-feed">
@@ -414,13 +597,31 @@ export function UsCanvas({
         <main className="usc-main">
           {st && (
             <div className="usc-crumb">
-              <button onClick={() => { setSt(null); setHover(null); }}>‹ National map</button>
+              {!stateMode && <button onClick={() => { setSt(null); setHover(null); }}>‹ National map</button>}
               <h2><b>{title}</b> {OFFICE_ONE[chamber]}</h2>
               <small>{chamber === 'president' ? `${US_STATE[st]?.ev ?? DC.ev} electoral votes` : chamber === 'house' ? `${SEATS.filter((s) => s.state === st).length} districts` : one?.r.special ? 'special election' : ''}</small>
             </div>
           )}
+          {stateMode && chamber === 'house' && (
+            <div className="usc-crumb">
+              <h2><b>{US_STATE_NAMES[home]}</b> {lowerName}</h2>
+              <small>{totalH} seats · {postH} for a majority</small>
+            </div>
+          )}
           {view === 'live' && statewide ? (
             <div className="usc-live"><UsCountyLive g={g} races={st ? races.filter((r) => r.st === st) : races} night={night} st={st ?? undefined} mode={mode === 'shift' ? 'shift' : 'result'} theme={dark ? 'dark' : 'light'} height={9999} /></div>
+          ) : stateMode && (chamber === 'house' || subDistricts) ? (
+            <UsStateHouseMap
+              dark={dark}
+              geo={geoFor('usst')}
+              fillSeat={chamber === 'house' ? fillSeat : fillEst}
+              version={`${chamber}|${mode}|${tick}|${within}`}
+              defs={<Hatches colors={{ D: dCol, R: rCol, I: partyColor(g, 'IND') }} />}
+              mark={g.people[g.player.personId]?.seatId}
+              onHover={setHover}
+              onPick={(_, id) => { setHover(null); if (chamber === 'house') onSeat(id); }}
+              overlay={card}
+            />
           ) : (
             <UsCanvasMap
               dark={dark}
@@ -429,15 +630,15 @@ export function UsCanvas({
               cities={cities}
               fillState={fillState}
               fillCounty={fillCounty}
-              fillSeat={fillSeat}
+              fillSeat={subDistricts ? fillEst : fillSeat}
               labelOn={(code) => { const x = byState.get(code); return !!x && x.n.closed && (x.n.called || x.n.counted > 0); }}
-              version={`${chamber}|${mode}|${tick}|${view}`}
+              version={`${chamber}|${mode}|${tick}|${view}|${within}`}
               defs={<Hatches colors={{ D: dCol, R: rCol, I: partyColor(g, 'IND') }} />}
               extraDots={dc}
               onHover={setHover}
               onPick={(kind, id) => {
                 setHover(null);
-                if (kind === 'd') return st || SEATS.filter((s) => s.state === SEAT_BY_ID[id]?.state).length < 2 ? onSeat(id) : setSt(SEAT_BY_ID[id].state);
+                if (kind === 'd') return statewide ? undefined : st || SEATS.filter((s) => s.state === SEAT_BY_ID[id]?.state).length < 2 ? onSeat(id) : setSt(SEAT_BY_ID[id].state);
                 if (kind === 's' && !st) return (statewide ? byState.has(id) && id !== 'DC' : true) ? setSt(id) : undefined;
                 if (kind === 'c' && !st) { const s2 = [...counties.values()].find((x) => x.c.fips === id)?.c.st; if (s2) setSt(s2); }
               }}
@@ -477,24 +678,29 @@ export function UsCanvas({
         <div className="usc-views">
           {statewide && (
             <span className="usc-seg">
-              <button className={view === 'states' && !st ? 'on' : ''} onClick={() => { setView('states'); setSt(null); }}>States</button>
-              <button className={view === 'counties' || (!!st && view !== 'live') ? 'on' : ''} onClick={() => setView('counties')}>Counties</button>
+              {!stateMode && <button className={view === 'states' && !st ? 'on' : ''} onClick={() => { setView('states'); setSt(null); }}>States</button>}
+              <button className={(view === 'counties' || (!!st && view !== 'live')) && !subDistricts ? 'on' : ''} onClick={() => { setView(view === 'live' || !st ? 'counties' : view); setWithin('counties'); }}>Counties</button>
+              {st && <button className={subDistricts ? 'on' : ''} onClick={() => { if (view === 'live') setView('counties'); setWithin('districts'); }}>Districts</button>}
               <button className={view === 'live' ? 'on' : ''} onClick={() => setView('live')}>Live Map</button>
             </span>
           )}
           <span className="usc-seg">
             <button className={mode === 'result' ? 'on' : ''} onClick={() => setMode('result')}>Results</button>
-            <button className={mode === 'shift' ? 'on' : ''} onClick={() => setMode('shift')}>Shift from {chamber === 'house' ? year - 2 : 2024}</button>
+            <button className={mode === 'shift' ? 'on' : ''} onClick={() => setMode('shift')}>Shift from {chamber === 'house' ? lastHouse : 2024}</button>
           </span>
         </div>
       </footer>
       <p className="usc-legend">
-        {mode === 'shift'
-          ? `Each ${layer === 'states' ? 'state' : layer === 'counties' ? 'county' : 'district'} in the colour of the party it has moved towards since ${chamber === 'house' ? year - 2 : 2024}, deeper the bigger the move.`
+        {subDistricts
+          ? `${title}'s ${stateMode ? `${lowerShort} districts` : 'congressional districts'} in the colour of the candidate ahead there, deeper the wider the lead: an estimate from the state's count and each district's own lean.`
+          : mode === 'shift'
+          ? `Each ${layer === 'states' ? 'state' : layer === 'counties' ? 'county' : 'district'} in the colour of the party it has moved towards since ${chamber === 'house' ? lastHouse : 2024}, deeper the bigger the move.`
           : layer === 'counties'
             ? `${st ? `${title}'s ${countyWord(st) === 'parish' ? 'parishes' : countyWord(st) === 'borough' ? 'boroughs' : 'counties'}` : 'Every county'} in the colour of the candidate ahead, deeper the wider the lead: under 5 points, 5 to 15, and more. Grey: no votes yet.`
             : `A called ${layer === 'states' ? 'state' : 'district'} is its winner's solid colour; a race still being counted is a light tint of the leader's colour, deeper the wider the lead. Hatched: it changes hands. Click a ${layer === 'states' ? 'state for its counties' : 'district for its page'}.`}
       </p>
+     </div>
+      {more}
       {seatCard}
     </div>
   );
@@ -509,6 +715,7 @@ export function UsCanvas({
 }
 
 // ---------------------------------------------------------------- hover cards
+const SAMPLES = new Map<string, NightSeries[]>();
 type Demo = { degree: number; renters: number; bornOverseas: number; medianAge: number; income: number };
 let NAT_DEMO: Demo | undefined;
 function natDemo(): Demo {
@@ -541,54 +748,6 @@ function DemoRow({ d, against }: { d: Demo; against: string }) {
     </div>
   );
 }
-/** Tonight against last time, on one line: the dot is tonight, the tick is last time. */
-function ShiftLine({ now, was, col, since, nowLabel, wasLabel }: { now: number; was: number; col: (p: string) => string; since: string; nowLabel: string; wasLabel: string }) {
-  const x = (m: number) => 50 - Math.max(-30, Math.min(30, m)) * (50 / 30);
-  const sw = now - was;
-  return (
-    <div className="usc-shift">
-      <div className="usc-shift-h"><span>Since <b>{since}</b></span><small>{Math.abs(sw) < 0.05 ? 'no swing' : `swing ${Math.abs(sw / 2).toFixed(1)} to the ${sw > 0 ? 'Democrats' : 'Republicans'}`}</small></div>
-      <u>
-        <i style={{ left: `${Math.min(x(now), x(was))}%`, width: `${Math.abs(x(now) - x(was))}%`, background: col(sw > 0 ? D : R) }} />
-        <em style={{ left: `${x(was)}%` }} />
-        <b style={{ left: `${x(now)}%`, borderColor: col(now >= 0 ? D : R) }} />
-      </u>
-      <div className="usc-shift-f"><span>Tonight <b>{nowLabel}</b></span><span>{since} <b>{wasLabel}</b></span></div>
-    </div>
-  );
-}
-const lead = (m: number, d = 'D', r = 'R') => `${m >= 0 ? d : r} +${Math.abs(m).toFixed(1)}`;
-
-function Duel({ rows }: { rows: { name: string; pct?: number; votes?: number; col: string; won?: boolean; avatar?: ReactNode }[] }) {
-  return (
-    <div className="usc-duel">
-      {rows.map((r, i) => (
-        <div key={i} className={i ? 'r' : 'l'}>
-          {r.avatar}
-          <div>
-            <span>{r.name}{r.won ? ' ✓' : ''}</span>
-            <b className="num" style={{ color: r.col }}>{r.pct === undefined ? '–' : r.pct.toFixed(1)}<i>%</i></b>
-            <small className="num">{r.votes === undefined ? '' : Math.round(r.votes).toLocaleString()}</small>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-function Bars({ rows }: { rows: { name: string; pct?: number; col: string; won?: boolean }[] }) {
-  return (
-    <div className="usc-cbars">
-      {rows.map((r) => (
-        <div key={r.name}>
-          <span>{r.name}{r.won ? ' ✓' : ''}</span>
-          <u><i style={{ width: `${r.pct ?? 0}%`, background: r.col }} /></u>
-          <b className="num">{r.pct === undefined ? '–' : r.pct.toFixed(1)}</b>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function RaceHover({ g, r, n, full, col, demo }: { g: GameState; r: UsRace; n: Now; full: boolean; col: (p?: string) => string; demo?: Demo }) {
   const pl = g.people[r.cands[n.left] ?? ''];
   const pr = g.people[r.cands[R] ?? ''];
@@ -624,29 +783,29 @@ function RaceHover({ g, r, n, full, col, demo }: { g: GameState; r: UsRace; n: N
   );
 }
 
-function CountyHover({ g, x, r, full, col }: { g: GameState; x: CountyResult; r?: UsRace; full: boolean; col: (p?: string) => string }) {
-  const left = Object.keys(x.pct).find((p) => p !== R && p !== 'OTH') ?? D;
-  const last = (id?: string, fb = '') => g.people[id ?? '']?.last ?? fb;
+function EstHover({ g, id, x, r, full, col, word }: { g: GameState; id: string; x: { l: number; r: number; m: number; counted: number; votes: number; lead: string; was: number }; r: UsRace; full: boolean; col: (p?: string) => string; word: string }) {
+  const left = r.cands.IND && !r.cands[D] ? 'IND' : D;
   const on = x.counted > 0;
-  const rows = [
-    { name: last(r?.cands[left], sideName(left)), pct: on ? x.pct[left] : undefined, col: col(left), won: x.counted >= 0.995 && x.winner === left },
-    { name: last(r?.cands[R], 'Republican'), pct: on ? x.pct[R] : undefined, col: col(R), won: x.counted >= 0.995 && x.winner === R },
-  ];
-  const m = (x.pct[left] ?? 0) - (x.pct[R] ?? 0);
+  const per = (p: string) => g.people[r.cands[p] ?? ''];
+  const rows = [left, R].map((p) => {
+    const who = per(p);
+    const pct = p === R ? x.r : x.l;
+    return { name: who?.last ?? sideName(p), pct: on ? pct : undefined, votes: on ? (x.votes * pct) / 100 : undefined, col: col(p), avatar: who ? <Avatar spec={who.avatar} party={col(p)} size={62} rounded={8} /> : undefined };
+  });
   return (
     <>
       <div className="usc-hh">
-        <div><h4>{x.c.name.replace(/,\s*[A-Z]{2}$/, '')}</h4><small>{US_STATE_NAMES[x.c.st]} · {countyWord(x.c.st)}{COUNTIES_BY_STATE[x.c.st] ? ` · ${big(x.c.votes)} voters in 2024` : ''}</small></div>
-        <b style={{ color: on ? col(x.winner) : undefined }}>{on ? `${Math.round(x.counted * 100)}% in` : 'No votes yet'}</b>
+        <div><h4>{SEAT_BY_ID[id]?.name}</h4><small>{word} · an estimate</small></div>
+        <b style={{ color: on ? col(x.lead) : undefined }}>{on ? `${Math.round(x.counted * 100)}% in` : 'No votes yet'}</b>
       </div>
-      <Bars rows={rows} />
-      {full && on && <ShiftLine now={m} was={(x.c.d24 - 50) * 2} col={col} since="2024" nowLabel={lead(m)} wasLabel={lead((x.c.d24 - 50) * 2, 'Harris', 'Trump')} />}
-      {full && <p className="usc-note">{on ? `${x.votes.toLocaleString()} votes counted` : 'Awaiting the first returns'} · 2020: {lead((x.c.d20 - 50) * 2, 'Biden', 'Trump')}</p>}
+      {full ? <Duel rows={rows} /> : <Bars rows={rows} />}
+      {full && <i className="usc-hbar"><i style={{ width: `${on ? x.l : 0}%`, background: col(left) }} /><i style={{ width: `${on ? x.r : 0}%`, background: col(R) }} /></i>}
+      <p className="usc-note">An estimate: the state's count read through this district's own lean (it voted {lead((x.was - 50) * 2)} last time). The race is decided statewide.</p>
     </>
   );
 }
 
-function SeatHover({ g, id, x, full, col }: { g: GameState; id: string; x: ReturnType<typeof seatNow>; full: boolean; col: (p: string) => string }) {
+function SeatHover({ g, id, x, full, col, chamber = 'U.S. House' }: { g: GameState; id: string; x: ReturnType<typeof seatNow>; full: boolean; col: (p: string) => string; chamber?: string }) {
   const seat = SEAT_BY_ID[id];
   const pair = x.tcp.length ? x.tcp : [{ party: D, pct: NaN }, { party: R, pct: NaN }];
   const on = x.counted > 0 && !!x.ns;
@@ -660,7 +819,7 @@ function SeatHover({ g, id, x, full, col }: { g: GameState; id: string; x: Retur
   return (
     <>
       <div className="usc-hh">
-        <div><h4>{seat?.name}</h4><small>U.S. House · {on ? (x.counted >= 0.995 ? `all ${big(x.ns!.formalTotal)} votes counted` : `${Math.round(x.counted * 100)}% in`) : 'polls open or just closed'}</small></div>
+        <div><h4>{seat?.name}</h4><small>{chamber} · {on ? (x.counted >= 0.995 ? `all ${big(x.ns!.formalTotal)} votes counted` : `${Math.round(x.counted * 100)}% in`) : 'polls open or just closed'}</small></div>
         <b style={{ color: x.lead && on ? col(x.lead) : undefined }}>{status}</b>
       </div>
       {full ? <Duel rows={rows} /> : <Bars rows={rows} />}

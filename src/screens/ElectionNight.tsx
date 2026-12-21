@@ -358,13 +358,14 @@ export function ElectionNightScreen() {
     [last],
   );
 
+  const jumping = useRef(false);
   const finish = () => {
     act((d) => finishElection(d));
     save('autosave');
   };
 
   // the United States: the night on the blank canvas (screens/UsCanvas.tsx)
-  if (JUR.id === 'us' && night.us)
+  if ((JUR.id === 'us' || JUR.id === 'usst') && night.us)
     return (
       <UsCanvas
         g={g}
@@ -378,7 +379,19 @@ export function ElectionNightScreen() {
         nightOver={nightOver}
         finish={finish}
         onSeat={setOpen}
-        jump={(to) => { setIntro(false); act((d) => advanceNight(d, d.night!, to)); }}
+        jump={(to) => {
+          // run the count forward a quarter of an hour at a time, so the map fills in and the night's charts keep their shape
+          setIntro(false);
+          if (jumping.current) return;
+          jumping.current = true;
+          const step = () => {
+            const n = useStore.getState().game?.night;
+            if (!n || n.clock >= to || useStore.getState().game?.phase !== 'electionNight') return void (jumping.current = false);
+            act((d) => advanceNight(d, d.night!, Math.min(to, d.night!.clock + 15)));
+            requestAnimationFrame(step);
+          };
+          step();
+        }}
         seatCard={open ? <SeatGraphic g={g} id={open} theme={theme} onClose={() => setOpen(null)} /> : null}
       />
     );
