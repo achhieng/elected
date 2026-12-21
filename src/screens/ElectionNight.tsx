@@ -913,7 +913,7 @@ function Feature({ g, keySeats, counted, onOpen }: { g: GameState; keySeats: str
               <small>{partyWord} {verb === 'GAIN' ? 'GAIN' : 'RETAIN'}</small>
               <span>
                 {winP ? winP.first.toUpperCase() : ''} <b>{winP ? winP.last.toUpperCase() : partyWord}</b>
-                {winP?.id === memberId && <em className="mp">MP</em>}
+                {winP?.id === memberId && <em className="mp">{JUR.presidential ? 'INC' : 'MP'}</em>}
               </span>
             </span>
             <b className="en-abc-pct num">{winPct.toFixed(1)}<small>%</small></b>
@@ -930,7 +930,7 @@ function Feature({ g, keySeats, counted, onOpen }: { g: GameState; keySeats: str
                     <small>{abbr(g, t.party)}</small>
                     <span>
                       {person ? person.first.toUpperCase() : ''} <b>{person ? person.last.toUpperCase() : (g.parties[t.party]?.short ?? t.party).toUpperCase()}</b>
-                      {person?.id === memberId && <em className="mp">MP</em>}
+                      {person?.id === memberId && <em className="mp">{JUR.presidential ? 'INC' : 'MP'}</em>}
                     </span>
                   </span>
                   <b className="en-abc-pct num">{t.pct.toFixed(1)}<small>%</small></b>
@@ -990,7 +990,7 @@ function Feature({ g, keySeats, counted, onOpen }: { g: GameState; keySeats: str
                       <span className="en-hcc-n">
                         <span>{c.name.split(' ').slice(-1)[0].toUpperCase()}</span>
                         <b className="num">
-                          {c.sitting && <em>MP</em>}
+                          {c.sitting && <em>{JUR.presidential ? 'INC' : 'MP'}</em>}
                           <small>{JUR.listPR ? 'Seats' : 'Quota'}</small> {c.quotas.toFixed(2)}
                         </b>
                       </span>
@@ -1410,7 +1410,7 @@ function SingleSeatGraphic({ g, id, theme, onClose, inline }: { g: GameState; id
                     <span className="sg-ab" style={{ background: shade(c, -25) }}>{abbr(g, r.party)}</span>
                     <span className="sg-cand">
                       {person ? <>{person.first} <b className="sg-last">{person.last}</b></> : g.parties[r.party]?.short}
-                      {person?.id === memberId && <em className="mp">MP</em>}
+                      {person?.id === memberId && <em className="mp">{JUR.presidential ? 'INC' : 'MP'}</em>}
                     </span>
                     <span className="sg-votes num">{r.votes.toLocaleString()}</span>
                     <b className="num">
@@ -1507,7 +1507,7 @@ function SingleSeatGraphic({ g, id, theme, onClose, inline }: { g: GameState; id
                   return (
                     <div key={party} className="sg-head2" style={{ background: `linear-gradient(90deg, ${c} 55%, ${shade(c, -35)})` }}>
                       <div className="sg-names">
-                        {person?.id === memberId && <em className="mp">MP</em>}
+                        {person?.id === memberId && <em className="mp">{JUR.presidential ? 'INC' : 'MP'}</em>}
                         <span className="first">{person?.first ?? ''}</span>
                         <span className="last">{person?.last ?? g.parties[party]?.short}</span>
                         <span className="ab">{g.parties[party]?.name ?? abbr(g, party)}</span>

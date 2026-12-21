@@ -920,7 +920,7 @@ function HcFirstPrefs({ g, r, groups, final }: { g: GameState; r: SenateStateRes
                       <span className="hcp-cfill" style={{ width: `${(Math.min(1, pct / maxPct) * 100).toFixed(2)}%`, background: c }} />
                       <span className="hcp-cname">
                         <b>{p ? `${p.first} ${p.last}` : '—'}</b>
-                        {cd.incumbent && <em className="hcp-mp">MP</em>}
+                        {cd.incumbent && <em className="hcp-mp">{JUR.presidential ? 'INC' : 'MP'}</em>}
                         {p?.isPlayer && <em className="hcp-you">You</em>}
                         {state && <small>{state}</small>}
                       </span>

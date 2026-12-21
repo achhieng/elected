@@ -85,7 +85,7 @@ export function ResultsScreen() {
             <span>
               {JUR.presidential ? (
                 <>
-                  <PersonLink id={pm.id} /> {usPres ? (rec.us?.ev ? `will be President, with ${rec.us.ev[usPres] ?? 0} electoral votes.` : 'will be President.') : `remains President, with ${usHouse === g.government.party ? 'the President’s party in control of the House' : 'the opposition in control of the House'}.`}
+                  <PersonLink id={pm.id} /> {JUR.id === 'usst' ? `${(g.government.since ?? '') > rec.date ? 'will be Governor' : 'remains Governor'}, with ${usHouse === g.government.party ? 'the Governor’s party' : 'the other party'} in control of the ${JUR.house}.` : usPres ? (rec.us?.ev ? `will be President, with ${rec.us.ev[usPres] ?? 0} electoral votes.` : 'will be President.') : `remains President, with ${usHouse === g.government.party ? 'the President’s party in control of the House' : 'the opposition in control of the House'}.`}
                 </>
               ) : (
                 <>

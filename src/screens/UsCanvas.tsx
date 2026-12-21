@@ -377,7 +377,7 @@ export function UsCanvas({
 
   // ---------------------------------------------------------------- the feed of calls
   const feed = useMemo(() => {
-    if (chamber === 'house') return [...night.calls].reverse().slice(0, 40).map((c) => ({ key: c.seatId + c.minute, at: c.minute, text: c.text, party: c.party, gain: c.gain }));
+    if (chamber === 'house') return [...night.calls].reverse().slice(0, 40).map((c) => ({ key: c.seatId + c.minute, at: c.minute, text: c.text.replace(/\b(Democrats|Republicans) (retain|win|take|gain)s\b/g, '$1 $2'), party: c.party, gain: c.gain }));
     return races.filter((r) => r.calledAt && r.winner).sort((a, b) => b.calledAt! - a.calledAt!).map((r) => {
       const n = raceNow(night, r);
       return { key: r.id, at: r.calledAt!, text: `${US_STATE_NAMES[r.st]}${r.special ? ' (special)' : ''}: ${g.people[r.cands[r.winner!] ?? ''] ? `${g.people[r.cands[r.winner!]].first} ${g.people[r.cands[r.winner!]].last}` : sideName(r.winner!)} ${n.flip ? 'gains it' : 'holds it'} for the ${sideName(r.winner!)}`, party: r.winner!, gain: n.flip };
@@ -672,8 +672,8 @@ export function UsCanvas({
               <button key={v} className={speed === v ? 'on' : ''} onClick={() => { setSpeed(v); setLastSpeed(v); }}>{v}×</button>
             ))}
           </span>
-          <button className="usc-ico" title="Jump an hour ahead" onClick={() => jump(Math.min(cap, night.clock + 60))} disabled={night.clock >= cap}>»</button>
-          <button className="usc-ico" title="Run the count to the end" onClick={() => jump(cap)} disabled={night.clock >= cap}>⏭</button>
+          <button className="usc-ico" title="Jump an hour ahead" onClick={() => jump(Math.min(cap, night.clock + 60))} disabled={night.clock >= cap}>Skip An Hour</button>
+          <button className="usc-ico" title="Run the count to the end" onClick={() => jump(cap)} disabled={night.clock >= cap}>Skip To The End</button>
         </div>
         <div className="usc-views">
           {statewide && (

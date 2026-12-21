@@ -885,6 +885,10 @@ function PartyTab({ cfg, up, parties, setParties }: TabProps & { parties: Party[
               <input className="input" value={cfg.newParty.short} onChange={(e) => up({ newParty: { ...cfg.newParty!, short: e.target.value } })} />
             </label>
             <label className="field">
+              Abbreviation (3 letters)
+              <input className="input" style={{ width: 90, textTransform: 'uppercase' }} maxLength={3} placeholder="e.g. DFL" value={cfg.newParty.abbr ?? ''} onChange={(e) => up({ newParty: { ...cfg.newParty!, abbr: e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) } })} />
+            </label>
+            <label className="field">
               Colour
               <input type="color" className="input" style={{ padding: 2, height: 38 }} value={cfg.newParty.color} onChange={(e) => up({ newParty: { ...cfg.newParty!, color: e.target.value } })} />
             </label>
