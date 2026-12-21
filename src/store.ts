@@ -171,7 +171,7 @@ interface Store {
   load: (slot: string) => string;
   loadGame: (g: GameState) => void;
   /** resign and run for a seat in the other parliament */
-  moveParliament: (target: JurId, seatId: string, party: string) => string;
+  moveParliament: (target: JurId, seatId: string, party: string, opts?: { office?: 'house' | 'senate' }) => string;
   /** watching another parliament's election night: your own game waits here */
   spectating: { main: GameState; jur: JurId; resume?: { skip: Store['skip']; speed: number } } | null;
   /** watch another parliament's count; with toResult, jump straight to its results screen */
@@ -467,11 +467,11 @@ export const useStore = create<Store>((set, get) => ({
     get().act((d) => noteResult(d, sp.jur, general ? 'general' : 'by', !general));
     get().save('autosave');
   },
-  moveParliament: (target, seatId, party) => {
+  moveParliament: (target, seatId, party, opts) => {
     const g = get().game;
     if (!g) return 'No game';
     try {
-      const w = switchParliament(g, target, seatId, party);
+      const w = switchParliament(g, target, seatId, party, opts);
       set({ game: w, modal: null, selectedSeat: seatId, view: 'map', speed: 0, mapJur: null });
       get().save('autosave');
       return 'Moved';
