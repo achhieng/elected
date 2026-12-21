@@ -125,7 +125,34 @@ export interface UsPrimState {
 }
 
 // ---------------------------------------------------------------- the wings and the endorsers
-export const CAND_COLORS = ['#8b5a3c', '#e0782f', '#6f9a3a', '#2c8c83', '#7a5fa8', '#b0476a', '#c9a227', '#4a6fa5', '#5c7a3a', '#a65a2a'];
+/** A candidate's colour in a primary is a shade of their own party's: blues for the Democrats, reds for
+ *  the Republicans, and for any other party steps lighter and darker from its colour. No colour stands
+ *  for a wing or an ideology. */
+export const PARTY_SHADES: Record<string, string[]> = {
+  ALP: ['#1f57c9', '#7fb0f5', '#0b2a6b', '#3f8fd9', '#5a6fd6', '#a9c8f8', '#16457f', '#2f9ed0', '#8292e6', '#0f3f9e', '#bcd6fb', '#4c7fb8'],
+  LIB: ['#c8261d', '#f08f80', '#6f0f0b', '#e5533f', '#b23355', '#f6b8ae', '#8f2418', '#ea6f86', '#d44a2a', '#a01c1c', '#f9cfc8', '#b85a50'],
+};
+const STEPS: [string, number][] = [['#000000', 0], ['#ffffff', 0.42], ['#000000', 0.42], ['#ffffff', 0.2], ['#000000', 0.22], ['#ffffff', 0.62], ['#000000', 0.6], ['#ffffff', 0.32]];
+function mix(a: string, b: string, k: number) {
+  const h = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  if (!/^#[0-9a-fA-F]{6}$/.test(a)) return a;
+  const x = h(a);
+  const y = h(b);
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
+}
+export function candShade(party: string, i: number, base = '#6b7280') {
+  const list = PARTY_SHADES[party];
+  if (list) return list[i % list.length];
+  const [to, k] = STEPS[i % STEPS.length];
+  return mix(base, to, k);
+}
+/** Kept for older callers: the Democratic shades. */
+export const CAND_COLORS = PARTY_SHADES.ALP;
+/** Every candidate in every primary takes their place's shade (also brings older saves into line). */
+export function shadePrimaries(s: GameState) {
+  for (const set of [s.usPrim?.races ?? [], ...(s.usPrimArchive ?? []).map((a) => a.races)])
+    for (const r of set) r.cands.forEach((c, i) => { const col = candShade(r.party, i, s.parties[r.party]?.color); if (c.color !== col) c.color = col; });
+}
 export const FACTION_LABEL: Record<string, Record<string, string>> = {
   [D]: { prog: 'Progressive', mod: 'Moderate', cons: 'Conservative Democrat', dsa: 'Democratic Socialist' },
   [R]: { maga: 'National Populist', cons: 'Conservative', mod: 'Moderate Republican' },
@@ -245,11 +272,11 @@ export function shares(s: GameState, r: UsPRace, area?: string, ids?: string[]):
 }
 
 // ---------------------------------------------------------------- building a season
-function pickColor(used: string[], i: number) {
-  return CAND_COLORS.find((c) => !used.includes(c)) ?? CAND_COLORS[i % CAND_COLORS.length];
+function pickColor(used: string[], i: number, party = D) {
+  return candShade(party, i);
 }
 function cand(s: GameState, rng: Rng, r: Pick<UsPRace, 'office' | 'party'>, p: Person, used: string[], o: Partial<UsPCand> = {}): UsPCand {
-  const color = pickColor(used, used.length);
+  const color = pickColor(used, used.length, r.party);
   used.push(color);
   const q = p.isPlayer ? 5 + ((s.player.skills.charisma ?? 5) + (s.player.skills.networking ?? 5)) / 4 : p.quality ?? 5;
   return {
@@ -417,7 +444,7 @@ function houseRaceFor(s: GameState, rng: Rng, pr: PrimaryRace): UsPRace {
   const used: string[] = [];
   const cands = pr.cands.map((c) => {
     const p = s.people[c.id];
-    const uc = p ? cand(s, rng, { office: 'house', party: pr.party }, p, used, c.inc ? { inc: 1 } : {}) : { id: c.id, name: c.name, party: pr.party, faction: c.faction, color: pickColor(used, used.length), q: 5, money: 100000, ads: 0, field: 8, momentum: 0, endorse: [], x: 0 };
+    const uc = p ? cand(s, rng, { office: 'house', party: pr.party }, p, used, c.inc ? { inc: 1 } : {}) : { id: c.id, name: c.name, party: pr.party, faction: c.faction, color: pickColor(used, used.length, pr.party), q: 5, money: 100000, ads: 0, field: 8, momentum: 0, endorse: [], x: 0 };
     uc.x += (c.sup - 50) / 40;
     return uc;
   });
@@ -1242,6 +1269,7 @@ export function usPrimaryWeekly(s: GameState, rng: Rng) {
     openSeason(s, rng, year);
     upNextBriefing(s, year);
   }
+  shadePrimaries(s);
   const pr = s.usPrim;
   if (!pr || pr.year !== year) return;
   // the player's own House ballot, made a campaign when it is contested

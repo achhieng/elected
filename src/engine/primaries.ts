@@ -986,6 +986,8 @@ function refreshRaces(s: GameState, rng: Rng, pr: PrimarySeason) {
 }
 
 function askBallots(s: GameState) {
+  // America: the player votes on primary day itself, on the state's own ballot (screens/BallotUsPrimary.tsx)
+  if (JUR.presidential) return;
   const me = player(s);
   if (!me.party || me.party === 'IND' || !s.parties[me.party]) return;
   const due: { w: GameState; races: PrimaryRace[] }[] = [];
