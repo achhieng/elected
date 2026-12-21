@@ -42,7 +42,7 @@ import { trackOffices } from './engine/leadership';
 import { normaliseAvatar } from './engine/people';
 import { ensureStats } from './engine/stats';
 import { applyJurisdiction } from './engine/jurisdiction';
-import { shadePrimaries } from './engine/usPrimary';
+import { shadePrimaries, enterUsRun } from './engine/usPrimary';
 import { nameUsState } from './ui/jurs';
 import { ensureOthers, switchParliament, skipWatch, settleNight, markBackground, noteResult } from './engine/switch';
 import LZ from 'lz-string';
@@ -157,6 +157,9 @@ interface Store {
   /** ask the map to switch to the Pre-Selections mode */
   preselMap: boolean;
   setPreselMap: (v: boolean) => void;
+  /** America: open the campaign trail on the map */
+  trailMap: boolean;
+  setTrailMap: (v: boolean) => void;
   /** choosing campaign electorates by clicking the map */
   mapPick: { id: string; params: ActionParams; max: number } | null;
   startMapPick: (p: { id: string; params: ActionParams; max: number }) => void;
@@ -270,6 +273,8 @@ export const useStore = create<Store>((set, get) => ({
   setShowTrail: (showTrail) => set({ showTrail }),
   preselMap: false,
   setPreselMap: (preselMap) => set({ preselMap }),
+  trailMap: false,
+  setTrailMap: (trailMap) => set(trailMap ? { trailMap, view: 'map', modal: null, mapJur: null } : { trailMap }),
   view: 'map',
   mobileTab: 'map',
   setMobileTab: (mobileTab) => set({ mobileTab }),
@@ -574,6 +579,14 @@ export const game = () => useStore.getState().game!;
 // test hook: one week exactly as the game plays it, keeping any reports it raises
 (globalThis as unknown as { __electedWeekRaw?: unknown }).__electedWeekRaw = () => useStore.getState().act((g) => nextWeek(g));
 (globalThis as unknown as { __electedFinish?: unknown }).__electedFinish = () => useStore.getState().act((g) => { if (g.night) (g.phase === 'byElectionNight' ? finishByElection(g) : finishElection(g)); });
+// test hook: file in this cycle's primary for an office (America)
+(globalThis as unknown as { __electedRun?: unknown }).__electedRun = (office: 'senate' | 'governor' | 'president') => {
+  let out = '';
+  useStore.getState().act((g) => {
+    out = withRng(g, (rng) => enterUsRun(g, rng, office));
+  });
+  return out;
+};
 /** Test hook: run one of the player's actions. */
 (globalThis as unknown as { __electedAction?: unknown }).__electedAction = (id: string, params: Record<string, unknown> = {}) =>
   useStore.getState().act((g) => performAction(g, id, params as never));

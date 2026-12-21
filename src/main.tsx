@@ -18,6 +18,7 @@ import '@fontsource/libre-franklin/latin-ext-700.css';
 import './times.css';
 import './tv.css';
 import './us.css';
+import './trail.css';
 import { App } from './App';
 import { LOGO_SVG } from './ui/Logo';
 import { startLocaliser } from './ui/localise';
