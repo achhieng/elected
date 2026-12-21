@@ -370,3 +370,10 @@
 .upn2-big { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 8px; }
 .upn2-big b { font: 800 44px/1 var(--ui, system-ui); letter-spacing: -.02em; }
 .upn2-big span { color: #555; font-size: 13px; }
+
+/* the state / federal switch on the map-mode bar, and the leaders' names as links */
+.lvl-switch { margin-right: 6px; }
+.lvl-btn { border: 1px solid transparent; background: none; color: var(--ink); font: 700 11.5px/1 var(--ui, sans-serif); padding: 6px 9px; border-radius: 2px; cursor: pointer; white-space: nowrap; }
+.lvl-btn.on { background: var(--ink); color: var(--panel, #fff); }
+.usl-name { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: right; }
+.usl-name:hover { text-decoration: underline; }
