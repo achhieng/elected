@@ -516,7 +516,7 @@ export function PreselSeatCard({ id, jur }: { id: string; jur?: JurId }) {
               <div key={c.id} className="pv-row" style={{ ['--fc' as string]: fc } as CSSProperties}>
                 <Avatar spec={candAvatar(g.people, c, season.year)} party={fc} size={30} rounded="circle" />
                 <div className="grow">
-                  <div className="small"><b>{c.name}</b>{c.inc ? <span className="pr-inc">MP</span> : null}{tagged && <span className="you-chip">{tagged}</span>}</div>
+                  <div className="small"><b>{c.name}</b>{c.inc ? <span className="pr-inc" data-noloc>{JUR.presidential ? 'INC' : 'MP'}</span> : null}{tagged && <span className="you-chip">{tagged}</span>}</div>
                   <div className="tiny muted"><i className="pv-fdot" style={{ background: fc }} />{facName(g, cur.party, c.faction)}</div>
                 </div>
                 {contested(cur) && (

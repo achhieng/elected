@@ -189,7 +189,7 @@ export function SeatDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <span className="dot" style={{ background: partyColor(g, c.party) }} />
               <b className="grow sd-cand">
                 {name(c.party, c.personId)}
-                {!!c.personId && c.personId === seat.memberId && <span className="sd-mp">MP</span>}
+                {!!c.personId && c.personId === seat.memberId && <span className="sd-mp" data-noloc>{JUR.presidential ? 'INC' : 'MP'}</span>}
               </b>
               <span className="tiny muted num sd-votes">{c.votes?.toLocaleString()}</span>
               <span className="num small sd-pct">{c.pct.toFixed(1)}%</span>

@@ -618,6 +618,13 @@ function ActionDialog({ id, onClose, preset }: P & { id: string; preset?: Action
               Short Name
               <input className="input" value={params.short ?? ''} onChange={(e) => setParams({ ...params, short: e.target.value })} placeholder={g.parties[me.party]?.short} />
             </label>
+            <label className="field">
+              Abbreviation (3 letters, for tickers and results)
+              <input className="input" style={{ width: 110, textTransform: 'uppercase' }} maxLength={3} value={params.abbr ?? ''} onChange={(e) => setParams({ ...params, abbr: e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) })} placeholder="e.g. DFL" />
+            </label>
+            <p className="tiny muted" data-noloc style={{ margin: 0 }}>
+              {JUR.id === 'usst' || JUR.id === 'caprov' || (JUR.state && !JUR.nation) ? `You are renaming the ${JUR.name} branch of the party. The party keeps its name in every other ${JUR.id === 'caprov' ? 'province' : 'state'} and nationally.` : `You are renaming the ${JUR.id === 'us' ? 'national' : JUR.id === 'federal' || JUR.id === 'ca' ? 'federal' : 'national'} party. A name you type is kept exactly as written.`}
+            </p>
             {params.party && (
               <button
                 className="btn sm"

@@ -428,7 +428,7 @@ export function UsPrimaryCanvas({
               <button key={v} className={live && speed === v ? 'on' : ''} onClick={() => { if (!live) setT(0); setSpeed(v); setLastSpeed(v); }}>{v}×</button>
             ))}
           </span>
-          <button className="usc-ico" title="Run the count to the end" onClick={() => setT(1.02)} disabled={!live}>⏭</button>
+          <button className="usc-ico" title="Run the count to the end" onClick={() => setT(1.02)} disabled={!live}>Skip To The End</button>
         </div>
         <div className="usc-views" />
       </footer>

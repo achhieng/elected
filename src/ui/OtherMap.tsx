@@ -1,3 +1,4 @@
+import { LevelSwitch } from './LevelSwitch';
 import { useSticky } from './useSticky';
 import { COAL_NAME, JURISDICTIONS, coalParty } from '../engine/jur';
 import { Glyph } from './Glyph';
@@ -124,7 +125,7 @@ export function OtherMap({ o }: { o: GameState }) {
   const main = useStore((s) => s.game);
   // the pre-selections here are the player's too when this parliament covers their home
   const follows = !!main && followedJurs(main).includes(jur as JurId);
-  const modes = follows ? [...OMODES.slice(0, 4), { id: 'presel' as OMode, name: 'Pre-Selections' }, ...OMODES.slice(4)] : OMODES;
+  const modes = follows ? [...OMODES.slice(0, 4), { id: 'presel' as OMode, name: jur === 'us' || jur === 'usst' ? 'Primaries' : 'Pre-Selections' }, ...OMODES.slice(4)] : OMODES;
   const [pParty, setPParty] = useState<string>(() => main?.people[main.player.personId]?.party || 'ALP');
   const [pFac, setPFac] = useState<string | null>(null);
   // the other parliament's seats projected from its own polls (worked out only when a mode needs it)
@@ -148,15 +149,19 @@ export function OtherMap({ o }: { o: GameState }) {
         <div className="om-card">
           <div className="om-card-top">
             <Glyph name="parliament" size={14} />
-            <b>{state ? `${JUR_SHORT[jur]} Parliament` : 'Federal Parliament'}</b>
+            <b>{jur === 'us' ? 'U.S. House Of Representatives' : jur === 'usst' ? `${JUR_SHORT[jur]} State House` : state ? `${JUR_SHORT[jur]} Parliament` : 'Federal Parliament'}</b>
             <span className="grow" />
-            <button className="om-back" onClick={() => setMapJur(null)} data-tip="Back to the parliament you sit in">
-              <Glyph name="back" size={12} /> Your Parliament
+            <button className="om-back" onClick={() => setMapJur(null)} data-tip={jur === 'us' || jur === 'usst' ? 'Back to the chamber you sit in' : 'Back to the parliament you sit in'}>
+              <Glyph name="back" size={12} /> {jur === 'us' || jur === 'usst' ? 'Your Chamber' : 'Your Parliament'}
             </button>
           </div>
           <div className="om-card-body">
             <span className="tiny">
-              <b>{o.government.bloc === 'labor' ? 'Labor' : COAL_NAME[jur]}</b> {o.government.type} government · {state ? JURISDICTIONS[jur].leader : 'Prime Minister'} <b>{leader ? fullName(leader) : '—'}</b> · Opposition <b>{opp ? fullName(opp) : '—'}</b>
+              {jur === 'us' || jur === 'usst' ? (
+                <><b>{(counts.ALP ?? 0) > coal ? 'Democratic' : 'Republican'}</b> majority · {jur === 'us' ? 'President' : 'Governor'} <b>{leader ? fullName(leader) : '—'}</b></>
+              ) : (
+                <><b>{o.government.bloc === 'labor' ? 'Labor' : COAL_NAME[jur]}</b> {o.government.type} government · {state ? JURISDICTIONS[jur].leader : 'Prime Minister'} <b>{leader ? fullName(leader) : '—'}</b> · Opposition <b>{opp ? fullName(opp) : '—'}</b></>
+              )}
             </span>
             <div className="om-seatbar" data-tip={`Labor ${counts.ALP ?? 0} · ${COAL_NAME[jur]} ${coal} · Others ${othersN} · ${Math.floor(total / 2) + 1} for a majority`}>
               <span style={{ width: `${((counts.ALP ?? 0) / total) * 100}%`, background: partyColor(o, 'ALP') }} />
@@ -165,12 +170,13 @@ export function OtherMap({ o }: { o: GameState }) {
               <i style={{ left: '50%' }} />
             </div>
             <span className="tiny om-nums">
-              <b>{counts.ALP ?? 0}</b> Labor · <b>{othersN}</b> Others · <b>{coal}</b> {COAL_NAME[jur]}
+              <b>{counts.ALP ?? 0}</b> {jur === 'us' || jur === 'usst' ? 'Democrats' : 'Labor'} · <b>{othersN}</b> Others · <b>{coal}</b> {jur === 'us' || jur === 'usst' ? 'Republicans' : COAL_NAME[jur]}
               <span className="grow" />
               <Glyph name="vote" size={11} /> {fmtDate(o.electionDate, { day: 'numeric', month: 'short', year: 'numeric' })} · {days > 0 ? `${days} days` : 'this week'}
             </span>
           </div>
         </div>
+        <LevelSwitch />
         <div className="mm-bar" role="toolbar" aria-label="Map mode">
           {modes.map((m) => (
             <button key={m.id} className={`mm-btn ${mode === m.id ? 'on' : ''}`} onClick={() => setMode(m.id)} aria-pressed={mode === m.id} aria-label={m.name} data-tip={m.name}>

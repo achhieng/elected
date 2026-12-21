@@ -1,3 +1,4 @@
+import { LevelSwitch } from './LevelSwitch';
 import { memberColor, leadColor, partyRank, electorateId, blocColor, blocName } from './listMap';
 import { BlocView } from './BlocView';
 import { blocPolitics } from '../engine/mmp';
@@ -226,6 +227,7 @@ export function MapArea() {
   return (
     <main className={`map-area ${mode === 'presel' ? 'presel-mode' : ''}`}>
       <div className="map-tools">
+        <LevelSwitch />
         <div className="mm-bar" role="toolbar" aria-label="Map mode">
           {(JUR.mmp ? MMP_MODES : JUR.noTpp ? MODES.filter((x) => x.id !== 'swing') : MODES).map((m, i) => {
             const on = m.id === 'renters' ? isDemo(mode) : mode === m.id;
@@ -730,6 +732,8 @@ export { pct, signed };
 /** The leaders of Congress, both chambers. */
 function UsLeaders({ g }: { g: GameState }) {
   const rows = leadershipRows(g);
+  // a leader's name opens their page: record, votes, and what the player can do with them
+  const openPerson = (id: string) => useStore.getState().openWiki(`person:${id}`);
   if (!rows.length) return null;
   return (
     <div className="usl">
@@ -742,7 +746,7 @@ function UsLeaders({ g }: { g: GameState }) {
               <div key={r.title + r.personId} className="usl-row">
                 <PartyDot id={r.party} size={8} />
                 <span className="usl-t">{r.title}</span>
-                <b>{p ? `${p.first} ${p.last}${p.isPlayer ? ' (you)' : ''}` : '—'}</b>
+                {p ? <button className="usl-name" onClick={() => openPerson(p.id)} title="Open their profile">{p.first} {p.last}{p.isPlayer ? ' (you)' : ''}</button> : <b>—</b>}
               </div>
             );
           })}

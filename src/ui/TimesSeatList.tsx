@@ -174,7 +174,7 @@ export function PrefBar({ g, s }: { g: GameState; s: TSeat }) {
         <span className="tsl-side">
           <span className="tsl-face">
             {face(a.party)}
-            {isMp(a.party) && <i>MP</i>}
+            {isMp(a.party) && <i>{JUR.presidential ? 'INC' : 'MP'}</i>}
           </span>
           <span>
             <b>{a.pct.toFixed(1)}%</b>
@@ -188,7 +188,7 @@ export function PrefBar({ g, s }: { g: GameState; s: TSeat }) {
           </span>
           <span className="tsl-face">
             {face(b.party)}
-            {isMp(b.party) && <i>MP</i>}
+            {isMp(b.party) && <i>{JUR.presidential ? 'INC' : 'MP'}</i>}
           </span>
         </span>
       </div>

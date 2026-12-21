@@ -23,7 +23,12 @@ import { useSticky } from './useSticky';
 import { PrimaryCountyMap, PrimaryCountyTable } from './UsPrimaryCounties';
 import { CountyModes, type CountyMode } from './UsCountyMap';
 import { SPEEDS, TICK_MS } from '../screens/ElectionNight';
-import type { GameState } from '../engine/types';
+import type { GameState, Person } from '../engine/types';
+import type { Party } from '../data/parties';
+import { ResultsTable } from './TimesParts';
+import type { TSeat } from './timesData';
+import { randomAvatar } from '../engine/people';
+import { Rng } from '../engine/rng';
 
 type Off = 'house' | 'senate' | 'governor' | 'president';
 export type NightItem = { key: string; r: UsPRace; res?: UsPResult; office: Off; st: string; label: string; states?: string[]; dels?: Record<string, number>; winner?: string; runoffNight?: boolean };
@@ -327,6 +332,35 @@ function NomTally({ g, list, t, party }: { g: GameState; list: NightItem[]; t: n
   );
 }
 
+/** A primary's result as the Elected Times prints every result: the standard table, one row a candidate,
+ *  each in their own shade of the party's colour. */
+function PrimResults({ g, x, t, live, compact }: { g: GameState; x: NightItem; t: number; live: boolean; compact?: boolean }) {
+  const k = revealOf(x, t);
+  const f = revealed(x.r, x.res, k);
+  const done = calledOf(x, t) && !!x.winner;
+  const { g2, seat } = useMemo(() => {
+    const parties: Record<string, Party> = { ...g.parties };
+    const people: Record<string, Person> = { ...g.people };
+    const any = x.r.cands.some((c) => c.inc);
+    for (const c of x.r.cands) {
+      parties[c.id] = { id: c.id, name: c.inc ? 'Incumbent' : any ? 'Challenger' : 'Candidate', short: c.inc ? 'Incumbent' : any ? 'Challenger' : 'Candidate', color: c.color, custom: true, abbr: lastName(c.name).slice(0, 3).toUpperCase(), bloc: 'other', factions: [] } as unknown as Party;
+      if (!people[c.id]) {
+        const known = c.player ? g.people[g.player.personId] : Object.values(g.people).find((p) => `${p.first} ${p.last}` === c.name);
+        const [first, ...rest] = c.name.split(' ');
+        people[c.id] = known ? { ...known, id: c.id } : ({ id: c.id, first, last: rest.join(' '), avatar: randomAvatar(new Rng(h01(c.id) * 1e9), 'Male', 50), party: x.r.party, history: [], alive: true } as unknown as Person);
+      }
+    }
+    const cands = x.r.cands
+      .filter((c) => !c.out || f.pct[c.id] !== undefined)
+      .map((c) => ({ party: c.id, personId: c.id, votes: Math.round(f.votes[c.id] ?? 0), pct: k > 0 ? f.pct[c.id] ?? 0 : 0 }))
+      .sort((a, b) => b.pct - a.pct);
+    const inc = x.r.cands.find((c) => c.inc);
+    const seat = { id: x.key, name: x.label, area: x.st, status: k <= 0 ? 'awaiting' : done ? 'called' : 'leading', pctIn: k * 100, winner: done ? x.winner : cands[0]?.party, prev: inc?.id ?? '', flip: false, cands, tcp: [], lead: cands.length > 1 ? (cands[0].pct - cands[1].pct) / 2 : 50, member: inc?.id, votesCounted: cands.reduce((a, c) => a + c.votes, 0), votesExpected: x.res?.turnout ?? 0, enrolment: 0 } as unknown as TSeat;
+    return { g2: { ...g, parties, people } as GameState, seat };
+  }, [x.key, Math.round(t * 250), done]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <ResultsTable g={g2} s={seat} live={live} all compact={compact} />;
+}
+
 function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode, setMode, contested }: Common & { contested: (x: NightItem) => boolean }) {
   const [show, setShow] = useState<'key' | 'all'>('key');
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -339,7 +373,7 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
         <h2 className="tt-h1">{detail.label} {pName(pty)} Primary</h2>
         <p className="tt-dek">{detail.r.cands.some((c) => c.inc) ? `The sitting member, ${detail.r.cands.find((c) => c.inc)!.name}, faces ${detail.r.cands.length - 1} challenger${detail.r.cands.length > 2 ? 's' : ''}.` : `An open seat: ${detail.r.cands.length} candidates.`} {Math.round(k * 100)}% of the expected vote counted.</p>
         <div className="upn2-detail">
-          <CandCards g={g} r={detail.r} res={detail.res} reveal={k} called={calledOf(detail, t) ? detail.winner : undefined} />
+          <PrimResults g={g} x={detail} t={t} live={live} />
           <DistrictMap g={g} r={detail.r} res={detail.res} reveal={k} height={320} />
         </div>
       </>
@@ -389,7 +423,7 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
             <div key={x.key} className="tt-seat">
               <h3>{x.label} {calledOf(x, t) && x.winner && <span className="upn2-callchip">CALLED</span>}</h3>
               <p className="tt-seat-dek">{x.r.cands.some((c) => c.inc) ? `Incumbent ${x.r.cands.find((c) => c.inc)!.name} faces ${x.r.cands.length - 1} challenger${x.r.cands.length > 2 ? 's' : ''}.` : `An open seat: ${x.r.cands.length} candidates.`} {Math.round(revealOf(x, t) * 100)}% in.</p>
-              <CandCards g={g} r={x.r} res={x.res} reveal={revealOf(x, t)} called={calledOf(x, t) ? x.winner : undefined} compact />
+              <PrimResults g={g} x={x} t={t} live={live} compact />
               <button className="tt-detail" onClick={() => setSel(x.key)}>See detailed results ›</button>
             </div>
           ))}
@@ -447,7 +481,7 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
             </div>
             <div className="upn2-detail">
               <div>
-                <CandCards g={g} r={x.r} res={x.res} reveal={k} called={calledOf(x, t) ? x.winner : undefined} />
+                <PrimResults g={g} x={x} t={t} live={live} />
                 {x.r.runoff && !x.r.runoff.result && k >= 1 && <p className="tt-dek">No one passed the threshold: the top two meet in a runoff on {fmtDate(x.r.runoff.date)}.</p>}
                 <PrimaryCountyTable g={g} it={x} reveal={k} />
               </div>

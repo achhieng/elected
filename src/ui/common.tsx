@@ -270,7 +270,7 @@ export function CandBar({ color, tag, name, votes, pct, max, mp }: { color: stri
       <span className="cb-ab" style={{ background: shade(color, -25) }}>{tag}</span>
       <span className="cb-name">
         {name}
-        {mp && <em className="mp">MP</em>}
+        {mp && <em className="mp">{JUR.presidential ? 'INC' : 'MP'}</em>}
       </span>
       {votes !== undefined && <span className="cb-votes num">{votes.toLocaleString()}</span>}
       <b className="num">

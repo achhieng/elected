@@ -133,6 +133,10 @@ export function PartyDesigner({ onClose }: { onClose: () => void }) {
                   <span>Short Name (ballot and polls)</span>
                   <input className="input" value={plan.short} maxLength={18} placeholder="e.g. Renewal" onChange={(e) => up({ short: e.target.value })} />
                 </label>
+                <label className="pd-field">
+                  <span>Abbreviation (3 letters, for tickers and results)</span>
+                  <input className="input" style={{ textTransform: 'uppercase', maxWidth: 120 }} value={plan.abbr ?? ''} maxLength={3} placeholder="e.g. REN" onChange={(e) => up({ abbr: e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) })} />
+                </label>
               </div>
               <label className="pd-field">
                 <span>Slogan</span>
