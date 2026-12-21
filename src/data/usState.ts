@@ -1,10 +1,12 @@
-// The US State scenario: one American state's legislature and governor. The districts are drawn
-// by scripts/geo/us/st/build_states.py (each state's real number of seats, spread over its
-// congressional districts, with the parties' real strength in January 2025); this module turns
+// The US State scenario: one American state's legislature and governor. The districts are the real
+// ones (the Census Bureau's 2022 lower-chamber lines), built by scripts/geo/us/st/build_real.py with
+// each chamber's real size and the parties' real strength in January 2025, and with the crowded
+// cities enlarged in insets; this module turns
 // them into the game's seats and map for whichever state is being played, and fills in that
 // state's parliament: the names of its chambers, its election dates and its budget.
 import raw from './usStateSeats.json';
 import geoRaw from './usStateGeo.json';
+import insetRaw from './usStateInsets.json';
 import usSeats from './usSeats.json';
 import { JURISDICTIONS, FIRST_STATE_ELECTION, type Jurisdiction } from '../engine/jur';
 import { US_STATE, US_STATE_NAMES, US_PACK } from './us';
@@ -24,11 +26,14 @@ export interface LegisRow {
   /** the lower house's term (years) and its next election year */
   term: number;
   next: number;
-  /** each district: lean (points, + Democratic), holder (D/R/I), its congressional district, enrolment */
-  rows: [number, 'D' | 'R' | 'I', string, number][];
+  /** each seat: lean (points, + Democratic), holder (D/R/I), its congressional district, enrolment, and its
+   *  district's real name ("House District 12", "7th Bristol District", "Legislative District 3, Seat 2") */
+  rows: [number, 'D' | 'R' | 'I', string, number, string?][];
 }
 export const US_LEGIS = raw as unknown as Record<string, LegisRow>;
 const GEO_RAW = geoRaw as unknown as Record<string, { w: number; h: number; outline: string; seats: [string, [number, number]][] }>;
+/** the crowded cities, enlarged: each panel's place, and each seat's shape and label inside it (by seat number, from 0) */
+const INSET_RAW = insetRaw as unknown as Record<string, { panels: { id: string; name: string; frame: [number, number, number, number]; rect: [number, number, number, number]; seats: number[] }[]; seats: Record<string, Record<string, [string, [number, number]]>> }>;
 const FED = Object.fromEntries((usSeats as unknown as SeatData[]).map((d) => [d.id, d]));
 const HOLDER = { D: 'ALP', R: 'LIB', I: 'IND' } as const;
 export const usStateCodes = () => Object.keys(US_LEGIS).sort((a, b) => (US_STATE_NAMES[a] ?? a).localeCompare(US_STATE_NAMES[b] ?? b));
@@ -38,7 +43,8 @@ export function usStateSeatList(code: string): SeatData[] {
   const L0 = US_LEGIS[code];
   if (!L0) return [];
   const name = US_STATE_NAMES[code] ?? code;
-  return L0.rows.map(([lean, h, fed, enrol], i) => {
+  return L0.rows.map(([lean, h, fed, enrol, label], i) => {
+    const lab = label ?? `${L0.word} ${i + 1}`;
     const f = FED[fed];
     const dem = Math.max(6, Math.min(94, 50 + lean * 0.95));
     const holder = HOLDER[h];
@@ -49,8 +55,8 @@ export function usStateSeatList(code: string): SeatData[] {
     const two = holder === 'IND' ? [{ party: 'IND', pct: 54 }, { party: dem >= 50 ? 'ALP' : 'LIB', pct: 46 }] : dem >= 50 ? [{ party: 'ALP', pct: Math.round(dem * 100) / 100 }, { party: 'LIB', pct: Math.round((100 - dem) * 100) / 100 }] : [{ party: 'LIB', pct: Math.round((100 - dem) * 100) / 100 }, { party: 'ALP', pct: Math.round(dem * 100) / 100 }];
     return {
       id: `${code.toLowerCase()}-h${i + 1}`,
-      name: `${name} ${L0.word} ${i + 1}`,
-      code: `${code} ${L0.word.replace(/ District$/, '')} ${i + 1}`,
+      name: `${name} ${lab}`,
+      code: `${code} ${lab.replace(/ ?(State )?(House|Assembly|Delegate|Legislative)? ?District ?/, ' ').replace(/\s+/g, ' ').trim()}`,
       state: code,
       cls: f?.cls ?? 'provincial',
       region: f?.name ?? name,
@@ -69,14 +75,18 @@ export function usStateSeatList(code: string): SeatData[] {
   });
 }
 
-/** A state's map for the game: its districts, its outline, and no insets. */
+/** A state's map for the game: its districts, its outline, and its insets. */
 export function usStateGeo(code: string): GeoData {
   const g = GEO_RAW[code];
   const seats: GeoData['seats'] = {};
+  const ins = INSET_RAW[code];
+  const sid = (i: number) => `${code.toLowerCase()}-h${i + 1}`;
   (g?.seats ?? []).forEach(([d, lab], i) => {
-    seats[`${code.toLowerCase()}-h${i + 1}`] = { main: d, insets: {}, label: { main: lab } };
+    const mine = ins?.seats[String(i)] ?? {};
+    seats[sid(i)] = { main: d, insets: Object.fromEntries(Object.entries(mine).map(([p, v]) => [p, v[0]])), label: { main: lab, ...Object.fromEntries(Object.entries(mine).map(([p, v]) => [p, v[1]])) } };
   });
-  return { width: g?.w ?? 1000, height: g?.h ?? 700, panels: [], seats, source: 'District lines drawn for the game from the state’s congressional districts (Elected)', states: { [code]: { d: g?.outline ?? '', label: [(g?.w ?? 1000) / 2, (g?.h ?? 700) / 2] } } };
+  const panels = (ins?.panels ?? []).map((p) => ({ id: p.id, name: p.name, frame: p.frame, rect: p.rect, seats: p.seats.map(sid) }));
+  return { width: g?.w ?? 1000, height: g?.h ?? 700, panels, seats, source: 'District lines: U.S. Census Bureau, state legislative districts (lower chamber), 2022', states: { [code]: { d: g?.outline ?? '', label: [(g?.w ?? 1000) / 2, (g?.h ?? 700) / 2] } } };
 }
 
 /** The parliament of a state: its chambers, its sizes and its calendar. */
