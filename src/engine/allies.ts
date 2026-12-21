@@ -37,7 +37,8 @@ export function caucusGoodwill(s: GameState): number {
 /** After an election or a primary: the candidates the player helped who won are in their debt. */
 export function settleHelped(s: GameState) {
   const h = s.player.helped;
-  const n = s.elections.length;
+  // general elections only: a special election in between settles nothing
+  const n = s.elections.reduce((a, e) => a + (e.kind === 'by-election' ? 0 : 1), 0);
   if (s.flags.helpedAt === n) return;
   s.flags.helpedAt = n;
   if (!h || !Object.keys(h).length || !n) return;

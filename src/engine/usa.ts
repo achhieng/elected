@@ -7,7 +7,7 @@
 // each race's vote is the House vote counted so far in the state's districts, moved by what is
 // particular to that race (the candidates, incumbency, ticket-splitting the state is known for).
 import { JUR } from './jur';
-import { SEATS, SEAT_BY_ID } from './model';
+import { SEATS, SEAT_BY_ID, modelPrimaries } from './model';
 import { generatePerson, addHistory, fullName } from './people';
 import { news, log, msg, player } from './helpers';
 import { US_STATES, US_STATE, US_STATE_NAMES, DC, senateClassIn, govNextAfter, usPrimaryDay, SENATE_SPECIALS, GOV_2025, SENATE_2026_FLIPS } from '../data/us';
@@ -16,6 +16,7 @@ import { Rng } from './rng';
 import { callByElection } from './byelection';
 import { primaryNominee, presidentialNominee } from './usPrimary';
 import { assignLeadership, leadersStale } from './usLeadership';
+import { applyTrail, trailVerdict } from './usTrail';
 import type { ElectionNight, GameState, Person } from './types';
 
 export type UsParty = string;
@@ -42,6 +43,10 @@ export interface UsRace {
   winner?: string;
   pct?: Record<string, number>;
   calledAt?: number;
+  /** the player's own race: what their campaign on the trail was worth (points, already in the offset),
+   *  and how far each county runs from the state because of it (points of the Democratic share) */
+  trail?: number;
+  local?: Record<string, number>;
 }
 export interface UsYear {
   year: number;
@@ -233,6 +238,48 @@ function baseHouseDem(st: string) {
   return d + r > 0 ? (d / (d + r)) * 100 : 50;
 }
 
+/** The House vote in a state as it stands today: the Democrats' share of the two-party vote, from the
+ *  model of every district (the same vote a statewide race is counted from on election night). */
+export function stateHouseNow(s: GameState, st: string): number {
+  let d = 0;
+  let r = 0;
+  for (const x of SEATS) {
+    if (x.state !== st || x.list) continue;
+    const v = modelPrimaries(s, x.id);
+    const w = x.enrolment || 1;
+    d += (v[D] ?? 0) * w;
+    r += (v[R] ?? 0) * w;
+  }
+  return d + r > 0 ? (d / (d + r)) * 100 : STATE_DEM24(st);
+}
+const STATE_DEM24 = (st: string) => (st === 'DC' ? DC.dem24 : US_STATE[st]?.dem24 ?? 50);
+/** Where a statewide race would be expected to finish today, before anyone's campaign on the trail:
+ *  the Democrats' share of the two-party vote. `houseDem` is the state's House vote (stateHouseNow). */
+export function raceOutlook(s: GameState, office: 'senate' | 'governor' | 'president', st: string, year: number, houseDem: number, special?: boolean): number {
+  const q = (id?: string) => (id ? s.people[id]?.quality ?? 5 : 5);
+  if (office === 'president') {
+    const nom = s.us?.nominees ?? {};
+    const pd = nom[D]?.personId ?? presidentialNominee(s, D);
+    const pr = nom[R]?.personId ?? presidentialNominee(s, R);
+    if (st === 'DC') return clampPct(houseDem + 40);
+    return clampPct(houseDem + STATE_DEM24(st) - baseHouseDem(st) + (q(pd) - q(pr)) * 0.6);
+  }
+  const d = primaryNominee(s, office, st, D, special);
+  const r = primaryNominee(s, office, st, R, special);
+  const midterm = year % 4 === 2;
+  const presParty = s.us?.presParty ?? s.government.party;
+  if (office === 'governor') {
+    const g = s.us?.governors[st];
+    const runs = g && (d === g.personId || r === g.personId);
+    return clampPct(houseDem + (50 - baseHouseDem(st)) * 0.22 + (runs ? (g!.party === D ? 4 : -4) : 0) + (q(d) - q(r)) * 0.9 + (midterm ? (presParty === D ? -1.5 : 1.5) : 0));
+  }
+  const cls = senateClassIn(year);
+  const inc = Object.values(s.people).find((p) => p.senate?.state === st && p.alive !== false && !p.retired && (special ? p.senate.special === year && p.senate.usClass !== cls : p.senate.usClass === cls));
+  const edge = inc && !inc.retiringAtElection && (inc.id === d || inc.id === r || (!d && !r)) ? (inc.party === R ? -3 : 3) : 0;
+  return clampPct(houseDem + edge + (q(d) - q(r)) * 0.9);
+}
+const clampPct = (v: number) => Math.max(3, Math.min(97, v));
+
 /** The statewide races on the ballot at a general election in a year. */
 export function racesFor(s: GameState, rng: Rng, year: number): UsRace[] {
   const out: UsRace[] = [];
@@ -387,6 +434,8 @@ export function usNight(s: GameState, rng: Rng, night: ElectionNight) {
       if (want === R && dem2 > 49) r.offset -= dem2 - (48.8 - rng.range(0, 4));
     }
   }
+  // the campaign trail: the player's own race, and the candidates they stood beside
+  applyTrail(s, races);
 }
 
 // ---------------------------------------------------------------- after the count
@@ -565,6 +614,12 @@ export function usApplyResults(s: GameState, rng: Rng, night: ElectionNight & { 
     }
     setRun(s, undefined);
   } else if (run && run.year <= year) setRun(s, undefined);
+  // what the campaign trail was worth in the player's own race
+  const verdict = trailVerdict(yr.races, me.id, me.party);
+  if (verdict) {
+    if (s.flags.usPersonal) s.flags.usPersonal = `${s.flags.usPersonal} ${verdict}`;
+    msg(s, { from: s.chiefOfStaffId, title: 'What the trail was worth', body: `\u2060${verdict}`, kind: 'info' });
+  }
   s.us.history = [...s.us.history, yr].slice(-12);
   if (JUR.id === 'usst') {
     usstSenate(s);

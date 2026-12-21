@@ -1,6 +1,7 @@
 import { govLeadIds } from './helpers';
 import { US_STATE, US_STATE_NAMES } from '../data/us';
 import { usNight, callRaces } from './usa';
+import { trailTurnout } from './usTrail';
 import { nationalLocalBoost } from './seatPartyVote';
 import { partyVoteOf } from './mmp';
 import { CA_2025_SHARES } from '../data/caPre';
@@ -171,7 +172,7 @@ export function createNight(stateIn: GameState, rng: Rng, opts: { seats?: string
     const parties = [...new Set([...Object.keys(t), ...Object.keys(prev)])];
     // (a special election in America draws about half a general election's vote; few American ballots are spoiled)
     const formal = JUR.presidential
-      ? Math.round(data.enrolment * (turnout * (opts.byElection ? 0.5 : 1) + rng.normal(0, 0.02)) * (1 - (0.008 + rng.range(0, 0.012))))
+      ? Math.round(data.enrolment * (turnout * (opts.byElection ? 0.5 : 1) * (1 + trailTurnout(state, data.state)) + rng.normal(0, 0.02)) * (1 - (0.008 + rng.range(0, 0.012))))
       : Math.round(data.enrolment * (turnout - (opts.byElection ? 0.1 : 0) + rng.normal(0, 0.01)) * (1 - (0.045 + rng.range(0, 0.03))));
     const booths: NightBooth[] = [];
     // how many booths report: 48 to 70 in a federal division, 12 to 25 in a state district, 4 to 12

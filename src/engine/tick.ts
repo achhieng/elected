@@ -8,6 +8,7 @@ import { usWeekly, usNoOneNation, purgeForeignParties } from './usa';
 import { DEFAULT_PARTIES } from '../data/parties';
 const AU_JURS = ['federal', 'nsw', 'vic', 'qld', 'wa', 'sa', 'tas', 'act', 'nt'];
 import { usPrimaryWeekly } from './usPrimary';
+import { usTrailWeekly } from './usTrail';
 import { steerToReal } from './realSteer';
 import { caRealWeekly, caTrack } from './canadaReal';
 import { factionWeekly } from './subfaction';
@@ -197,6 +198,7 @@ function weekly(s: GameState, rng: Rng) {
   retirementAnnouncements(s, rng);
   preselTick(s, rng);
   if (JUR.presidential) usPrimaryWeekly(s, rng);
+  if (JUR.presidential) usTrailWeekly(s, rng);
   primaryWeekly(s, rng);
   if (JUR.presidential) usWeekly(s, rng);
   settleHelped(s);

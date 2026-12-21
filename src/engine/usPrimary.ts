@@ -14,6 +14,7 @@ import { presRunOpen } from './usa';
 import { JUR, US_STATE_CODE } from './jur';
 import { US_LEGIS } from '../data/usState';
 import { allies } from './allies';
+import { primaryTrailBoost } from './usTrail';
 import { SEATS, SEAT_BY_ID } from './model';
 import { generatePerson, addHistory, fullName } from './people';
 import { msg, news, log, player, clamp, skill } from './helpers';
@@ -268,7 +269,8 @@ export function shares(s: GameState, r: UsPRace, area?: string, ids?: string[]):
   const live = r.cands.filter((c) => !c.out && (!ids || ids.includes(c.id)));
   if (!live.length) return {};
   const e = electorate(r.party, area && r.office === 'president' ? area : r.st, r.office === 'house' ? r.seatId : area && r.office !== 'president' ? area : undefined);
-  const ap = Object.fromEntries(live.map((c) => [c.id, appeal(s, r, c)]));
+  // the player's work on the trail counts where it was done (engine/usTrail.ts)
+  const ap = Object.fromEntries(live.map((c) => [c.id, appeal(s, r, c) + (c.player ? primaryTrailBoost(s, r.office, r.st, area && r.office === 'president' ? area : undefined) : 0)]));
   const out: Record<string, number> = Object.fromEntries(live.map((c) => [c.id, 0]));
   for (const [wing, w] of Object.entries(e)) {
     const sc = live.map((c) => {
@@ -476,7 +478,10 @@ export function enterRace(s: GameState, rng: Rng, raceId: string): string {
   if (!r) return 'No such race.';
   const me = player(s);
   if (r.party !== me.party) return `That is the ${s.parties[r.party]?.short} primary.`;
-  if (pr.camp && myPRace(s) && !myPRace(s)!.winner) return 'You are already running in a primary.';
+  // one campaign at a time, but a House candidate may step up to a statewide or presidential race:
+  // the House primary then runs on without their time
+  const cur = myPRace(s);
+  if (pr.camp && cur && !cur.winner && !(cur.office === 'house' && r.office !== 'house')) return 'You are already running in a primary.';
   if (s.date > addDays(r.date, -21) && r.office !== 'president') return 'The filing deadline has passed.';
   if (!r.cands.some((c) => c.player)) r.cands.push(cand(s, rng, r, me, r.cands.map((c) => c.color)));
   pr.camp = { raceId: r.id, raised: 0, spent: 0, log: [{ date: s.date, text: `Filed to run in the ${s.parties[r.party]?.short} primary for ${r.office === 'president' ? 'President' : r.office === 'senate' ? `the Senate in ${stName(r.st)}` : r.office === 'governor' ? `governor of ${stName(r.st)}` : r.name}` }] };
@@ -1121,10 +1126,12 @@ function settle(s: GameState, rng: Rng, r: UsPRace, winner: string) {
     if (p) addHistory(p, s.date, `Lost the ${s.parties[r.party]?.short ?? r.party} primary${r.office === 'house' ? ` for ${r.name}` : r.office === 'president' ? ' for President' : ` in ${stName(r.st)}`}`);
   }
   // a member of the House who wins statewide gives up the House seat; the party finds a new candidate
-  if (w && w.seatId && r.office !== 'house' && s.seats[w.seatId]?.memberId === w.id) {
+  if (w && w.seatId && r.office !== 'house' && s.seats[w.seatId] && (s.seats[w.seatId].memberId === w.id || s.seats[w.seatId].candidates[w.party] === w.id)) {
     const seat = s.seats[w.seatId];
-    w.retiringAtElection = true;
-    seat.retiring = true;
+    if (seat.memberId === w.id) {
+      w.retiringAtElection = true;
+      seat.retiring = true;
+    }
     if (seat.candidates[w.party] === w.id) {
       const c = generatePerson(s, rng, { party: w.party, state: SEAT_BY_ID[w.seatId].state, year: yearOf(s.date), kind: 'candidate', minAge: 30, maxAge: 60, quality: rng.range(4, 7) });
       c.seatId = w.seatId;

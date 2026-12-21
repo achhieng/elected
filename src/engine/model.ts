@@ -289,6 +289,8 @@ function seatPrimaries(state: GameState, seatId: string, opts: ModelOpts = {}): 
     } else {
       v += s.localSwing[p] ?? 0;
       v += s.campaign[p] ?? 0;
+      // America: the enthusiasm the player's campaigning has built for their party in the state
+      if (state.usTrail && state.usTrail.cycle === state.elections.reduce((a, e) => a + (e.kind === 'by-election' ? 0 : 1), 0) && p === state.people[state.player.personId]?.party) v += (state.usTrail.pep[data.state] ?? 0) * 0.012;
     }
     if (s.holder === p && !tracking2025(state)) {
       if (s.firstTermHolder && !s.retiring) v += p === 'IND' ? 2.5 : 1.4;

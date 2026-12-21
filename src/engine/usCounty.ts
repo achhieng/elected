@@ -93,7 +93,7 @@ export function raceCounties(r: UsRace, night?: ElectionNight): CountyResult[] {
     const k = cnt[c.fips];
     // early returns from a county run a little away from where it ends up
     const wob = (h01('w' + r.id + c.fips) - 0.5) * 8 * (1 - k);
-    const d = Math.max(1, Math.min(99, sharesF[c.fips] + (k > 0 ? wob : 0)));
+    const d = Math.max(1, Math.min(99, sharesF[c.fips] + (r.local?.[c.fips] ?? 0) + (k > 0 ? wob : 0)));
     const pct: Record<string, number> = { [left]: (d * (100 - minor)) / 100, LIB: ((100 - d) * (100 - minor)) / 100, OTH: minor };
     return { c, dem2: d, pct, winner: d >= 50 ? left : 'LIB', margin: Math.abs(pct[left] - pct.LIB), shift: d - c.d24, counted: k, votes: Math.round(c.votes * scale * k) };
   });

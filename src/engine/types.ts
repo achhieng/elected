@@ -758,6 +758,8 @@ export interface GameState {
   us?: import('./usa').UsData;
   /** the United States: the statewide and presidential primaries, and the player's primary campaign */
   usPrim?: import('./usPrimary').UsPrimState;
+  /** the United States: the campaign trail, county by county (engine/usTrail.ts) */
+  usTrail?: import('./usTrail').UsTrail;
   /** earlier primary seasons (results only) */
   usPrimArchive?: import('./usPrimary').UsPrimState[];
   /** Pollygram: posts, followers, who the player follows and what they have liked */
