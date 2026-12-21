@@ -10,7 +10,15 @@ import type { GameState } from '../engine/types';
 const D = 'ALP';
 const R = 'LIB';
 export const sideName = (p: string) => (p === R ? 'Republicans' : p === 'IND' ? 'Independent' : 'Democrats');
-export const big = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : `${Math.round(n)}`);
+/** A count of votes, written out in full (5,312,480, not 5.3M). */
+export const big = (n: number) => Math.round(n).toLocaleString('en-US');
+/** Title case for a label line ("Georgia · 6,210 Votes In 2024"). */
+export const cap = (t: string) => t.replace(/(^|[\s·(\-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+/** "Heard County", "Orleans Parish": a county by its full name. */
+export const countyName = (name: string, st: string) => {
+  const n = name.replace(/,\s*[A-Z]{2}$/, '');
+  return /(County|Parish|Borough|Census Area|Municipality|City|city|District)$/.test(n) ? n.replace(/ city$/, ' City') : `${n} ${cap(countyWord(st))}`;
+};
 
 /** Tonight against last time, on one line: the dot is tonight, the tick is last time. */
 export function ShiftLine({ now, was, col, since, nowLabel, wasLabel }: { now: number; was: number; col: (p: string) => string; since: string; nowLabel: string; wasLabel: string }) {
@@ -72,12 +80,12 @@ export function CountyHover({ g, x, r, full, col }: { g: GameState; x: CountyRes
   return (
     <>
       <div className="usc-hh">
-        <div><h4>{x.c.name.replace(/,\s*[A-Z]{2}$/, '')}</h4><small>{US_STATE_NAMES[x.c.st]} · {countyWord(x.c.st)}{COUNTIES_BY_STATE[x.c.st] ? ` · ${big(x.c.votes)} voters in 2024` : ''}</small></div>
-        <b style={{ color: on ? col(x.winner) : undefined }}>{on ? `${Math.round(x.counted * 100)}% in` : 'No votes yet'}</b>
+        <div><h4>{countyName(x.c.name, x.c.st)}</h4><small>{US_STATE_NAMES[x.c.st]}{COUNTIES_BY_STATE[x.c.st] ? ` · ${big(x.c.votes)} Votes In 2024` : ''}</small></div>
+        <b style={{ color: on ? col(x.winner) : undefined }}>{on ? `${Math.round(x.counted * 100)}% In` : 'No Votes Yet'}</b>
       </div>
       <Bars rows={rows} />
       {full && on && <ShiftLine now={m} was={(x.c.d24 - 50) * 2} col={col} since="2024" nowLabel={lead(m)} wasLabel={lead((x.c.d24 - 50) * 2, 'Harris', 'Trump')} />}
-      {full && <p className="usc-note">{on ? `${x.votes.toLocaleString()} votes counted` : 'Awaiting the first returns'} · 2020: {lead((x.c.d20 - 50) * 2, 'Biden', 'Trump')}</p>}
+      {full && <p className="usc-note">{on ? `${x.votes.toLocaleString('en-US')} votes counted` : 'Awaiting the first returns'} · 2020: {lead((x.c.d20 - 50) * 2, 'Biden', 'Trump')}</p>}
     </>
   );
 }

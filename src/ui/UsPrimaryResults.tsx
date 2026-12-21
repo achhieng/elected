@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { US_STATES, US_STATE_NAMES } from '../data/us';
 import { SEAT_BY_ID } from '../engine/model';
 import { fmtDate } from '../engine/setup';
-import { dsaEndorsed, factionLabel, CAND_COLORS, type UsPrimState, type UsPRace, type UsPResult } from '../engine/usPrimary';
+import { dsaEndorsed, factionLabel, candShade, type UsPrimState, type UsPRace, type UsPResult } from '../engine/usPrimary';
 import { seasonsOf, type PrimaryRace } from '../engine/primaries';
 import { CandCards, DistrictMap, PresPrimaryMap } from './UsPrimaryCards';
 import { partyColor } from './common';
@@ -35,7 +35,7 @@ export function houseAsRace(g: GameState, pr: PrimaryRace): { r: UsPRace; res?: 
     name: pr.name,
     date: pr.date ?? '',
     polls: [],
-    cands: pr.cands.map((c, i) => ({ id: c.id, name: c.name, party: pr.party, faction: c.faction, color: CAND_COLORS[i % CAND_COLORS.length], q: 5, money: 0, ads: 0, field: 0, momentum: 0, endorse: dsaEndorsed(g).includes(c.id) ? ['dsa'] : [], x: 0, ...(c.inc ? { inc: 1 as const } : {}), ...(c.id === g.player.personId ? { player: 1 as const } : {}) })),
+    cands: pr.cands.map((c, i) => ({ id: c.id, name: c.name, party: pr.party, faction: c.faction, color: candShade(pr.party, i, g.parties[pr.party]?.color), q: 5, money: 0, ads: 0, field: 0, momentum: 0, endorse: dsaEndorsed(g).includes(c.id) ? ['dsa'] : [], x: 0, ...(c.inc ? { inc: 1 as const } : {}), ...(c.id === g.player.personId ? { player: 1 as const } : {}) })),
   };
   const res: UsPResult | undefined = pr.rounds?.length ? { votes: first, pct: Object.fromEntries(Object.entries(first).map(([k, v]) => [k, (v / tot) * 100])), turnout: pr.turnout ?? tot, by: { [pr.seatId ?? 'x']: Object.fromEntries(Object.entries(first).map(([k, v]) => [k, (v / tot) * 100])) } } : undefined;
   return { r, res };

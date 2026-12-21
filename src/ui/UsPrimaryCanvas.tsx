@@ -2,15 +2,19 @@
 // candidate in the colour of their own campaign (the colour their card, their counties and the
 // Elected Times results page use). The states voting for President, a state's counties for a
 // Senate or Governor primary, the districts for House primaries.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSticky } from './useSticky';
 import { Avatar } from './Avatar';
 import { LogoMark } from './Logo';
 import { partyColor } from './common';
 import { mixHex } from './UsCountyMap';
 import { revealed } from './UsPrimaryCards';
-import { UsCanvasMap, type HoverAt, type Layer } from './UsBase';
-import { timing, revealOf, calledOf, leaderOf, clockText, type NightItem } from './UsPrimaryNight';
+import { UsCanvasMap, UsStateHouseMap, Gauge, Hatches, type HoverAt, type Layer } from './UsBase';
+import { SideBySide, Watch, type MoreItem, type SideCol } from '../screens/UsCanvasMore';
+import { countyName } from './UsHover';
+import { geoFor } from '../data/geo';
+import { JUR, US_STATE_CODE } from '../engine/jur';
+import { timing, revealOf, calledOf, leaderOf, clockText, nomState, type NightItem } from './UsPrimaryNight';
 import { primaryCounties } from '../engine/usCounty';
 import { delegatesIn, delegatesTotal, type UsPCand } from '../engine/usPrimary';
 import { COUNTIES_BY_STATE, countyWord } from '../data/usCounties';
@@ -23,10 +27,18 @@ const D = 'ALP';
 const WING: Record<string, number> = { dsa: 1.2, prog: 0.9, mod: -0.2, cons: -0.8, maga: -0.6 };
 const wingOf = (party: string, f: string) => (party === 'LIB' ? (f === 'mod' ? 0.9 : f === 'cons' ? 0.3 : -0.6) : WING[f] ?? 0);
 const last = (n: string) => n.split(' ').slice(-1)[0];
-/** "Florida Florida's 18th" is "Florida's 18th" */
-const tidy = (l: string) => l.replace(/^([A-Z][A-Za-z .]+?) \1(?=['’]s)/, '$1');
+/** "Florida Florida's 18th" is "Florida's 18th", "Arkansas Arkansas House District 70" is "Arkansas House District 70" */
+const tidy = (l: string) => l.replace(/^([A-Z][A-Za-z .]+?) \1(?=['’]s|\s)/, '$1');
 const first = (n: string) => n.split(' ').slice(0, -1).join(' ');
-const big = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : `${Math.round(n)}`);
+const big = (n: number) => Math.round(n).toLocaleString('en-US');
+const phi = (z: number) => {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp((-z * z) / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+};
+/** "ga-12" as GA-12, should a district ever have no name to show */
+const idLabel = (id: string) => id.replace(/^([a-z]{2})-h?(\d+)$/, (_, a: string, b: string) => `${a.toUpperCase()}-${b.padStart(2, '0')}`);
 
 export function UsPrimaryCanvas({
   g, title, items, list, ordered, focus, t, live, pty, off, offices, parties, setOffice, setParty, setSel, theme, setTheme, speed, setSpeed, setT, onWeb, done, offLabel,
@@ -62,6 +74,9 @@ export function UsPrimaryCanvas({
   const [hover, setHover] = useState<HoverAt | null>(null);
   const [lastSpeed, setLastSpeed] = useState(5);
   const [more, setMore] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  // a state's own primaries: its lower house on the state's map, the Governor's on its counties
+  const stateMode = JUR.id === 'usst';
   const tick = Math.round(t * 250);
   const pres = off === 'president';
   // the state on screen: a state opened by hand, else (off the presidential map) the race in focus
@@ -118,10 +133,15 @@ export function UsPrimaryCanvas({
   const fillSeat = (id: string) => {
     const it = bySeat.get(id);
     if (!it) return undefined;
-    if (revealOf(it, t) <= 0 || !it.res) return dark ? '#444b48' : '#e2dfd8';
-    const L = leaderOf(it, t);
-    return shade(L.c?.color ?? '#8a8f98', it.r.cands.length < 2 ? 30 : L.lead, calledOf(it, t));
+    // a district is the party's colour, by how its primary came out: no candidate's shade means the same thing in two districts
+    const col = partyColor(g, pty);
+    const stt = nomState(it, t);
+    if (stt === 'wait') return dark ? '#444b48' : '#e2dfd8';
+    if (stt === 'beat') return `url(#usc-h-${pty === D ? 'D' : 'R'})`;
+    if (stt === 'lead') return shade(col, leaderOf(it, t).lead, false);
+    return stt === 'inc' ? col : mixHex(blankTint, col, 0.6);
   };
+  const hatch = <Hatches colors={{ D: partyColor(g, D), R: partyColor(g, 'LIB') }} />;
   const layer: Layer = off === 'house' ? 'districts' : st ? 'counties' : 'states';
 
   // ---------------------------------------------------------------- the left column: the candidates
@@ -152,7 +172,7 @@ export function UsPrimaryCanvas({
       if (pres) {
         it = cur;
         const x = presState(hover.id);
-        subt = `${pty === D ? 'Democratic' : 'Republican'} primary · ${delegatesIn(pty, hover.id)} delegates`;
+        subt = `${pty === D ? 'Democratic' : 'Republican'} Primary · ${delegatesIn(pty, hover.id)} Delegates`;
         lines = x?.rows ?? [];
         foot = x ? 'Click for the counties' : (cur?.states ?? []).includes(hover.id) ? 'No results yet' : 'Not voting tonight';
       } else {
@@ -167,16 +187,16 @@ export function UsPrimaryCanvas({
       const c = (COUNTIES_BY_STATE[st ?? ''] ?? []).find((y) => y.fips === hover.id);
       if (!c) return null;
       it = stateIt;
-      name = c.name.replace(/,\s*[A-Z]{2}$/, '');
-      subt = `${US_STATE_NAMES[c.st]} · ${countyWord(c.st)}`;
+      name = countyName(c.name, c.st);
+      subt = `${US_STATE_NAMES[c.st]} · ${pty === D ? 'Democratic' : 'Republican'} Primary`;
       lines = x && x.counted > 0 ? Object.entries(x.pct).sort((a, b) => b[1] - a[1]) : [];
-      foot = x && x.counted > 0 ? `${Math.round(x.counted * 100)}% in · ${x.votes.toLocaleString()} votes` : 'No votes yet';
+      foot = x && x.counted > 0 ? `${Math.round(x.counted * 100)}% in · ${x.votes.toLocaleString('en-US')} votes` : 'No votes yet';
     } else {
       it = bySeat.get(hover.id);
-      name = SEAT_BY_ID[hover.id]?.name ?? hover.id;
-      if (!it) { subt = 'No primary here tonight'; }
+      name = SEAT_BY_ID[hover.id]?.name ?? it?.label ?? idLabel(hover.id);
+      if (!it) { subt = 'No Primary Here Tonight'; }
       else {
-        subt = `${pty === D ? 'Democratic' : 'Republican'} primary`;
+        subt = `${pty === D ? 'Democratic' : 'Republican'} Primary`;
         lines = Object.entries(leaderOf(it, t).f.pct).sort((a, b) => b[1] - a[1]);
         foot = it.r.cands.length < 2 ? 'Unopposed' : `${Math.round(revealOf(it, t) * 100)}% counted${calledOf(it, t) && it.winner ? ' · called' : ''}`;
       }
@@ -208,14 +228,40 @@ export function UsPrimaryCanvas({
   const bar = (() => {
     if (pres && cur) {
       const tot = delegatesTotal(pty);
-      return { label: `${need.toLocaleString()} to clinch · ${tot.toLocaleString()} delegates`, scale: 100 / tot, segs: rows.filter((r) => (r.dels ?? 0) > 0).map((r) => ({ w: r.dels!, c: r.c.color })) };
+      return { label: `${need.toLocaleString('en-US')} to clinch · ${tot.toLocaleString('en-US')} delegates`, scale: 100 / tot, segs: rows.filter((r) => (r.dels ?? 0) > 0).map((r) => ({ w: r.dels!, c: r.c.color })) };
     }
     const votes = rows.reduce((a, r) => a + (r.votes ?? 0), 0);
     return { label: k > 0 ? `Half of ${big(votes)} votes` : 'Half of the vote', scale: 1, segs: rows.filter((r) => (r.pct ?? 0) > 0).map((r) => ({ w: r.pct!, c: r.c.color })) };
   })();
+  const gap = (lead?.pct ?? 0) - (rows[1]?.pct ?? 0);
+  const gaugeP = !cur || k <= 0 || !lead ? 0.5 : called && !runoff ? 0.99 : rows.length < 2 ? 0.99 : phi(gap / Math.max(1.5, 16 * (1 - k)));
   const playing = live && speed > 0;
   const person = (c: UsPCand) => (c.player ? g.people[g.player.personId] : Object.values(g.people).find((p) => `${p.first} ${p.last}` === c.name));
   const pc = partyColor(g, pty);
+  const side = (r: (typeof rows)[number], top1: boolean): SideCol => {
+    const p = person(r.c);
+    return {
+      kick: <b>{r.c.inc ? 'Incumbent' : pty === D ? 'Democratic Primary' : 'Republican Primary'}</b>,
+      name: <>{first(r.c.name)} <b>{last(r.c.name)}</b></>,
+      big: pres ? <b className="usc-big num">{r.dels ?? 0}<small>DELEGATES</small></b> : <b className="usc-big num">{(r.pct ?? 0).toFixed(1)}<i>%</i></b>,
+      n2: pres ? <span className="usc-n2"><b className="num">{(r.pct ?? 0).toFixed(1)}<i>%</i></b></span> : undefined,
+      sub: r.votes === undefined ? 'No votes yet' : `${Math.round(r.votes).toLocaleString('en-US')} votes`,
+      col: r.c.color,
+      avatar: p ? <Avatar spec={p.avatar} party={r.c.color} size={210} rounded={0} bare /> : <span className="usc-glyph">{last(r.c.name)[0]}</span>,
+      won: top1 && called && !runoff,
+      fill: pres ? (r.dels ?? 0) / Math.max(1, need) : (r.pct ?? 0) / 100,
+    };
+  };
+  const watch: MoreItem[] = contests.map((x) => {
+    const f = leaderOf(x, t);
+    const order = Object.entries(f.f.pct).sort((a, b) => b[1] - a[1]);
+    const on = revealOf(x, t) > 0 && order.length > 0;
+    const c1 = x.r.cands.find((c) => c.id === order[0]?.[0]);
+    const c2 = x.r.cands.find((c) => c.id === order[1]?.[0]);
+    const done2 = calledOf(x, t) && !!x.winner;
+    const inc = x.r.cands.find((c) => c.inc);
+    return { id: x.key, name: tidy(x.label), code: x.st, w: 1, m: on ? f.lead : undefined, was: 0, counted: revealOf(x, t), called: done2, lead: on ? 'L' : undefined, flip: done2 && !!inc && x.winner !== inc.id, lPct: on ? order[0][1] : undefined, rPct: on ? order[1]?.[1] ?? 0 : undefined, lName: last(c1?.name ?? '–'), rName: last(c2?.name ?? '–'), st: x.office !== 'house' && x.st !== 'US' ? x.st : undefined, pick: () => { setSel(x.key); setOpen(x.office === 'house' ? null : x.st); root.current?.scrollTo({ top: 0, behavior: 'smooth' }); } };
+  });
   const top = rows.slice(0, more ? 12 : 5);
   const rest = more ? [] : rows.slice(5);
   let extra: ReactNode = null;
@@ -227,7 +273,8 @@ export function UsPrimaryCanvas({
     </div>
   );
   return (
-    <div className={`usc usp ${theme}`} data-noloc>
+    <div className={`usc usp ${theme}`} data-noloc ref={root}>
+     <div className="usc-screen">
       <header className="usc-top">
         <div className="usc-brand">
           <LogoMark size={34} />
@@ -255,12 +302,13 @@ export function UsPrimaryCanvas({
       <div className="usc-body">
         <aside className="usc-left">
           <div className="usc-head usp-head">
+            <Gauge p={gaugeP} left={lead?.c.color ?? pc} right={rows[1]?.c.color ?? (dark ? '#59605d' : '#b9b4aa')} dark={dark} size={150} />
             <div className="usc-headline">
-              <small className="usc-kick"><b style={{ color: pc }}>{pty === D ? 'Democratic' : 'Republican'} primary</b>{cur?.runoffNight ? ' · runoff' : ''}</small>
+              <small className="usc-kick"><b style={{ color: pc }}>{pty === D ? 'Democratic' : 'Republican'} Primary</b>{cur?.runoffNight ? ' · Runoff' : ''}</small>
               <h2 className="usp-race">{cur ? (pres ? `President: ${(cur.states ?? []).length} contest${(cur.states ?? []).length === 1 ? '' : 's'} tonight` : tidy(cur.label)) : offLabel(off)}</h2>
               <h2>{head}</h2>
               <i className="usc-inbar"><i style={{ width: `${k * 100}%` }} /></i>
-              <small className="num">{Math.round(k * 100)}% in{pres ? ` · ${need.toLocaleString()} delegates to clinch` : ''}</small>
+              <small className="num">{Math.round(k * 100)}% in{pres ? ` · ${need.toLocaleString('en-US')} delegates to clinch` : ''}</small>
             </div>
           </div>
           {top.map((r, i) => {
@@ -281,7 +329,7 @@ export function UsPrimaryCanvas({
                       <b className="usc-big num">{r.pct === undefined ? '0.0' : r.pct.toFixed(1)}<i>%</i></b>
                     )}
                   </div>
-                  <small className="usc-votes num">{r.votes === undefined ? 'no votes yet' : `${Math.round(r.votes).toLocaleString()} votes`}{r.c.inc ? ' · incumbent' : ''}</small>
+                  <small className="usc-votes num">{r.votes === undefined ? 'no votes yet' : `${Math.round(r.votes).toLocaleString('en-US')} votes`}{r.c.inc ? ' · incumbent' : ''}</small>
                 </div>
                 <div className="usc-sbar"><i style={{ width: `${pres ? Math.min(100, ((r.dels ?? 0) / Math.max(1, need)) * 100) : Math.min(100, (r.pct ?? 0) * 1.6)}%` }} /></div>
               </div>
@@ -289,6 +337,7 @@ export function UsPrimaryCanvas({
           })}
           {extra}
           {rows.length > 5 && <button className="usc-more" onClick={() => setMore(!more)}>{more ? 'Fewer ↑' : 'Full line-up ↓'}</button>}
+          <button className="usc-more" onClick={() => root.current?.querySelector('#usm-sbs')?.scrollIntoView({ behavior: 'smooth' })}>Side by side ↓</button>
           {off !== 'president' && ordered.length > 1 && (
             <div className="usp-races">
               <small className="usc-kick">Tonight's {offLabel(off)} primaries</small>
@@ -307,13 +356,26 @@ export function UsPrimaryCanvas({
           )}
         </aside>
         <main className="usc-main">
-          {(st || (off === 'house' && open)) && (
+          {(st || (off === 'house' && (open || stateMode))) && (
             <div className="usc-crumb">
-              <button onClick={() => { setOpen(null); if (!pres && off !== 'house') setSel(null); setHover(null); }} disabled={!pres && off !== 'house' && list.length < 2}>‹ National map</button>
-              <h2><b>{US_STATE_NAMES[(st ?? open)!]}</b> {offLabel(off)}</h2>
-              <small>{pty === D ? 'Democratic' : 'Republican'} primary{pres && st ? ` · ${delegatesIn(pty, st)} delegates` : ''}</small>
+              {!stateMode && <button onClick={() => { setOpen(null); if (!pres && off !== 'house') setSel(null); setHover(null); }} disabled={!pres && off !== 'house' && list.length < 2}>‹ National map</button>}
+              <h2><b>{US_STATE_NAMES[stateMode ? US_STATE_CODE : (st ?? open)!]}</b> {offLabel(off)}</h2>
+              <small>{pty === D ? 'Democratic' : 'Republican'} Primary{pres && st ? ` · ${delegatesIn(pty, st)} Delegates` : ''}</small>
             </div>
           )}
+          {stateMode && off === 'house' ? (
+            <UsStateHouseMap
+              dark={dark}
+              geo={geoFor('usst')}
+              fillSeat={fillSeat}
+              version={`${off}|${pty}|${tick}|${cur?.key ?? ''}`}
+              mark={cur?.r.seatId}
+              defs={hatch}
+              onHover={setHover}
+              onPick={(_, id) => { setHover(null); const it = bySeat.get(id); if (it) setSel(it.key); }}
+              overlay={card}
+            />
+          ) : (
           <UsCanvasMap
             dark={dark}
             st={off === 'house' ? open : st}
@@ -323,6 +385,7 @@ export function UsPrimaryCanvas({
             fillCounty={fillCounty}
             fillSeat={fillSeat}
             labelOn={(code) => (pres ? !!presState(code) : !!byState.get(code) && revealOf(byState.get(code)!, t) > 0)}
+            defs={hatch}
             version={`${off}|${pty}|${tick}|${cur?.key ?? ''}`}
             onHover={setHover}
             onPick={(kind, id) => {
@@ -339,6 +402,7 @@ export function UsPrimaryCanvas({
             }}
             overlay={card}
           />
+          )}
         </main>
       </div>
 
@@ -371,8 +435,18 @@ export function UsPrimaryCanvas({
       <p className="usc-legend">
         {layer === 'counties'
           ? `Each ${countyWord(st ?? '')} in the colour of the candidate ahead there, deeper the wider the lead. Every candidate keeps one colour all night, here and on the results page.`
-          : `Each ${layer === 'states' ? 'state' : 'district'} in the colour of the candidate ahead: a light tint while it counts, solid once it is called. Click a ${layer === 'states' ? 'state for its counties' : 'district to follow its race'}.`}
+          : layer === 'districts'
+            ? `Districts in the party's colour: solid, the sitting member renominated; lighter, a new nominee; hatched, the sitting member beaten; pale, still counting. Click one to follow it.`
+            : `Each state in the colour of the candidate ahead: a light tint while it counts, solid once it is called. Click a state for its counties.`}
       </p>
+     </div>
+      {cur && (
+        <div className="usm">
+          <button className="usm-up" onClick={() => root.current?.scrollTo({ top: 0, behavior: 'smooth' })}>↑ Map</button>
+          {rows.length > 1 && <SideBySide left={side(rows[0], true)} right={side(rows[1], false)} p={gaugeP} lCol={rows[0].c.color} rCol={rows[1].c.color} dark={dark} headline={head} sub={`${Math.round(k * 100)}% in${rows.length > 2 ? ` · ${rows.length - 2} more in the field` : ''}`} post={bar.label} share={pres ? [((rows[0].dels ?? 0) / Math.max(1, delegatesTotal(pty))) * 100, ((rows[1].dels ?? 0) / Math.max(1, delegatesTotal(pty))) * 100] : [rows[0].pct ?? 0, rows[1].pct ?? 0]} />}
+          {!pres && watch.length > 1 && <Watch items={watch} title={<>Primaries to <b>watch</b></>} lede="Sitting members beaten first, then the closest as counted." lCol={pc} rCol={mixHex(dark ? '#1b1f1e' : '#ffffff', pc, 0.45)} oCol={pc} flipWord="Incumbent Beaten" heldWord="Called" />}
+        </div>
+      )}
     </div>
   );
 }

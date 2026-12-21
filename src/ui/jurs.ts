@@ -1,5 +1,6 @@
 // Names, colours and offices for each parliament, as the interface shows them.
-import { JUR_IDS, isJur, type JurId } from '../engine/jur';
+import { JUR_IDS, isJur, JUR_TAG, NEWS_TAG, type JurId } from '../engine/jur';
+import { US_STATE_NAMES } from '../data/us';
 
 export type Jur = JurId;
 export const JUR_ORDER: Jur[] = [...JUR_IDS];
@@ -23,3 +24,12 @@ export const LOWER: Record<Jur, string> = {
   tas: 'House of Assembly', act: 'Legislative Assembly', nt: 'Legislative Assembly', nz: 'House of Representatives', us: 'House of Representatives', usst: 'House of Representatives', ca: 'House of Commons', caprov: 'Legislative Assembly', no: 'Storting', se: 'Riksdag', dk: 'Folketing', fi: 'Eduskunta', kh: 'National Assembly',
 };
 export const asJur = (x: unknown): Jur => (isJur(x) ? x : 'federal');
+
+/** A state game is named for its state everywhere a parliament is named: "Arkansas" and "AR", not "US State". */
+export function nameUsState(code: string) {
+  const name = US_STATE_NAMES[code] ?? code;
+  JUR_NAME.usst = name;
+  JUR_SHORT.usst = code;
+  JUR_TAG.usst = name;
+  NEWS_TAG.usst = name.toUpperCase();
+}

@@ -32,6 +32,7 @@ import { fullName } from '../engine/people';
 import { preselFill, PreselStrip, PreselTip } from './Primaries';
 
 const MODE_ICON: Record<string, string> = { presel: 'vote', party: 'flag', margin: 'margin', projected: 'chart', partyvote: 'vote', swing: 'swing', campaign: 'megaphone', yourParty: 'target', renters: 'house', age: 'age', overseas: 'globe' };
+const PRESEL_TIP_US = 'Primary elections: each party’s primary in each district, in the party’s colour. Solid: the sitting member ahead or renominated; lighter: an open seat; dark: the sitting member behind or beaten. Pale: unopposed.';
 const MODE_TIP: Record<string, string> = {
   party: 'Who holds each seat now.',
   margin: 'How safe each seat is: the paler, the more marginal.',
@@ -229,7 +230,7 @@ export function MapArea() {
           {(JUR.mmp ? MMP_MODES : JUR.noTpp ? MODES.filter((x) => x.id !== 'swing') : MODES).map((m, i) => {
             const on = m.id === 'renters' ? isDemo(mode) : mode === m.id;
             return (
-              <button key={m.id} className={`mm-btn ${on ? 'on' : ''}`} onClick={() => setMode(m.id === 'renters' ? (isDemo(mode) ? mode : lastDemo) : m.id)} aria-pressed={on} aria-label={m.name} data-tip-title={m.name} data-tip={m.id === 'renters' ? 'The people of each seat: renters, age, birthplace, degrees, income and jobs.' : MODE_TIP[m.id]} data-tip-key={m.id === 'presel' ? `${i + 1} · P` : i < 9 ? String(i + 1) : undefined}>
+              <button key={m.id} className={`mm-btn ${on ? 'on' : ''}`} onClick={() => setMode(m.id === 'renters' ? (isDemo(mode) ? mode : lastDemo) : m.id)} aria-pressed={on} aria-label={m.name} data-tip-title={m.id === 'presel' && JUR.presidential ? 'Primary Elections' : m.name} data-tip={m.id === 'renters' ? 'The people of each seat: renters, age, birthplace, degrees, income and jobs.' : m.id === 'presel' && JUR.presidential ? PRESEL_TIP_US : MODE_TIP[m.id]} data-tip-key={m.id === 'presel' ? `${i + 1} · P` : i < 9 ? String(i + 1) : undefined}>
                 <Glyph name={m.id === 'renters' ? 'people' : MODE_ICON[m.id]} size={15} />
               </button>
             );

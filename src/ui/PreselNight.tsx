@@ -24,6 +24,14 @@ import { JUR_NAME } from './jurs';
 import { protegeIds } from '../engine/helpers';
 import { candAvatar, resultLine, type PrimaryRace, type PrimarySeason } from '../engine/primaries';
 import { nightOf, facColor, type World } from './Primaries';
+import { candShade } from '../engine/usPrimary';
+import { US_STATE_NAMES } from '../data/us';
+import { US_STATE_CODE } from '../engine/jur';
+
+/** America: a primary is not a contest of factions. The page counts sitting members renominated and new
+ *  nominees, each candidate is a shade of the party's own colour, and the words are a primary's. */
+const isUs = (jur: string) => jur === 'us' || jur === 'usst';
+const usParty = (p: string, short?: string) => (p === 'ALP' ? 'Democratic' : p === 'LIB' ? 'Republican' : short ?? p);
 
 const h01 = (t: string) => {
   let h = 2166136261;
@@ -38,6 +46,7 @@ const partiesIn = (races: PrimaryRace[]) => [...new Set(races.map((r) => r.party
 export const revealOf = (r: PrimaryRace, t: number) => (contested(r) ? Math.max(0, Math.min(1, (t - h01(r.id) * 0.62) / 0.36)) : 1);
 
 interface View {
+  us: boolean;
   g2: GameState;
   seats: TSeat[];
   map: Record<string, TSeat>;
@@ -55,19 +64,27 @@ interface View {
 /** The night as election-night data for one party's seat ballots, at time t. */
 function buildView(w: GameState, season: PrimarySeason, party: string, t: number): View {
   const P = w.parties[party];
-  const facs = (P?.factions ?? []).map((f) => ({ id: f.id, name: f.name, color: f.color ?? '#8a8f98', share: f.share ?? 0 }));
+  const us = isUs(season.jur);
+  const pcol = P?.color ?? '#6b7280';
+  const facs = us
+    ? [{ id: 'inc', name: 'Sitting Members', color: pcol, share: 0 }, { id: 'new', name: 'New Nominees', color: mixHex(pcol, '#ffffff', 0.5), share: 0 }]
+    : (P?.factions ?? []).map((f) => ({ id: f.id, name: f.name, color: f.color ?? '#8a8f98', share: f.share ?? 0 }));
   const facOf = (id: string) => facs.find((f) => f.id === id);
+  /** what a candidate counts as on the page: their faction, or in America whether they hold the seat */
+  const kindOf = (c: { faction: string; inc?: unknown }) => (us ? (c.inc ? 'inc' : 'new') : c.faction);
   const year = Number(season.date.slice(0, 4));
   const races = season.races.filter((r) => r.kind === 'seat' && r.party === party);
   // a candidate is a "party" of the results table; a faction is a "party" of the map
   const parties: Record<string, Party> = { ...w.parties };
   const people: Record<string, Person> = { ...w.people };
   const facParty = (id: string, name: string, color: string, abbr: string) => ({ id, name, short: name, color, custom: true, abbr, bloc: 'other', factions: [] }) as unknown as Party;
-  for (const f of facs) parties[f.id] = facParty(f.id, f.name, f.color, factionAbbr(w, party, f.id));
+  for (const f of facs) parties[f.id] = facParty(f.id, f.name, f.color, us ? (f.id === 'inc' ? 'INC' : 'NEW') : factionAbbr(w, party, f.id));
   for (const r of races)
-    for (const c of r.cands) {
-      const f = facOf(c.faction);
-      parties[c.id] = facParty(c.id, f?.name ?? 'Unaligned', f?.color ?? '#8a8f98', factionAbbr(w, party, c.faction));
+    for (const [ci, c] of r.cands.entries()) {
+      const f = facOf(kindOf(c));
+      parties[c.id] = us
+        ? facParty(c.id, c.inc ? 'Incumbent' : r.cands.some((y) => y.inc) ? 'Challenger' : 'Candidate', candShade(party, ci, pcol), (c.name.split(' ').slice(-1)[0] ?? '').slice(0, 3).toUpperCase())
+        : facParty(c.id, f?.name ?? 'Unaligned', f?.color ?? '#8a8f98', factionAbbr(w, party, c.faction));
       if (!people[c.id]) {
         const [first, ...rest] = c.name.split(' ');
         people[c.id] = { id: c.id, first, last: rest.join(' '), gender: c.g, born: c.born ?? year - 45, avatar: candAvatar(w.people, c, year), party, faction: c.faction, history: [], alive: true } as unknown as Person;
@@ -89,7 +106,7 @@ function buildView(w: GameState, season: PrimarySeason, party: string, t: number
     const fp = r.rounds?.[0] ?? {};
     const inc = r.cands.find((c) => c.inc);
     const prevRace = prev?.races.find((y) => y.kind === 'seat' && y.seatId === r.seatId && y.party === party);
-    const prevFac = inc?.faction ?? prevRace?.cands.find((c) => c.id === prevRace.order?.[0])?.faction;
+    const prevFac = us ? (inc ? 'inc' : undefined) : inc?.faction ?? prevRace?.cands.find((c) => c.id === prevRace.order?.[0])?.faction;
     let cands: TCand[];
     if (!contested(r)) cands = r.cands.map((c) => ({ party: c.id, personId: c.id, votes: Math.round(fp[c.id] ?? 0), pct: 100 }));
     else {
@@ -101,7 +118,7 @@ function buildView(w: GameState, season: PrimarySeason, party: string, t: number
       const sum = raw.reduce((a, x) => a + x.v, 0) || 1;
       cands = raw.map(({ c, v }) => ({ party: c.id, personId: c.id, votes: v, pct: (v / sum) * 100 })).sort((a, b) => b.votes - a.votes);
       for (const c of r.cands) {
-        votes[c.faction] = (votes[c.faction] ?? 0) + (raw.find((x) => x.c.id === c.id)?.v ?? 0);
+        votes[kindOf(c)] = (votes[kindOf(c)] ?? 0) + (raw.find((x) => x.c.id === c.id)?.v ?? 0);
         full += fp[c.id] ?? 0;
       }
       total += raw.reduce((a, x) => a + x.v, 0);
@@ -117,7 +134,8 @@ function buildView(w: GameState, season: PrimarySeason, party: string, t: number
     }
     const status: TSeat['status'] = !contested(r) ? 'won' : k <= 0 ? 'awaiting' : k >= 1 ? 'called' : k > 0.75 && Math.abs((tcp[0]?.pct ?? cands[0]?.pct ?? 50) - (tcp[1]?.pct ?? cands[1]?.pct ?? 50)) > 12 ? 'likely' : 'leading';
     const winner = status === 'awaiting' ? undefined : k >= 1 || !contested(r) ? r.order?.[0] : tcp[0]?.party ?? cands[0]?.party;
-    const wFac = r.cands.find((c) => c.id === winner)?.faction;
+    const wCand = r.cands.find((c) => c.id === winner);
+    const wFac = wCand ? kindOf(wCand) : undefined;
     const flip = !!winner && !!prevFac && !!wFac && wFac !== prevFac;
     const lead = tcp.length >= 2 ? tcp[0].pct - 50 : cands.length >= 2 ? (cands[0].pct - cands[1].pct) / 2 : 50;
     const roundsT = rounds.map((counts, i) => ({ counts, excluded: i + 1 < rounds.length ? Object.keys(counts).find((x) => !(x in rounds[i + 1])) : undefined }));
@@ -144,13 +162,13 @@ function buildView(w: GameState, season: PrimarySeason, party: string, t: number
       if (status === 'called' || status === 'won') won[wFac] = (won[wFac] ?? 0) + 1;
       ahead[wFac] = (ahead[wFac] ?? 0) + 1;
     }
-    map[r.seatId!] = { ...s, winner: wFac, prev: prevFac ?? wFac ?? '', cands: cands.map((c) => ({ ...c, party: r.cands.find((x) => x.id === c.party)?.faction ?? c.party })) };
+    map[r.seatId!] = { ...s, winner: wFac, prev: prevFac ?? wFac ?? '', cands: cands.map((c) => { const rc = r.cands.find((x) => x.id === c.party); return { ...c, party: rc ? kindOf(rc) : c.party }; }) };
     if (contested(r) && k >= 1) {
       const f = facOf(wFac ?? '');
       const pf = facOf(prevFac ?? '');
       const wName = r.cands.find((c) => c.id === winner)?.name ?? '';
       const ab = factionAbbr(w, party, wFac ?? '');
-      calls.push({ at: h01(r.id) * 0.62 + 0.36, seatId: r.seatId!, fac: wFac ?? '', gain: flip, text: `${ab} ${flip ? 'GAIN' : 'HOLD'} · ${r.name}: ${wName}${flip && pf ? `, taking it from ${pf.name}` : ''}${inc && inc.id !== winner ? `, defeating sitting member ${inc.name}` : ''}` });
+      calls.push({ at: h01(r.id) * 0.62 + 0.36, seatId: r.seatId!, fac: wFac ?? '', gain: flip, text: us ? `${flip ? 'NEW GAIN' : 'INC HOLD'} · ${r.name}: ${wName} ${inc && inc.id !== winner ? `defeats the sitting member, ${inc.name}` : inc ? 'is renominated' : 'wins the nomination'}` : `${ab} ${flip ? 'GAIN' : 'HOLD'} · ${r.name}: ${wName}${flip && pf ? `, taking it from ${pf.name}` : ''}${inc && inc.id !== winner ? `, defeating sitting member ${inc.name}` : ''}` });
     }
   }
   calls.sort((a, b) => b.at - a.at);
@@ -161,12 +179,12 @@ function buildView(w: GameState, season: PrimarySeason, party: string, t: number
     for (const r of prev.races.filter((y) => y.kind === 'seat' && y.party === party && contested(y)))
       for (const c of r.cands) {
         const v = r.rounds?.[0]?.[c.id] ?? 0;
-        pv[c.faction] = (pv[c.faction] ?? 0) + v;
+        pv[kindOf(c)] = (pv[kindOf(c)] ?? 0) + v;
         pt += v;
       }
     if (pt) prevShare = Object.fromEntries(Object.entries(pv).map(([f, v]) => [f, (v / pt) * 100]));
   }
-  return { g2, seats, map, facs: facs.filter((f) => races.some((r) => r.cands.some((c) => c.faction === f.id))), won, ahead, votes, total, counted: full ? (total / full) * 100 : 100, prevShare, prevYear: prev ? Number(prev.date.slice(0, 4)) : undefined, calls };
+  return { us, g2, seats, map, facs: facs.filter((f) => races.some((r) => r.cands.some((c) => kindOf(c) === f.id))), won, ahead, votes, total, counted: full ? (total / full) * 100 : 100, prevShare, prevYear: prev ? Number(prev.date.slice(0, 4)) : undefined, calls };
 }
 
 const abbrOf = (name: string) => name.split(' ').map((x) => x[0]).join('').toUpperCase().slice(0, 3);
@@ -208,13 +226,16 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
     return (
       <div className="tt-screen tt-overlay">
         <div className="tt-closebar"><span className="grow" /><button className="btn sm" onClick={onClose}>Close <Glyph name="close" size={14} /></button></div>
-        <div className="tt"><main className="tt-main"><h2 className="tt-h1">Pre-Selections</h2><p className="tt-dek">No pre-selection ballots have been counted yet.</p></main></div>
+        <div className="tt"><main className="tt-main"><h2 className="tt-h1">{JUR.presidential ? 'Primary Elections' : 'Pre-Selections'}</h2><p className="tt-dek">{JUR.presidential ? 'No primaries have been counted yet.' : 'No pre-selection ballots have been counted yet.'}</p></main></div>
       </div>
     );
   }
   const { w, season } = x;
   const P = w.parties[pty];
-  const jurName = x.jur === 'federal' ? 'Federal' : x.jur === 'nz' ? 'New Zealand' : JUR_NAME[x.jur] ?? x.jur;
+  const us = isUs(x.jur);
+  const usPlace = x.jur === 'usst' ? US_STATE_NAMES[US_STATE_CODE] ?? 'State' : 'United States';
+  const jurName = us ? usPlace : x.jur === 'federal' ? 'Federal' : x.jur === 'nz' ? 'New Zealand' : JUR_NAME[x.jur] ?? x.jur;
+  const beaten = v.seats.filter((s2) => s2.member && (s2.status === 'called' || s2.status === 'won') && s2.winner && s2.winner !== s2.member).length;
   const upperName = x.jur === 'federal' ? 'Senate' : 'Legislative Council';
   const ids = [g.player.personId, ...protegeIds(g)];
   const n = v.seats.length;
@@ -246,8 +267,8 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
             );
             return (
               <span key={y.season.id} className="pn-jt-grp">
-                <b>{fed ? 'Federal' : y.jur === 'nz' ? 'New Zealand' : `${JUR_NAME[y.jur] ?? y.jur} (State)`}</b>
-                {tab('house', fed ? 'House of Representatives' : J?.house ?? 'Legislative Assembly')}
+                <b>{y.jur === 'us' ? 'United States' : y.jur === 'usst' ? US_STATE_NAMES[US_STATE_CODE] ?? 'State' : fed ? 'Federal' : y.jur === 'nz' ? 'New Zealand' : `${JUR_NAME[y.jur] ?? y.jur} (State)`}</b>
+                {tab('house', y.jur === 'us' ? 'U.S. House' : fed ? 'House of Representatives' : J?.house ?? 'Legislative Assembly')}
                 {up && tab('upper', fed ? 'Senate' : J?.upper ?? 'Legislative Council')}
               </span>
             );
@@ -259,7 +280,7 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
       <div className="tt" {...(x.jur !== JUR.id ? { 'data-noloc': '' } : {})}>
         <header className="tt-mast">
           <div className="tt-mast-row">
-            <span className="tt-sec">PRE-SELECTIONS</span>
+            <span className="tt-sec" data-noloc>{us ? 'PRIMARY ELECTIONS' : 'PRE-SELECTIONS'}</span>
             <h1 className="tt-logo">The Elected Times</h1>
             <span className="tt-date">{fmtDate(season.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
           </div>
@@ -267,7 +288,7 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
             <span className="tt-k">Party</span>
             {parties.map((p) => (
               <button key={p} className={`pn-pbtn ${p === pty ? 'on' : ''}`} style={{ ['--pc' as string]: w.parties[p]?.color } as CSSProperties} onClick={() => { setParty(p); setSel(null); }}>
-                <i className="tt-sw" style={{ background: w.parties[p]?.color }} />{w.parties[p]?.short ?? p} <small>{season.races.filter((r) => r.party === p && (chamber === 'house' ? r.kind === 'seat' : r.kind !== 'seat') && contested(r)).length}</small>
+                <i className="tt-sw" style={{ background: w.parties[p]?.color }} />{us ? usParty(p, w.parties[p]?.short) : w.parties[p]?.short ?? p} <small>{season.races.filter((r) => r.party === p && (chamber === 'house' ? r.kind === 'seat' : r.kind !== 'seat') && contested(r)).length}</small>
               </button>
             ))}
             <span className="grow" />
@@ -283,29 +304,44 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
         </header>
         <main className="tt-main">
           {live ? (
-            <div className="tt-live"><span className="tt-badge">LIVE</span> {clockOf(t)} · {v.counted.toFixed(0)}% of branch votes counted</div>
+            <div className="tt-live"><span className="tt-badge">LIVE</span> {clockOf(t)} · {v.counted.toFixed(0)}% of {us ? 'the vote' : 'branch votes'} counted</div>
           ) : (
-            <div className="tt-live pn-final"><Check color="#121212" /> All ballots declared</div>
+            <div className="tt-live pn-final"><Check color="#121212" /> {us ? 'All primaries called' : 'All ballots declared'}</div>
           )}
-          {!(chamber === 'house' && selSeat) && <h2 className="tt-h1">{jurName} {P?.short ?? pty} {chamber === 'house' ? 'Pre-Selection' : `${upperName} Ticket`} Results {season.year}</h2>}
+          {!(chamber === 'house' && selSeat) && (us
+            ? <h2 className="tt-h1" data-noloc>{jurName} {usParty(pty, P?.short)} Primary Election Results {season.year}</h2>
+            : <h2 className="tt-h1">{jurName} {P?.short ?? pty} {chamber === 'house' ? 'Pre-Selection' : `${upperName} Ticket`} Results {season.year}</h2>)}
           {chamber === 'house' && selSeat ? (
             <SeatPage v={v} s={selSeat} live={live} w={w} season={season} party={pty} onMap={onMap} onBack={() => setSel(null)} onSeat={(id) => setSel(seatById(id) ? id : null)} />
           ) : chamber === 'house' ? (
             <>
-              {decided && leader && (
+              {us ? (
+                (!live || v.calls.length > 0) && (
+                  <div className="pn-winner" style={{ background: P?.color ?? '#333' }} data-noloc>
+                    <Check color={P?.color ?? '#333'} bg="#fff" /> <b>{(v.won.inc ?? 0) + (v.won.new ?? 0)} of {n}</b> {usParty(pty, P?.short)} nominations decided
+                    <span>{v.won.inc ?? 0} sitting members renominated · {beaten} beaten</span>
+                  </div>
+                )
+              ) : decided && leader && (
                 <div className="pn-winner" style={{ background: leader.color }}>
                   <Check color={leader.color} bg="#fff" /> <b>{leader.name}</b> {live ? 'has won a majority of' : 'won the most'} {P?.short ?? pty} pre-selections
                   <span>{v.won[leader.id] ?? 0} of {n} seats</span>
                 </div>
               )}
+              {us ? (
+                <p className="tt-dek" data-noloc>
+                  {usParty(pty, P?.short)} voters {live ? 'are choosing' : 'chose'} their nominees in {n} district{n === 1 ? '' : 's'}: {v.seats.filter((s) => s.cands.length > 1).length} contested primaries, {v.seats.filter((s) => s.cands.length < 2).length} unopposed. {live ? `${v.calls.length} called so far.` : beaten ? `${beaten} sitting member${beaten === 1 ? ' was' : 's were'} beaten.` : 'No sitting member was beaten.'}
+                </p>
+              ) : (
               <p className="tt-dek">
-                {P?.name ?? pty} branch members {live ? 'are choosing' : 'chose'} their candidates in {n} seats: {v.seats.filter((s) => s.cands.length > 1).length} contested, {v.seats.filter((s) => s.cands.length < 2).length} unopposed. {live ? `${v.calls.length} declared so far` : `${v.calls.filter((c) => c.gain).length} won by a different faction from last time`}{live && v.calls.filter((c) => c.gain).length ? `, ${v.calls.filter((c) => c.gain).length} gained from another faction` : ''}.
+                {P?.name ?? pty} branch members {live ? 'are choosing' : 'chose'} their candidates in {n} seats: {v.seats.filter((s) => s.cands.length > 1).length} contested, {v.seats.filter((s) => s.cands.length < 2).length} unopposed. {live ? `${v.calls.length} declared so far` : `${v.calls.filter((c) => c.gain).length} won by a different faction from last time`}.
               </p>
+              )}
               <FactionCount v={v} n={n} half={half} />
               <div className="pn-top">
                 {(onMap || geo) && (
                   <div className="pn-map">
-                    <div className="tt-k">Who leads each {P?.short ?? pty} ballot</div>
+                    <div className="tt-k" data-noloc>{us ? `Each ${usParty(pty, P?.short)} primary` : `Who leads each ${P?.short ?? pty} ballot`}</div>
                     <div className="pn-geo">
                       <GeoMap
                         geo={geo}
@@ -320,7 +356,7 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
                     </div>
                     <div className="pn-maplegend tiny">
                       {v.facs.map((f) => <span key={f.id}><i style={{ background: f.color }} />{f.name}</span>)}
-                      <span className="muted">Striped: gained from another faction · Pale: unopposed</span>
+                      <span className="muted">{us ? 'Striped: a sitting member beaten · Pale: unopposed' : 'Striped: gained from another faction · Pale: unopposed'}</span>
                     </div>
                   </div>
                 )}
@@ -328,7 +364,7 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
               </div>
               <Updates v={v} onPick={setSel} />
               <div className="pn-filter">
-                <h3 className="pn-h">Key Ballots</h3>
+                <h3 className="pn-h">{us ? 'Key Primaries' : 'Key Ballots'}</h3>
                 <span className="grow" />
                 <div className="tt-seg">
                   <button className={show === 'key' ? 'on' : ''} onClick={() => setShow('key')}>Key Races</button>
@@ -339,7 +375,7 @@ export function PreselNight({ seasonId, live: live0, onClose }: { seasonId?: str
                 {list.map((s) => (
                   <div key={s.id} className="tt-seat">
                     <h3>{s.name} <small>{s.area}</small> {s.winner && <RatingChip g={v.g2} s={s} called={s.status === 'called' || s.status === 'won'} />}</h3>
-                    <p className="tt-seat-dek">{s.member ? `Sitting member ${v.g2.people[s.member] ? `${v.g2.people[s.member].first} ${v.g2.people[s.member].last}` : ''} faces ${s.cands.length - 1} challenger${s.cands.length > 2 ? 's' : ''}.` : `An open ballot: ${s.cands.length} nominees.`}</p>
+                    <p className="tt-seat-dek">{s.member ? `Sitting member ${v.g2.people[s.member] ? `${v.g2.people[s.member].first} ${v.g2.people[s.member].last}` : ''} faces ${s.cands.length - 1} challenger${s.cands.length > 2 ? 's' : ''}.` : us ? `An open seat: ${s.cands.length} candidates.` : `An open ballot: ${s.cands.length} nominees.`}</p>
                     <ResultsTable g={v.g2} s={s} live={live} all compact />
                     <TcpTable g={v.g2} s={s} live={live} />
                     <button className="tt-detail" onClick={() => setSel(s.id)}>See detailed results ›</button>
@@ -395,12 +431,12 @@ function SeatPage({ v, s, live, w, season, party, onMap, onBack, onSeat }: { v: 
   const focus = useMemo(() => ({ seats: Object.values(v.map) }) as unknown as TimesData, [v]);
   return (
     <div className="tt-seatpage">
-      <button className="tt-back" onClick={onBack}>‹ See all {w.parties[party]?.short ?? party} pre-selection results</button>
-      <h2 className="tt-h1">{s.name} {w.parties[party]?.short ?? party} Pre-Selection Results</h2>
+      {v.us ? <button className="tt-back" onClick={onBack} data-noloc>‹ See all {usParty(party, w.parties[party]?.short)} primary results</button> : <button className="tt-back" onClick={onBack}>‹ See all {w.parties[party]?.short ?? party} pre-selection results</button>}
+      {v.us ? <h2 className="tt-h1" data-noloc>{s.name} {usParty(party, w.parties[party]?.short)} Primary Results</h2> : <h2 className="tt-h1">{s.name} {w.parties[party]?.short ?? party} Pre-Selection Results</h2>}
       <div className="tt-sp-meta">
-        <span>{s.area}</span>
-        <span>{inc ? `Sitting member ${inc.first} ${inc.last} (${incFac})` : 'No sitting member: an open ballot'}</span>
-        <span>{s.enrolment.toLocaleString()} branch members</span>
+        <span>{v.us ? US_STATE_NAMES[s.area] ?? s.area : s.area}</span>
+        <span>{v.us ? (inc ? `Sitting member ${inc.first} ${inc.last}` : 'No sitting member: an open seat') : inc ? `Sitting member ${inc.first} ${inc.last} (${incFac})` : 'No sitting member: an open ballot'}</span>
+        <span>{v.us ? `${s.votesExpected.toLocaleString('en-US')} votes expected` : `${s.enrolment.toLocaleString()} branch members`}</span>
       </div>
       <div className="tt-sp-grid">
         <div className="tt-sp-main">
@@ -409,7 +445,7 @@ function SeatPage({ v, s, live, w, season, party, onMap, onBack, onSeat }: { v: 
               <div>
                 <span className="tt-k">WINNER <Check color={wCol} bg="#fff" /></span>
                 <h3>{r ? resultLine(w, r, g.people) : `${wp?.first} ${wp?.last} wins ${s.name}.`}</h3>
-                <small>Ballot declared by the returning officer.</small>
+                <small>{v.us ? 'Called by the Elected Times decision desk.' : 'Ballot declared by the returning officer.'}</small>
               </div>
               {wp && <Avatar spec={wp.avatar} party={wCol} size={64} rounded="circle" bare />}
             </div>
@@ -426,7 +462,7 @@ function SeatPage({ v, s, live, w, season, party, onMap, onBack, onSeat }: { v: 
               <MarginDial tick={s.votesCounted} live={!called} m={s.lead} lo={s.lead - sd} hi={s.lead + sd} left={lCol} right={rCol} max={Math.max(10, Math.ceil((Math.abs(s.lead) + sd) / 5) * 5)} caption={<><b style={{ color: lCol }}>{ab(two[0].party)} +{s.lead.toFixed(1)}</b><br /><small>{ab(two[0].party)} +{Math.max(0, s.lead - sd).toFixed(1)} to +{(s.lead + sd).toFixed(1)}</small></>} />
             </div>
           )}
-          {prevRace && s.status !== 'awaiting' && (
+          {!v.us && prevRace && s.status !== 'awaiting' && (
             <section className="tt-sp-sec">
               <h4>Swing since {prevSeason!.year}: by faction</h4>
               <table className="tt-vt compact">
@@ -459,12 +495,12 @@ function SeatPage({ v, s, live, w, season, party, onMap, onBack, onSeat }: { v: 
               {[...new Set(Object.values(v.map).map((x) => x.winner).filter(Boolean) as string[])].map((f) => (
                 <span key={f}><i style={{ background: mixHex(g.parties[f]?.color ?? '#888', '#ffffff', 0.6) }} />{g.parties[f]?.name ?? f}</span>
               ))}
-              <small>Neighbouring seats shaded by the faction leading their {w.parties[party]?.short ?? party} ballot. Click one to see it.</small>
+              <small>{v.us ? 'Neighbouring districts: a sitting member or a new nominee ahead. Click one to see it.' : `Neighbouring seats shaded by the faction leading their ${w.parties[party]?.short ?? party} ballot. Click one to see it.`}</small>
             </div>
           )}
           <div className="tt-sidenotes">
             <b className="tt-k">The count</b>
-            <p>{s.votesCounted.toLocaleString()} of {s.votesExpected.toLocaleString()} ballots counted ({Math.round(s.pctIn)}%), from {s.enrolment.toLocaleString()} members.</p>
+            <p>{v.us ? `${s.votesCounted.toLocaleString('en-US')} of ${s.votesExpected.toLocaleString('en-US')} votes counted (${Math.round(s.pctIn)}%).` : `${s.votesCounted.toLocaleString()} of ${s.votesExpected.toLocaleString()} ballots counted (${Math.round(s.pctIn)}%), from ${s.enrolment.toLocaleString()} members.`}</p>
             {r?.exhausted && called && <p>{r.exhausted[r.exhausted.length - 1]} ballots exhausted before the final count.</p>}
           </div>
         </aside>
@@ -482,12 +518,12 @@ function RaceStrip({ v, onPick }: { v: View; onPick: (id: string) => void }) {
     const col = s.winner ? g.parties[s.winner]?.color : undefined;
     const ab = s.winner ? g.parties[s.winner]?.abbr ?? '' : '';
     const done = s.status === 'called' || s.status === 'won';
-    const what = s.cands.length < 2 ? 'Unopposed' : s.status === 'awaiting' ? (s.member ? 'MP challenged' : 'Open ballot') : s.flip ? `${ab} ${done ? 'GAIN' : 'leads: likely gain'}` : `${ab} ${done ? 'HOLD' : `leads ${s.lead.toFixed(1)}`}`;
+    const what = s.cands.length < 2 ? 'Unopposed' : s.status === 'awaiting' ? (s.member ? (v.us ? 'Incumbent challenged' : 'MP challenged') : v.us ? 'Open seat' : 'Open ballot') : v.us ? (done ? (s.flip ? 'Incumbent beaten' : s.member ? 'Renominated' : 'Nominated') : `${g.people[s.winner ?? '']?.last ?? ''} +${s.lead.toFixed(1)}`) : s.flip ? `${ab} ${done ? 'GAIN' : 'leads: likely gain'}` : `${ab} ${done ? 'HOLD' : `leads ${s.lead.toFixed(1)}`}`;
     return (
       <button key={k} onClick={() => onPick(s.id)}>
         <b>{s.name}</b> <span style={{ color: col }}>{what}</span>
         {done && col && <Check color={col} />}
-        <small>{s.member ? `MP ${g.people[s.member]?.last ?? ''} · ` : ''}{s.cands.length < 2 ? (s.winner ? g.people[s.winner]?.last : '') : `${Math.round(s.pctIn)}% in`}</small>
+        <small>{s.member ? `${v.us ? 'Incumbent' : 'MP'} ${g.people[s.member]?.last ?? ''} · ` : ''}{s.cands.length < 2 ? (s.winner ? g.people[s.winner]?.last : '') : `${Math.round(s.pctIn)}% in`}</small>
       </button>
     );
   };
@@ -539,16 +575,16 @@ function FactionCount({ v, n, half }: { v: View; n: number; half: number }) {
           <div key={f.id} className="pn-count-f" style={{ color: f.color }}>
             <span className="tt-big"><Roll text={String(v.won[f.id] ?? 0)} /></span>
             <b style={{ color: '#121212' }}>{f.name}</b>
-            <small>{(v.ahead[f.id] ?? 0) - (v.won[f.id] ?? 0) > 0 ? `+${(v.ahead[f.id] ?? 0) - (v.won[f.id] ?? 0)} leading` : 'declared'}</small>
+            <small>{(v.ahead[f.id] ?? 0) - (v.won[f.id] ?? 0) > 0 ? `+${(v.ahead[f.id] ?? 0) - (v.won[f.id] ?? 0)} leading` : v.us ? 'nominated' : 'declared'}</small>
           </div>
         ))}
       </div>
       <div className="tt-bar pn-bar2">
         {facs.map((f) => <i key={f.id} style={{ width: `${((v.won[f.id] ?? 0) / Math.max(1, n)) * 100}%`, background: f.color }} />)}
         {facs.map((f) => <i key={f.id + 'a'} style={{ width: `${(((v.ahead[f.id] ?? 0) - (v.won[f.id] ?? 0)) / Math.max(1, n)) * 100}%`, background: `${f.color}55` }} />)}
-        <span className="pn-half" style={{ left: `${(half / Math.max(1, n)) * 100}%` }} />
+        {!v.us && <span className="pn-half" style={{ left: `${(half / Math.max(1, n)) * 100}%` }} />}
       </div>
-      <div className="tt-count-foot"><span>{n} ballots</span><span>{half} for a majority of the party's seats</span></div>
+      <div className="tt-count-foot">{v.us ? <><span>{n} nominations</span><span>{v.seats.filter((x) => x.cands.length > 1).length} contested primaries</span></> : <><span>{n} ballots</span><span>{half} for a majority of the party's seats</span></>}</div>
     </div>
   );
 }
@@ -559,27 +595,27 @@ function FactionVote({ v }: { v: View }) {
   const max = Math.max(1, ...rows.map((f) => v.votes[f.id] ?? 0));
   return (
     <div className="pn-fv">
-      <h3>Branch Vote</h3>
-      <p className="tt-sub">First preferences across every contested ballot.</p>
+      {v.us ? <h3 data-noloc>Primary Vote</h3> : <h3>Branch Vote</h3>}
+      {v.us ? <p className="tt-sub" data-noloc>Votes across every contested primary: for sitting members, and for everyone else.</p> : <p className="tt-sub">First preferences across every contested ballot.</p>}
       <table className="tt-vt">
-        <thead><tr><th>Faction</th><th className="r">Votes</th><th className="r">Pct.</th><th /><th className="r">Change</th><th className="r">Seats</th></tr></thead>
+        <thead><tr><th>{v.us ? 'Votes For' : 'Faction'}</th><th className="r">Votes</th><th className="r">Pct.</th><th /><th className="r">Change</th><th className="r">Seats</th></tr></thead>
         <tbody>
           {rows.map((f) => {
             const pct = v.total ? ((v.votes[f.id] ?? 0) / v.total) * 100 : 0;
-            const was = v.prevShare?.[f.id] ?? f.share * 100;
+            const was = v.prevShare?.[f.id] ?? (v.us ? pct : f.share * 100);
             const ch = pct - was;
             return (
               <tr key={f.id}>
-                <td><i className="tt-sw" style={{ background: f.color }} />{f.name}</td>
+                <td><i className="tt-sw" style={{ background: f.color }} />{v.us ? (f.id === 'inc' ? 'Sitting members' : 'Challengers and open-seat candidates') : f.name}</td>
                 <td className="r num"><Roll text={Math.round(v.votes[f.id] ?? 0).toLocaleString()} /></td>
                 <td className="r num"><b>{v.total ? `${pct.toFixed(1)}%` : '–'}</b></td>
                 <td className="tt-pbar"><i style={{ width: `${((v.votes[f.id] ?? 0) / max) * 100}%`, background: f.color }} /></td>
-                <td className="r num" style={{ color: v.total ? (ch >= 0 ? f.color : '#727272') : undefined }}>{v.total ? `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}` : ''}</td>
+                <td className="r num" style={{ color: v.total ? (ch >= 0 ? f.color : '#727272') : undefined }}>{v.total && !(v.us && !v.prevShare) ? `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}` : ''}</td>
                 <td className="r num"><b>{v.ahead[f.id] ?? 0}</b></td>
               </tr>
             );
           })}
-          <tr className="tt-tot"><td>Total reported</td><td className="r num">{Math.round(v.total).toLocaleString()}</td><td colSpan={4} className="tiny">{v.prevYear ? `Change since the ${v.prevYear} pre-selections` : 'Change on each faction’s share of the party'}</td></tr>
+          <tr className="tt-tot"><td>Total reported</td><td className="r num">{Math.round(v.total).toLocaleString()}</td><td colSpan={4} className="tiny">{v.us ? (v.prevYear ? `Change since the ${v.prevYear} primaries` : '') : v.prevYear ? `Change since the ${v.prevYear} pre-selections` : 'Change on each faction’s share of the party'}</td></tr>
         </tbody>
       </table>
     </div>
@@ -588,7 +624,7 @@ function FactionVote({ v }: { v: View }) {
 
 /** The latest declarations, newest first: holds and gains. */
 function Updates({ v, onPick }: { v: View; onPick: (id: string) => void }) {
-  if (!v.calls.length) return <div className="pn-upd"><h3 className="pn-h">Latest</h3><p className="tt-muted">Counting is under way in branch halls. No ballot has been declared yet.</p></div>;
+  if (!v.calls.length) return <div className="pn-upd"><h3 className="pn-h">Latest</h3><p className="tt-muted">{v.us ? 'The polls have closed and counting is under way. Nothing has been called yet.' : 'Counting is under way in branch halls. No ballot has been declared yet.'}</p></div>;
   return (
     <div className="pn-upd">
       <h3 className="pn-h">Latest</h3>
@@ -597,7 +633,7 @@ function Updates({ v, onPick }: { v: View; onPick: (id: string) => void }) {
           const f = v.facs.find((x) => x.id === c.fac);
           return (
             <button key={c.seatId} className={`pn-upd-row ${c.gain ? 'gain' : ''}`} onClick={() => onPick(c.seatId)}>
-              <span className="pn-upd-chip" style={{ background: c.gain ? undefined : `${f?.color ?? '#888'}33`, backgroundImage: c.gain ? `repeating-linear-gradient(45deg, ${f?.color} 0 4px, #0003 4px 6.5px)` : undefined, color: c.gain ? '#fff' : f?.color }}>{v.g2.parties[c.fac]?.abbr ?? ''} {c.gain ? 'GAIN' : 'HOLD'}</span>
+              <span className="pn-upd-chip" style={{ background: c.gain ? undefined : `${f?.color ?? '#888'}33`, backgroundImage: c.gain ? `repeating-linear-gradient(45deg, ${f?.color} 0 4px, #0003 4px 6.5px)` : undefined, color: c.gain ? '#fff' : f?.color }}>{v.us ? (c.gain ? 'INCUMBENT BEATEN' : c.fac === 'inc' ? 'RENOMINATED' : 'NOMINATED') : `${v.g2.parties[c.fac]?.abbr ?? ''} ${c.gain ? 'GAIN' : 'HOLD'}`}</span>
               <span>{c.text.replace(/^[A-Z-]+ (GAIN|HOLD) · /, '')}</span>
             </button>
           );
@@ -613,15 +649,15 @@ function AllBallots({ v, onPick }: { v: View; onPick: (id: string) => void }) {
   const rows = open ? v.seats : v.seats.slice(0, 12);
   return (
     <div className="pn-all">
-      <h3 className="pn-h">All Ballots</h3>
+      <h3 className="pn-h">{v.us ? 'All Primaries' : 'All Ballots'}</h3>
       <table className="tt-vt pn-allt">
-        <thead><tr><th>Seat</th><th>Candidate</th><th>Faction</th><th className="r">Margin</th><th className="r">Counted</th></tr></thead>
+        <thead><tr><th>{v.us ? 'District' : 'Seat'}</th><th>{v.us ? 'Nominee' : 'Candidate'}</th><th>{v.us ? 'Status' : 'Faction'}</th><th className="r">Margin</th><th className="r">Counted</th></tr></thead>
         <tbody>
           {rows.map((s) => {
             const w = s.winner ? v.g2.people[s.winner] : undefined;
             return (
               <tr key={s.id} onClick={() => onPick(s.id)} className="pn-clk">
-                <td><b>{s.name}</b> <small className="tt-muted">{s.area}</small></td>
+                <td><b>{s.name}</b> {!v.us && <small className="tt-muted">{s.area}</small>}</td>
                 <td>{w ? `${w.first} ${w.last}` : '—'}{s.member && s.member === s.winner ? '*' : ''}</td>
                 <td>{s.winner ? <><i className="tt-sw" style={{ background: v.g2.parties[s.winner]?.color }} />{v.g2.parties[s.winner]?.name}</> : '—'}</td>
                 <td className="r">{s.cands.length < 2 ? <span className="tt-muted">Unopposed</span> : <MarginBox g={v.g2} s={s} />}</td>
@@ -631,7 +667,7 @@ function AllBallots({ v, onPick }: { v: View; onPick: (id: string) => void }) {
           })}
         </tbody>
       </table>
-      {v.seats.length > 12 && <button className="tt-more" onClick={() => setOpen(!open)}>{open ? 'Show fewer' : `Show all ${v.seats.length} ballots`}</button>}
+      {v.seats.length > 12 && <button className="tt-more" onClick={() => setOpen(!open)}>{open ? 'Show fewer' : `Show all ${v.seats.length} ${v.us ? 'primaries' : 'ballots'}`}</button>}
       <div className="tt-incumb">*Sitting member</div>
     </div>
   );

@@ -89,8 +89,8 @@ function Card({ g, r, c, i, pct, votes, won, dels, compact }: { g: GameState; r:
           {c.inc && <em className="upc-inc">INC</em>}
         </span>
         <span className="upc-wing">
-          <span aria-hidden>{WING_ICON[c.faction] ?? '•'}</span> {factionLabel(r.party, c.faction)}
-          {c.endorse.includes('dsa') && c.faction !== 'dsa' ? ' · DSA-backed' : ''}
+          {c.inc ? 'Sitting member' : 'Candidate'}
+          {c.endorse.includes('dsa') ? ' · DSA-backed' : ''}
           {c.endorse.includes('potus') ? ' · Endorsed by the President' : ''}
         </span>
         {pct !== undefined && (

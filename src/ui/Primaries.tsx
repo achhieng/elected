@@ -19,6 +19,12 @@ import { fullName } from '../engine/people';
 import { performAction } from '../engine/actions';
 import { LogoMark } from './Logo';
 import { SEAT_BY_ID } from '../engine/model';
+import { candShade } from '../engine/usPrimary';
+import { mixHex } from './TimesParts';
+
+/** America: a primary's candidates are shades of the party's colour; nothing is coloured or counted by wing. */
+const usWorld = (w: GameState) => ['us', 'usst'].includes(w.settings?.jurisdiction ?? 'federal');
+const usParty = (w: GameState, p: string) => (p === 'ALP' ? 'Democratic' : p === 'LIB' ? 'Republican' : w.parties[p]?.short ?? p);
 
 // ---------------------------------------------------------------- worlds and seasons
 export type World = { jur: JurId; w: GameState; season: PrimarySeason };
@@ -94,7 +100,8 @@ export function RaceCard({ w, r, date, reveal = 1, dark = false, people }: { w: 
     ? r.cands
     : [...r.cands].sort((a, b) => (r.places > 1 && full ? (r.order ?? []).indexOf(a.id) - (r.order ?? []).indexOf(b.id) : (counts[b.id] ?? -1) - (counts[a.id] ?? -1) || (rounds[0]?.[b.id] ?? 0) - (rounds[0]?.[a.id] ?? 0)));
   const max = Math.max(1, ...Object.values(counts));
-  const title = r.kind === 'seat' ? `${partyShort(w, r.party)} Pre-Selection` : r.kind === 'upper' ? `${partyShort(w, r.party)} ${upperLabel(r)} Ballot` : `${partyShort(w, r.party)} List Ballot`;
+  const us = usWorld(w);
+  const title = us && r.kind === 'seat' ? `${usParty(w, r.party)} Primary` : r.kind === 'seat' ? `${partyShort(w, r.party)} Pre-Selection` : r.kind === 'upper' ? `${partyShort(w, r.party)} ${upperLabel(r)} Ballot` : `${partyShort(w, r.party)} List Ballot`;
   return (
     <div className={`pr-card ${dark ? 'dark' : ''}`} style={{ ['--pc' as string]: pc } as CSSProperties}>
       <div className="pr-hd">
@@ -102,14 +109,14 @@ export function RaceCard({ w, r, date, reveal = 1, dark = false, people }: { w: 
         <span>{r.kind === 'seat' ? r.name : r.kind === 'upper' ? r.name : 'Top places on the party list'}</span>
       </div>
       <div className="pr-meta">
-        <span>{unopp ? `Nominations closed ${fmtDate(date, { day: 'numeric', month: 'short' })}` : full ? `Latest results from ${fmtDate(date, { day: 'numeric', month: 'short' })}` : `${Math.round(reveal * 100)}% of ballots counted`}</span>
+        <span>{unopp ? `${us ? 'Filing' : 'Nominations'} closed ${fmtDate(date, { day: 'numeric', month: 'short' })}` : full ? `Latest results from ${fmtDate(date, { day: 'numeric', month: 'short' })}` : `${Math.round(reveal * 100)}% of ${us ? 'the vote' : 'ballots'} counted`}</span>
         <b>{unopp ? 'UNOPPOSED' : full ? <>VOTE TOTALS CERTIFIED <Glyph name="check" size={12} /></> : 'COUNTING'}</b>
       </div>
       <table className="pr-tbl">
         <thead>
           <tr>
             <th>{r.places > 1 ? 'Place · Candidate' : 'Candidate'}</th>
-            <th>Faction</th>
+            <th>{us ? 'Status' : 'Faction'}</th>
             {!unopp && <th className="r">Votes</th>}
             {!unopp && <th className="r">Pct.</th>}
             {!unopp && <th aria-hidden="true" />}
@@ -117,7 +124,7 @@ export function RaceCard({ w, r, date, reveal = 1, dark = false, people }: { w: 
         </thead>
         <tbody>
           {rows.map((c, i) => {
-            const fc = facColor(w, r.party, c.faction);
+            const fc = us ? candShade(r.party, r.cands.indexOf(c), pc) : facColor(w, r.party, c.faction);
             const win = unopp ? i < r.places : won.includes(c.id);
             const v = counts[c.id];
             const out = showFinal && v === undefined;
@@ -130,11 +137,11 @@ export function RaceCard({ w, r, date, reveal = 1, dark = false, people }: { w: 
                     {r.places > 1 && full && !unopp && <em className="pr-pl">{(r.order ?? []).indexOf(c.id) + 1}</em>}
                     {c.name}
                     {win && <Glyph name="check" size={13} />}
-                    {c.inc ? <small className="pr-inc">{r.kind === 'seat' ? 'MP' : 'Sitting'}</small> : null}
+                    {c.inc ? <small className="pr-inc">{us ? 'Incumbent' : r.kind === 'seat' ? 'MP' : 'Sitting'}</small> : null}
                     {p?.isPlayer && <small className="pr-you">You</small>}
                   </span>
                 </td>
-                <td className="pr-fac"><i style={{ background: fc }} />{facName(w, r.party, c.faction)}</td>
+                <td className="pr-fac"><i style={{ background: fc }} />{us ? (c.inc ? 'Sitting member' : r.cands.some((y) => y.inc) ? 'Challenger' : 'Candidate') : facName(w, r.party, c.faction)}</td>
                 {!unopp && <td className="r num">{out ? <span className="pr-x">Excluded</span> : (v ?? 0).toLocaleString()}</td>}
                 {!unopp && <td className="r num"><b>{out ? '' : total ? `${(((v ?? 0) / total) * 100).toFixed(1)}${i === 0 ? '%' : ''}` : '–'}</b></td>}
                 {!unopp && <td className="pr-barc">{!out && <span className="pr-bar" style={{ width: `${((v ?? 0) / max) * 100}%`, background: fc }} />}</td>}
@@ -145,15 +152,15 @@ export function RaceCard({ w, r, date, reveal = 1, dark = false, people }: { w: 
             <tr className="pr-tot">
               <td colSpan={2}>Total reported{showFinal && r.exhausted?.length ? <small> · {r.exhausted[r.exhausted.length - 1]} exhausted</small> : ''}</td>
               <td className="r num">{total.toLocaleString()}</td>
-              <td colSpan={2} className="tiny">{full ? `${r.turnout?.toLocaleString()} of ${r.members.toLocaleString()} members` : ''}</td>
+              <td colSpan={2} className="tiny">{full ? (us ? `${r.turnout?.toLocaleString('en-US')} votes cast` : `${r.turnout?.toLocaleString()} of ${r.members.toLocaleString()} members`) : ''}</td>
             </tr>
           )}
         </tbody>
       </table>
       {full && rounds.length > 1 && r.places === 1 && (
         <div className="pr-foot">
-          <button className={after ? '' : 'on'} onClick={() => setAfter(false)}>First Preferences</button>
-          <button className={after ? 'on' : ''} onClick={() => setAfter(true)}>After Preferences ({rounds.length - 1} exclusion{rounds.length > 2 ? 's' : ''})</button>
+          <button className={after ? '' : 'on'} onClick={() => setAfter(false)}>{us ? 'First Round' : 'First Preferences'}</button>
+          <button className={after ? 'on' : ''} onClick={() => setAfter(true)}>{us ? 'Final Round' : `After Preferences (${rounds.length - 1} exclusion${rounds.length > 2 ? 's' : ''})`}</button>
         </div>
       )}
     </div>
@@ -285,12 +292,12 @@ function PromptCard({ worlds, myLines, done }: { worlds: ReturnType<typeof night
         <div className="watch-head" style={{ background: '#121212' }}>
           <LogoMark size={40} />
           <div>
-            <div className="watch-kicker">{worlds.map((x) => (x.jur === 'federal' ? 'Federal' : JUR_NAME[x.jur])).join(' and ')} · {fmtDate(s0.date)}</div>
-            <h2 id="pn-title">Pre-Selection Night</h2>
+            <div className="watch-kicker">{worlds.map((x) => (x.jur === 'us' ? 'United States' : x.jur === 'usst' ? JURISDICTIONS.usst.name : x.jur === 'federal' ? 'Federal' : JUR_NAME[x.jur])).join(' and ')} · {fmtDate(s0.date)}</div>
+            <h2 id="pn-title">{JUR.presidential ? 'Primary Elections: The Results' : 'Pre-Selection Night'}</h2>
           </div>
         </div>
         <div className="watch-body pn-body">
-          <p>The branch ballots are in: {s0.races.filter(contested).length} contested pre-selections{worlds.length > 1 ? `, and ${worlds.slice(1).reduce((a, x) => a + x.season.races.filter(contested).length, 0)} more in ${worlds.slice(1).map((x) => JUR_NAME[x.jur]).join(' and ')}` : ''}. Watch the count come in, read the results, or skip to the next week.</p>
+          <p>{JUR.presidential ? 'The primaries are over' : 'The branch ballots are in'}: {s0.races.filter(contested).length} contested {JUR.presidential ? 'primaries' : 'pre-selections'}{worlds.length > 1 ? `, and ${worlds.slice(1).reduce((a, x) => a + x.season.races.filter(contested).length, 0)} more in ${worlds.slice(1).map((x) => JUR_NAME[x.jur]).join(' and ')}` : ''}. Watch the count come in, read the results, or skip to the next week.</p>
           {myLines.length > 0 && (
             <>
               <div className="pn-sum">
@@ -552,6 +559,12 @@ export function preselFill(g: GameState, party: string, id: string, fac?: string
   if (!r) return { fill: '#e4e4e4', opacity: 1 };
   const lead = season!.done ? r.order?.[0] : Object.entries(racePoll(g, r)).sort((a, b) => b[1] - a[1])[0]?.[0];
   const c = r.cands.find((x) => x.id === lead) ?? r.cands[0];
+  if (usWorld(g)) {
+    // the party's colour by how the primary stands: the sitting member ahead, a new nominee, or the sitting member behind
+    const pc = g.parties[r.party]?.color ?? '#6b7280';
+    const inc = r.cands.find((x) => x.inc);
+    return { fill: inc ? (c?.id === inc.id ? pc : mixHex(pc, '#000000', 0.45)) : mixHex(pc, '#ffffff', 0.45), opacity: contested(r) ? 1 : 0.38 };
+  }
   const dim = fac && !r.cands.some((x) => x.faction === fac) ? 0.12 : fac && c?.faction !== fac ? 0.3 : 1;
   return { fill: facColor(g, r.party, c?.faction ?? ''), opacity: (contested(r) ? 1 : 0.38) * dim };
 }
@@ -575,7 +588,7 @@ export function PreselStrip({ party, setParty, fac, setFac, w }: { party: string
   const parties = season ? partiesIn(season.races) : PRIMARY_ORDER.filter((p) => g.parties[p] && !g.parties[p].defunct);
   const mine = live && !w ? myRaces(g) : [];
   const night = season?.date ?? nx?.night;
-  const factions = g.parties[party]?.factions ?? [];
+  const factions = usWorld(g) ? [] : g.parties[party]?.factions ?? [];
   const status = live ? (g.writsIssued ? 'Nominations closed' : g.date < addDays(live.date, -6) ? `Nominations close ${fmtDate(addDays(live.date, -7), { day: 'numeric', month: 'short' })}` : 'Ballots out') : season ? 'Results declared' : nx ? `Nominations open ${fmtDate(nx.open, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
   return (
     <div className="pv-strip">
@@ -583,7 +596,7 @@ export function PreselStrip({ party, setParty, fac, setFac, w }: { party: string
         <span className="pv-date"><Glyph name="calendar" size={13} /> Pre-Selections: <b>{night ? fmtDate(night, { day: 'numeric', month: 'long', year: 'numeric' }) : 'none due'}</b></span>
         {parties.length > 0 && <PartyToggle w={g} parties={parties} party={party} setParty={(p) => { setParty(p); setFac(null); }} />}
         {status && <span className="pv-status tiny">{status}</span>}
-        {ballotsFor(g0).length > 0 && <button className="btn sm" onClick={() => openModal({ kind: 'primaryBallot' })}>Your Ballot</button>}
+        {!JUR.presidential && ballotsFor(g0).length > 0 && <button className="btn sm" onClick={() => openModal({ kind: 'primaryBallot' })}>Your Ballot</button>}
         {season?.done && <button className="btn sm" onClick={() => openModal({ kind: 'primaries', season: season.id, view: 'web' })}>Results</button>}
       </div>
       {factions.length > 0 && (

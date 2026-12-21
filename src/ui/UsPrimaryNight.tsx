@@ -5,12 +5,14 @@
 // primaries with their counties, and the presidential contests with the delegates.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { UsPrimaryCanvas } from './UsPrimaryCanvas';
+import { UsPrimaryBallot, primaryBallotContests } from '../screens/BallotUsPrimary';
 import { useStore } from '../store';
 import { US_STATE_NAMES } from '../data/us';
-import { closeNight, factionLabel, type UsPRace, type UsPResult } from '../engine/usPrimary';
+import { closeNight, playerState, type UsPRace, type UsPResult } from '../engine/usPrimary';
 import { seasonsOf } from '../engine/primaries';
 import { fmtDate } from '../engine/setup';
-import { JUR } from '../engine/jur';
+import { JUR, US_STATE_CODE } from '../engine/jur';
+import { US_LEGIS } from '../data/usState';
 import { CandCards, DistrictMap, PresPrimaryMap, revealed } from './UsPrimaryCards';
 import { houseAsRace } from './UsPrimaryResults';
 import { partyColor } from './common';
@@ -29,13 +31,6 @@ const D = 'ALP';
 const R = 'LIB';
 const pShort = (p: string) => (p === D ? 'DEM' : 'REP');
 const pName = (p: string) => (p === D ? 'Democratic' : 'Republican');
-/** Each wing's colour, for the maps of who won the nominations. */
-export const WING_COLOR: Record<string, Record<string, string>> = {
-  [D]: { dsa: '#c2185b', prog: '#7b3fb5', mod: '#2f6fe0', cons: '#2b9187' },
-  [R]: { maga: '#b3261e', cons: '#e0782f', mod: '#c9a227' },
-};
-const wingColor = (party: string, f: string) => WING_COLOR[party]?.[f] ?? '#8a8f98';
-
 function h01(t: string) {
   let h = 2166136261;
   for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -69,7 +64,7 @@ export function nightItems(g: GameState): NightItem[] {
     }
     const runoffNight = !!(r.runoff?.result && r.runoff.date === n.date);
     const res = runoffNight ? r.runoff!.result : r.result;
-    out.push({ key: r.id, r, res, office: r.office as Off, st: r.st, runoffNight, label: `${US_STATE_NAMES[r.st] ?? r.st} ${r.office === 'senate' ? `Senate${r.special ? ' (special)' : ''}` : r.office === 'governor' ? 'Governor' : r.name}${runoffNight ? ' runoff' : ''}`, winner: runoffNight ? r.runoff!.winner : r.runoff && !r.runoff.result ? undefined : r.winner });
+    out.push({ key: r.id, r, res, office: r.office as Off, st: r.st, runoffNight, label: `${r.office === 'house' && r.name.startsWith(US_STATE_NAMES[r.st] ?? '\u0000') ? '' : `${US_STATE_NAMES[r.st] ?? r.st} `}${r.office === 'senate' ? `Senate${r.special ? ' (Special)' : ''}` : r.office === 'governor' ? 'Governor' : r.name}${runoffNight ? ' Runoff' : ''}`, winner: runoffNight ? r.runoff!.winner : r.runoff && !r.runoff.result ? undefined : r.winner });
   }
   const house = seasonsOf(g).flatMap((x) => x.races);
   for (const id of n.houseIds ?? []) {
@@ -106,6 +101,8 @@ export const leaderOf = (it: NightItem, t: number) => {
   return { f, c, pct: top[0]?.[1] ?? 0, lead: (top[0]?.[1] ?? 0) - (top[1]?.[1] ?? 0) };
 };
 const lastName = (s: string) => s.split(' ').slice(-1)[0];
+/** A state's lower chamber, shortly: House, Assembly, House of Delegates, Legislature. */
+export const lowerShort = () => (US_STATE_CODE === 'NE' ? 'Legislature' : (US_LEGIS[US_STATE_CODE]?.lower ?? 'House').replace(/^House of Representatives$/, 'House').replace(/^State /, ''));
 
 export function UsPrimaryNight() {
   const g = useStore((s) => s.game);
@@ -125,6 +122,11 @@ export function UsPrimaryNight() {
   const [stF, setStF] = useState<string>('all');
   // the prompt: each primary night is offered first (watch on TV, read the results page, or skip it)
   const [answered, setAnswered] = useState<string | null>(null);
+  // the player's own primary ballot comes first, when their party votes in their state tonight
+  const ballotDate = useMemo(() => { const st = g ? playerState(g) : ''; return items.find((x) => x.st === st && x.office !== 'president' && x.r.date)?.r.date ?? g?.usPrim?.night?.date ?? ''; }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** the day the polls were open (the week's own date is the Monday after) */
+  const primaryDay = useMemo(() => { const ds = items.map((x) => (x.runoffNight ? x.r.runoff?.date : x.r.date)).filter((d): d is string => !!d && d <= (g?.usPrim?.night?.date ?? '9999')).sort(); return ds[ds.length - 1] ?? g?.usPrim?.night?.date ?? ''; }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ballot = useMemo(() => (g?.usPrim?.night ? primaryBallotContests(g, items, ballotDate) : []), [items, ballotDate]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = t < 1.02;
   useEffect(() => {
     if (!g?.usPrim?.night || !live || !speed) return;
@@ -146,13 +148,15 @@ export function UsPrimaryNight() {
   const ordered = [...list].sort((a, b) => Number(mine(b)) - Number(mine(a)) || Number(multi(b)) - Number(multi(a)) || Number(b.r.cands.some((c) => c.inc)) - Number(a.r.cands.some((c) => c.inc)) || leaderOf(a, t).lead - leaderOf(b, t).lead);
   const focus = items.find((x) => x.key === sel) ?? ordered[0];
   const done = () => act((d) => closeNight(d));
-  const offLabel = (o: Off) => (o === 'house' ? (JUR.id === 'usst' ? 'Legislature' : 'House') : o === 'senate' ? 'Senate' : o === 'governor' ? 'Governor' : 'President');
+  const offLabel = (o: Off) => (o === 'house' ? (JUR.id === 'usst' ? lowerShort() : 'House') : o === 'senate' ? 'Senate' : o === 'governor' ? 'Governor' : 'President');
   const contested = (x: NightItem) => x.r.cands.filter((c) => !c.out).length > 1;
   const calls = items
     .filter((x) => x.winner && contested(x) && calledOf(x, t))
     .map((x) => ({ x, at: timing(x).callAt }))
     .sort((a, b) => b.at - a.at);
   const common = { g, items, list, ordered, focus, t, live, pty, off, setSel, sel, mode, setMode, theme };
+  if (g.flags.pvoted !== nightKey && ballot.some((c) => c.cands.length > 1) && !g.flags.spectator)
+    return <UsPrimaryBallot g={g} contests={ballot} date={ballotDate} nightKey={nightKey} onDone={() => undefined} />;
   if (answered !== nightKey) {
     const mineIt = items.find((x) => x.r.cands.some((c) => c.player));
     const big2 = items.filter((x) => x.office !== 'house' && contested(x));
@@ -164,7 +168,7 @@ export function UsPrimaryNight() {
           <div className="watch-head" style={{ background: '#0a4fa8' }}>
             <LogoMark size={40} />
             <div>
-              <div className="watch-kicker">Primary night · {fmtDate(night.date)}</div>
+              <div className="watch-kicker">Primary Election Night · {fmtDate(primaryDay)}</div>
               <h2 id="upn-title">{night.title.replace(/^Primary night:\s*/i, '')}</h2>
             </div>
           </div>
@@ -190,7 +194,7 @@ export function UsPrimaryNight() {
       {view === 'tv' ? (
         <UsPrimaryCanvas
           g={g}
-          title={`${/^Primary night/i.test(night.title) ? night.title : `Primary night · ${night.title}`} · ${fmtDate(night.date)}`}
+          title={`Primary Election Night · ${night.title.replace(/^Primary night:?\s*/i, '').replace(/\s*primary night$/i, '')} · ${fmtDate(primaryDay)}`}
           items={items} list={list} ordered={ordered} focus={focus} t={t} live={live} pty={pty} off={off}
           offices={offices} parties={parties} setOffice={setOffice} setParty={setParty} setSel={setSel}
           theme={theme} setTheme={setTheme} speed={speed} setSpeed={setSpeed} setT={setT}
@@ -201,7 +205,7 @@ export function UsPrimaryNight() {
           <div className="tt-closebar pn-bar">
             <div className="pn-jtabs" role="tablist" aria-label="Office" data-noloc>
               <span className="pn-jt-grp">
-                <b>{night.title}</b>
+                <b>{night.title.replace(/primary night/i, 'Primary Election Night')}</b>
                 {offices.map((o) => (
                   <button key={o} role="tab" aria-selected={off === o} className={off === o ? 'on' : ''} onClick={() => { setOffice(o); setSel(null); }}>
                     {offLabel(o)} <small>{items.filter((x) => x.office === o && contested(x)).length}</small>
@@ -216,9 +220,9 @@ export function UsPrimaryNight() {
           <div className="tt">
             <header className="tt-mast">
               <div className="tt-mast-row">
-                <span className="tt-sec">PRIMARIES</span>
+                <span className="tt-sec" data-noloc>PRIMARY ELECTIONS</span>
                 <h1 className="tt-logo">The Elected Times</h1>
-                <span className="tt-date">{fmtDate(night.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                <span className="tt-date">{fmtDate(primaryDay, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
               </div>
               <nav className="tt-nav pn-nav">
                 <span className="tt-k">Party</span>
@@ -277,178 +281,52 @@ export function UsPrimaryNight() {
 
 type Common = { g: GameState; items: NightItem[]; list: NightItem[]; ordered: NightItem[]; focus?: NightItem; t: number; live: boolean; pty: string; off: Off; setSel: (k: string | null) => void; sel: string | null; mode: CountyMode; setMode: (m: CountyMode) => void; theme: 'light' | 'dark' };
 
-/** The middle of the TV coverage: the districts, a state's counties, or the presidential map. */
-function TvStage({ g, list, focus, t, pty, off, setSel, mode, setMode, theme }: Common) {
-  const dark = theme === 'dark';
-  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
-  if (off === 'house') {
-    const bySeat = new Map(list.filter((x) => x.r.seatId).map((x) => [x.r.seatId!, x]));
-    const fill = (id: string) => {
-      const x = bySeat.get(id);
-      if (!x) return dark ? '#2a3431' : '#e6ebe9';
-      const k = revealOf(x, t);
-      if (k <= 0 || !x.res) return dark ? '#4a5652' : '#c9d1cd';
-      if (x.r.cands.length < 2) return mixHex(dark ? '#2a3431' : '#ffffff', wingColor(pty, x.r.cands[0]?.faction ?? ''), 0.45);
-      const L = leaderOf(x, t);
-      const col = wingColor(pty, L.c?.faction ?? '');
-      return calledOf(x, t) ? col : mixHex(dark ? '#2a3431' : '#ffffff', col, 0.5);
-    };
-    const hx = hover ? bySeat.get(hover.id) : undefined;
-    return (
-      <>
-        <GeoMap
-          fill={fill}
-          opacity={() => 1}
-          theme={theme}
-          selected={focus?.r.seatId}
-          onSelect={(id) => id && bySeat.get(id) && setSel(bySeat.get(id)!.key)}
-          onHover={(id, pos) => setHover(id && pos && bySeat.get(id) ? { id, ...pos } : null)}
-          overlay={
-            hx && hover ? (
-              <div className="cty-tip" style={{ left: hover.x + 14, top: hover.y + 10 }}>
-                <b>{hx.label}</b> <span className="tt-muted">{pName(pty)} primary</span>
-                {Object.entries(leaderOf(hx, t).f.pct)
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 4)
-                  .map(([id, v]) => {
-                    const c = hx.r.cands.find((y) => y.id === id);
-                    return (
-                      <div key={id} className="cty-tip-row">
-                        <i style={{ background: wingColor(pty, c?.faction ?? '') }} />
-                        <span className="grow">{c?.name}</span>
-                        <b className="num">{v.toFixed(1)}%</b>
-                      </div>
-                    );
-                  })}
-                <div className="tiny tt-muted">{Math.round(revealOf(hx, t) * 100)}% counted</div>
-              </div>
-            ) : null
-          }
-        />
-        <div className={`us-mapbar ${dark ? 'dark' : ''}`}>
-          <WingKey party={pty} />
-        </div>
-      </>
-    );
-  }
-  if (off === 'president' && focus) {
-    const k = revealOf(focus, t);
-    const f = revealed(focus.r, focus.res, k);
-    return (
-      <div className="us-map us-cmap">
-        <PresPrimaryMap r={focus.r} res={k > 0 ? { ...focus.res!, by: Object.fromEntries(Object.entries(focus.res?.by ?? {}).filter(([st]) => f.areas.has(st))) } : undefined} onlyStates={focus.states} />
-      </div>
-    );
-  }
-  if (!focus) return null;
-  return (
-    <>
-      <div className="us-map us-cmap">
-        <PrimaryCountyMap g={g} it={focus} reveal={revealOf(focus, t)} mode={mode} dark={dark} />
-      </div>
-      <div className={`us-mapbar ${dark ? 'dark' : ''}`}>
-        <b className="small">{focus.label} · {pName(focus.r.party)} primary</b>
-        <CountyModes mode={mode} setMode={setMode} hide={['shift']} />
-      </div>
-    </>
-  );
+/** Where a district's primary stands: no colour stands for a wing, only for the result. */
+type NomState = 'wait' | 'lead' | 'inc' | 'new' | 'beat';
+export function nomState(x: NightItem, t: number): NomState {
+  if (revealOf(x, t) <= 0 || !x.res) return x.r.cands.filter((c) => !c.out).length < 2 ? (x.r.cands[0]?.inc ? 'inc' : 'new') : 'wait';
+  if (!calledOf(x, t) || !x.winner) return 'lead';
+  const inc = x.r.cands.find((c) => c.inc);
+  return inc ? (x.winner === inc.id ? 'inc' : 'beat') : 'new';
 }
-
-function WingKey({ party }: { party: string }) {
+export const nomFill = (pc: string, st: NomState, paper = '#ffffff') => (st === 'inc' ? pc : st === 'new' ? mixHex(paper, pc, 0.62) : st === 'beat' ? mixHex(pc, '#000000', 0.45) : st === 'lead' ? mixHex(paper, pc, 0.3) : '#d4d4d0');
+function NomKey({ pc }: { pc: string }) {
+  const items: [NomState, string][] = [['inc', 'Sitting member renominated'], ['new', 'New nominee'], ['beat', 'Sitting member beaten'], ['lead', 'Counting']];
   return (
     <div className="cty-key">
-      {Object.entries(WING_COLOR[party] ?? {}).map(([f, c]) => (
-        <span key={f} className="cty-steps">
-          <i style={{ background: c }} /> {factionLabel(party, f)}
-        </span>
+      {items.map(([k, label]) => (
+        <span key={k} className="cty-steps"><i style={{ background: nomFill(pc, k) }} /> {label}</span>
       ))}
-      <span className="tt-muted">Pale: leading · grey: counting</span>
     </div>
   );
 }
 
-/** How many nominations each wing of the party has won (and leads) tonight. */
-function WingTally({ g, list, t, party }: { g: GameState; list: NightItem[]; t: number; party: string }) {
-  const won: Record<string, number> = {};
-  const lead: Record<string, number> = {};
-  for (const x of list) {
-    if (revealOf(x, t) <= 0) continue;
-    const f = leaderOf(x, t).c?.faction ?? '';
-    if (calledOf(x, t)) won[f] = (won[f] ?? 0) + 1;
-    else lead[f] = (lead[f] ?? 0) + 1;
-  }
-  const wings = Object.keys(WING_COLOR[party] ?? {});
-  const n = list.length || 1;
+/** Tonight's nominations for one party: sitting members renominated, new nominees, sitting members beaten. */
+function NomTally({ g, list, t, party }: { g: GameState; list: NightItem[]; t: number; party: string }) {
+  const n: Record<NomState, number> = { wait: 0, lead: 0, inc: 0, new: 0, beat: 0 };
+  for (const x of list) n[nomState(x, t)]++;
+  const pc = partyColor(g, party);
+  const total = list.length || 1;
+  const rows: [NomState, string][] = [['inc', 'Sitting members renominated'], ['new', 'New nominees'], ['beat', 'Sitting members beaten'], ['lead', 'Still counting']];
   return (
     <div className="upn2-wings">
-      <div className="en-ph">Nominations by wing</div>
+      <div className="en-ph">Nominations tonight</div>
+      <div className="upn2-big"><b className="num" style={{ color: pc }}>{n.inc + n.new + n.beat}</b><span>of {list.length} decided</span></div>
       <div className="upn2-wbar">
-        {wings.map((w) => <i key={w} style={{ width: `${((won[w] ?? 0) / n) * 100}%`, background: wingColor(party, w) }} />)}
-        {wings.map((w) => <i key={w + 'l'} style={{ width: `${((lead[w] ?? 0) / n) * 100}%`, background: wingColor(party, w), opacity: 0.4 }} />)}
+        {(['inc', 'new', 'beat', 'lead'] as NomState[]).map((k) => <i key={k} style={{ width: `${(n[k] / total) * 100}%`, background: nomFill(pc, k) }} />)}
       </div>
-      {wings.map((w) => (
-        <div key={w} className="upn2-wrow">
-          <i style={{ background: wingColor(party, w) }} />
-          <span className="grow">{factionLabel(party, w)}</span>
-          <b className="num">{won[w] ?? 0}</b>
-          <span className="tiny muted num">{lead[w] ? `+${lead[w]} ahead` : ''}</span>
+      {rows.map(([k, label]) => (
+        <div key={k} className="upn2-wrow">
+          <i style={{ background: nomFill(pc, k) }} />
+          <span className="grow">{label}</span>
+          <b className="num">{k === 'lead' ? n.lead + n.wait : n[k]}</b>
         </div>
       ))}
-      <div className="tiny muted">{list.length} {g.parties[party]?.short ?? party} district primaries tonight</div>
+      <div className="tiny muted">{list.filter((x) => x.r.cands.filter((c) => !c.out).length > 1).length} contested, {list.filter((x) => x.r.cands.filter((c) => !c.out).length < 2).length} unopposed</div>
     </div>
   );
 }
 
-function FocusPanel({ g, it, t, dark }: { g: GameState; it: NightItem; t: number; dark: boolean }) {
-  const k = revealOf(it, t);
-  const called = calledOf(it, t);
-  return (
-    <div className="upn2-focus">
-      <div className="en-ph">{it.office === 'president' ? `${pName(it.r.party)} presidential primaries` : `${it.label} · ${pName(it.r.party)} primary`}</div>
-      <div className="upn2-in">
-        <b className="num">{Math.round(k * 100)}%</b> of the expected vote in
-        {called && it.winner ? <span className="upn2-callchip">CALLED</span> : k > 0 ? <span className="upn2-callchip off">TOO EARLY</span> : null}
-      </div>
-      <CandCards g={g} r={it.r} res={it.res} reveal={k} called={called ? it.winner : undefined} dels={!(t < 1.02) || called ? it.dels : undefined} compact dark={dark} />
-      {it.r.runoff && !it.r.runoff.result && k >= 1 && <p className="tiny muted">No one passed the threshold: the top two meet in a runoff on {fmtDate(it.r.runoff.date)}.</p>}
-      {it.office === 'house' && <DistrictMap g={g} r={it.r} res={it.res} reveal={k} height={150} />}
-    </div>
-  );
-}
-
-/** The lower third: the race in focus, its leader and the count. */
-function LowerThird({ g, it, t }: { g: GameState; it: NightItem; t: number }) {
-  const L = leaderOf(it, t);
-  const k = revealOf(it, t);
-  const called = calledOf(it, t) && it.winner;
-  const c = called ? it.r.cands.find((x) => x.id === it.winner) : L.c;
-  const p = c ? g.people[c.id] : undefined;
-  const col = c?.color ?? partyColor(g, it.r.party);
-  return (
-    <div className="upn2-lt">
-      <div className="upn2-lt-seat">
-        <span>{it.office === 'president' ? 'PRESIDENT' : (US_STATE_NAMES[it.st] ?? it.st).toUpperCase()}</span>
-        <b>{it.office === 'president' ? `${pShort(it.r.party)} PRIMARIES` : `${it.office === 'house' ? it.r.name.toUpperCase() : it.office.toUpperCase()} · ${pShort(it.r.party)}`}</b>
-        <small>{Math.round(k * 100)}% COUNTED</small>
-      </div>
-      <div className="upn2-lt-who" style={{ background: col }}>
-        {k > 0 && c ? (
-          <>
-            <span className="upn2-lt-k">{called ? (it.office === 'president' ? 'WINS TONIGHT' : 'WINS THE NOMINATION') : 'LEADS'}</span>
-            <span className="upn2-lt-n">
-              {p?.first ?? ''} <b>{(p?.last ?? c.name).toUpperCase()}</b> <small>{factionLabel(it.r.party, c.faction)}</small>
-            </span>
-            <b className="upn2-lt-pct num">{(L.f.pct[c.id] ?? 0).toFixed(1)}%</b>
-          </>
-        ) : (
-          <span className="upn2-lt-k">AWAITING THE FIRST RESULTS</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** The Elected Times results page for the office and party picked. */
 function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode, setMode, contested }: Common & { contested: (x: NightItem) => boolean }) {
   const [show, setShow] = useState<'key' | 'all'>('key');
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -474,15 +352,14 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
       if (!x) return '#ececec';
       const k = revealOf(x, t);
       if (k <= 0 || !x.res) return '#d4d4d0';
-      const col = leaderOf(x, t).c?.color ?? wingColor(pty, leaderOf(x, t).c?.faction ?? '');
-      return calledOf(x, t) ? col : mixHex('#ffffff', col, 0.5);
+      return nomFill(partyColor(g, pty), nomState(x, t));
     };
     const key = ordered.filter(contested);
     const shown = show === 'key' ? key.slice(0, 8) : key;
     const hx = hover ? bySeat.get(hover.id) : undefined;
     return (
       <>
-        <h2 className="tt-h1">{JUR.id === 'usst' ? 'Legislative' : 'House'} Primary Results: {pName(pty)}s</h2>
+        <h2 className="tt-h1">{JUR.id === 'usst' ? `${US_STATE_NAMES[US_STATE_CODE] ?? ''} ${lowerShort()}` : 'U.S. House'} {pName(pty)} Primary Election Results</h2>
         <p className="tt-dek">
           {pName(pty)} voters {live ? 'are choosing' : 'chose'} their nominees in {list.length} district{list.length === 1 ? '' : 's'} tonight: {list.filter(contested).length} contested, {list.filter((x) => !contested(x)).length} unopposed.
           {' '}
@@ -491,13 +368,13 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
         </p>
         <div className="pn-top">
           <div className="pn-map">
-            <div className="tt-k">Who leads each {pName(pty)} primary, by wing</div>
+            <div className="tt-k">Each {pName(pty)} primary tonight</div>
             <div className="pn-geo">
               <GeoMap fill={fill} opacity={() => 1} selected={sel ?? undefined} onSelect={(id) => id && bySeat.get(id) && setSel(bySeat.get(id)!.key)} onHover={(id, e) => setHover(id && e && bySeat.get(id) ? { id, x: e.x, y: e.y } : null)} overlay={hx && hover ? <div className="cty-tip" style={{ left: hover.x + 14, top: hover.y + 10 }}><b>{hx.label}</b>{leaderOf(hx, t).c && <div className="tiny">{leaderOf(hx, t).c!.name} {leaderOf(hx, t).pct.toFixed(1)}%</div>}</div> : null} />
             </div>
-            <WingKey party={pty} />
+            <NomKey pc={partyColor(g, pty)} />
           </div>
-          <WingTally g={g} list={list} t={t} party={pty} />
+          <NomTally g={g} list={list} t={t} party={pty} />
         </div>
         <div className="pn-filter">
           <h3 className="pn-h">Key Primaries</h3>
@@ -523,7 +400,7 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
   if (off === 'president') {
     return (
       <>
-        <h2 className="tt-h1">{pName(pty)} Presidential Primaries</h2>
+        <h2 className="tt-h1" data-noloc>{pName(pty)} Presidential Primary Election Results</h2>
         {list.map((x) => {
           const k = revealOf(x, t);
           const f = revealed(x.r, x.res, k);
@@ -543,11 +420,11 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
   // the Senate and Governor primaries, each with its counties
   return (
     <>
-      <h2 className="tt-h1">{off === 'senate' ? 'Senate' : 'Governor'} Primary Results: {pName(pty)}s</h2>
+      <h2 className="tt-h1" data-noloc>{pName(pty)} Primary Election Results: {off === 'senate' ? 'U.S. Senate' : 'Governor'}</h2>
       <div className="ust-mapbar">
         <CountyModes mode={mode} setMode={setMode} hide={['shift']} />
       </div>
-      {ordered.filter(contested).length === 0 && <p className="tt-dek">No contested {off === 'senate' ? 'Senate' : 'Governor'} primaries for the {pName(pty)}s tonight.</p>}
+      {ordered.filter(contested).length === 0 && <p className="tt-dek">No contested {pName(pty)} primaries for {off === 'senate' ? 'the Senate' : 'Governor'} tonight.</p>}
       {ordered.filter((x) => !contested(x)).length > 0 && (
         <p className="tt-dek upn2-unopp">
           <b>Unopposed:</b>{' '}
@@ -563,7 +440,7 @@ function WebBody({ g, list, ordered, focus, t, live, pty, off, setSel, sel, mode
           <div key={x.key} className="upn2-race" id={`upr-${x.key}`}>
             <div className="ust-racepage-h">
               <h3>{x.label}</h3>
-              <span className="tt-muted">{pName(x.r.party)} primary{x.runoffNight ? ' runoff' : ''}</span>
+              <span className="tt-muted">{pName(x.r.party)} Primary{x.runoffNight ? ' Runoff' : ''}</span>
               <span style={{ flex: 1 }} />
               <span className="tt-muted">{Math.round(k * 100)}% in</span>
               {calledOf(x, t) && x.winner && <span className="upn2-callchip">CALLED</span>}
