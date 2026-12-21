@@ -11,7 +11,8 @@
 // drives, fundraisers, ad buys, town halls, debates and endorsements. Polls come out every month,
 // and every week in the final two months.
 import { presRunOpen } from './usa';
-import { JUR } from './jur';
+import { JUR, US_STATE_CODE } from './jur';
+import { US_LEGIS } from '../data/usState';
 import { SEATS, SEAT_BY_ID } from './model';
 import { generatePerson, addHistory, fullName } from './people';
 import { msg, news, log, player, clamp, skill } from './helpers';
@@ -592,19 +593,32 @@ export function upNext(s: GameState, year: number) {
   }
   const sen = of('senate');
   const gov = of('governor');
-  lines.push(`Congress: all 435 House seats${sen.length ? ` and ${sen.length} Senate seats` : ''}.${gov.length ? ` ${gov.length} governorships.` : ''}`);
+  const state = JUR.id === 'usst';
+  const home = US_STATE_NAMES[US_STATE_CODE] ?? US_STATE_CODE;
+  const lower = US_LEGIS[US_STATE_CODE];
+  const lowerName = US_STATE_CODE === 'NE' ? 'Legislature' : lower?.lower ?? 'House of Representatives';
+  const houseUp = lower ? (year - lower.next) % (lower.term || 2) === 0 : year % 2 === 0;
+  if (state) lines.push(`${home}: ${yearOf(s.electionDate) === year ? `all ${SEATS.length} seats of the ${lowerName} on ${fmtDate(s.electionDate)}` : `the ${lowerName} is not up this year`}${gov.length ? ', and the governorship' : ''}. In Washington, every seat in the U.S. House is up${year % 4 === 0 ? ', and so is the presidency' : ''}.`);
+  else lines.push(`Congress: all 435 House seats${sen.length ? ` and ${sen.length} Senate seats` : ''}.${gov.length ? ` ${gov.length} governorships.` : ''}${lower && houseUp ? ` At home, the ${home} ${lowerName} (${lower.n} seats) is elected the same day.` : ''}`);
   const here: string[] = [];
   for (const r of mine('senate')) { const inc = r.cands.find((c) => c.inc); here.push(`${r.name}: primary ${fmtDate(r.date)}${inc ? `, ${inc.name} running again` : ', an open seat'}`); }
   for (const r of mine('governor')) { const inc = r.cands.find((c) => c.inc); here.push(`${r.name}: primary ${fmtDate(r.date)}${inc ? `, ${inc.name} running again` : ', an open race'}`); }
   const own = s.primary?.races.find((r) => r.kind === 'seat' && r.seatId === me.seatId && r.party === me.party);
   if (me.seatId) here.push(`Your own seat, ${SEAT_BY_ID[me.seatId]?.name ?? 'your district'}${own?.date ? `: primary ${fmtDate(own.date)}` : ''}`);
   const openHouse = openings(s).filter((o) => o.kind === 'house');
-  if (openHouse.length) here.push(`Open House seats in your party's primaries: ${openHouse.slice(0, 4).map((o) => o.title).join(', ')}`);
+  if (openHouse.length) here.push(`Open ${state ? lowerName : 'House'} seats in your party's primaries: ${openHouse.slice(0, 4).map((o) => o.title).join(', ')}`);
+  // the other level of politics: a state legislator can run for Congress, and a member of Congress can come home
+  const fedSeat = state ? (SEAT_BY_ID[me.seatId ?? ''] as unknown as { fed?: string } | undefined)?.fed : undefined;
+  if (state && fedSeat) here.push(`Your congressional district (${fedSeat.replace(/^([a-z]{2})-(\d+)$/, (_, a: string, b: string) => `${a.toUpperCase()}-${b.padStart(2, '0')}`)}) elects its member of the U.S. House in November`);
   const canPres = pres && presRunOpen(s).ok;
+  const moves = s.flags.spectator ? [] : state
+    ? [{ id: 'move:us', label: 'Run for Congress', hint: 'Leave the state house for a U.S. House seat, or the Senate when a seat is up' }]
+    : lower && houseUp ? [{ id: 'move:usst', label: `Run for the ${home} ${lowerName}`, hint: 'Leave Washington for the state legislature' }] : [];
   const options = [
     ...mine('senate').filter((r) => !r.cands.some((c) => c.player)).slice(0, 1).map((r) => ({ id: `race:${r.id}`, label: `Run for the Senate in ${stName(r.st)}`, hint: r.cands.some((c) => c.inc) ? 'A primary challenge to a sitting senator' : 'An open seat' })),
     ...mine('governor').filter((r) => !r.cands.some((c) => c.player)).slice(0, 1).map((r) => ({ id: `race:${r.id}`, label: `Run for Governor of ${stName(r.st)}`, hint: r.cands.some((c) => c.inc) ? 'A primary challenge to the Governor' : 'An open race' })),
     ...(canPres ? [{ id: 'president', label: 'Run for President', hint: 'Enter your party’s primaries' }] : []),
+    ...moves,
   ];
   return { lines, here, options, st };
 }
@@ -614,7 +628,7 @@ function upNextBriefing(s: GameState, year: number) {
   msg(s, {
     from: s.chiefOfStaffId,
     title: `What is up for grabs in ${year}`,
-    body: `${u.lines.join(' ')}\n\nIn ${stName(u.st)}: ${u.here.length ? `${u.here.join('; ')}.` : 'nothing statewide this cycle.'}\n\n${u.options.length ? 'You can enter a primary now, or later from Jobs and Career, up to three weeks before it is held. Running for another office means giving up the seat you hold if you win.' : 'There is no other office open to you this cycle: defend your own seat.'}`,
+    body: `${u.lines.join(' ')}\n\nIn ${stName(u.st)}: ${u.here.length ? `${u.here.join('; ')}.` : 'nothing statewide this cycle.'}\n\n${u.options.length ? 'You can enter a primary now, or later from Jobs and Career, up to three weeks before it is held. Running for another office means giving up the seat you hold if you win; moving between the state house and Congress means resigning the seat you hold now.' : 'There is no other office open to you this cycle: defend your own seat.'}`,
     kind: 'info',
     popup: true,
     choices: [...u.options, { id: 'stay', label: u.options.length ? 'Stay where I am' : 'Noted' }],
@@ -623,6 +637,7 @@ function upNextBriefing(s: GameState, year: number) {
   });
 }
 export function resolveUpNext(s: GameState, rng: Rng, choice: string) {
+  if (choice.startsWith('move:')) return 'Choose the seat to run for: the move is made when you confirm it.';
   if (choice.startsWith('race:')) return enterRace(s, rng, choice.slice(5));
   if (choice === 'president') return enterUsRun(s, rng, 'president');
   return 'You will defend the seat you hold.';

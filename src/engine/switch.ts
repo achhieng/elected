@@ -27,9 +27,17 @@ import { closeCaucus } from './caucus';
 import { termsText } from './terms';
 import type { CareerEntry, GameState, Person } from './types';
 import type { Rng } from './rng';
+import { US_STATE_NAMES } from '../data/us';
+import { queueNomination } from './primaries';
+import { enterRace } from './usPrimary';
 
 const houseOf = (j: JurId) => JURISDICTIONS[j].house;
-const where = (j: JurId) => (j === 'federal' ? 'federal politics' : `${JURISDICTIONS[j].name} ${JURISDICTIONS[j].territory ? 'territory' : 'state'} politics`);
+const where = (j: JurId) =>
+  j === 'federal' || j === 'us' || j === 'ca' ? 'federal politics'
+  : j === 'usst' ? `${US_STATE_NAMES[US_STATE_CODE] ?? JURISDICTIONS[j].name} state politics`
+  : j === 'caprov' ? `${JURISDICTIONS[j].name} provincial politics`
+  : `${JURISDICTIONS[j].name} ${JURISDICTIONS[j].territory ? 'territory' : 'state'} politics`;
+const american = (j: JurId) => j === 'us' || j === 'usst';
 /** How a parliament's stories are labelled in another parliament's news and calendar. */
 export { JUR_TAG };
 
@@ -93,7 +101,7 @@ function leave(s: GameState, rng: Rng, to: JurId) {
     const deputy = s.deputies[key];
     leadershipVacancy(s, rng, key, why, deputy && deputy !== me.id ? deputy : undefined);
   }
-  addHistory(me, s.date, `Left ${where(to)}`);
+  addHistory(me, s.date, `Left for ${where(to)}`);
   s.flags.playerAway = to;
 }
 
@@ -395,14 +403,59 @@ export function otherDates(s: GameState) {
   return out.filter((x) => x.date >= s.date);
 }
 
+/** This cycle's Senate primary in a state for a party, while filing is still open. */
+function senateRaceFor(w: GameState, st: string, party: string) {
+  return w.usPrim?.races.filter((r) => r.office === 'senate' && r.st === st && r.party === party && !r.winner && w.date <= new Date(new Date(r.date).getTime() - 21 * 864e5).toISOString().slice(0, 10)).sort((a, b) => Number(!!a.special) - Number(!!b.special))[0];
+}
+/** Which Senate seats a move to Congress could aim at right now (for the move screen). */
+export function senateOpenings(g: GameState, st: string, party: string) {
+  const w = g.others?.us as GameState | undefined;
+  if (!w) return undefined;
+  const r = senateRaceFor(w, st, party);
+  return r ? { name: r.name, date: r.date, inc: r.cands.find((c) => c.inc)?.name, field: r.cands.length } : undefined;
+}
+/** How a seat's ballot stands for someone moving in: what will happen, or why it cannot (American primaries). */
+export function moveStatus(g: GameState, to: JurId, seatId: string, party: string): { how: 'nominee' | 'primary' | 'queued' | 'closed'; text: string } {
+  const w = g.others?.[to] as GameState | undefined;
+  const st = w?.seats[seatId];
+  if (!american(to) || !w || !st || party === 'IND') return { how: 'nominee', text: '' };
+  const pn = w.parties[party]?.short ?? party;
+  const race = w.primary?.races.find((r) => r.kind === 'seat' && r.seatId === seatId && r.party === party);
+  const nominee = w.people[st.candidates[party] ?? ''];
+  const member = w.people[st.memberId];
+  const sitting = st.holder === party && !!member && member.alive && !member.retired && !st.retiring && !member.retiringAtElection;
+  if (w.primary && race?.counted && nominee) return { how: 'closed', text: `The ${pn} primary has been held: ${nominee.first} ${nominee.last} is the nominee.` };
+  if (w.primary?.done && nominee && w.date < (w.electionDate ?? '')) return { how: 'closed', text: `The ${pn} have chosen their nominee: ${nominee.first} ${nominee.last}.` };
+  if (w.primary && !w.primary.done && race) return { how: 'primary', text: `A ${pn} primary${race.date ? ` on ${fmtDate(race.date)}` : ''} against ${race.cands.map((c) => c.name).join(', ') || 'no one yet'}.` };
+  if (sitting) return { how: 'queued', text: `${member.first} ${member.last} (${pn}) holds it: a primary challenge.` };
+  return { how: 'nominee', text: st.holder === party ? 'An open seat your party holds.' : '' };
+}
+/** Why this move cannot be made (or null). */
+export function moveCheck(g: GameState, to: JurId, seatId: string, party: string, office?: 'house' | 'senate'): string | null {
+  if (!american(to)) return null;
+  const w = g.others?.[to] as GameState | undefined;
+  if (!w) return null;
+  if (office === 'senate') {
+    if (to !== 'us') return 'The Senate is in Washington.';
+    if (party === 'IND') return 'Run for the Senate through a party primary.';
+    if (!w.usPrim) return 'The primary season opens on 1 December: file for the Senate then.';
+    const stc = w.seats[seatId] ? (SEAT_LISTS.us as unknown as { id: string; state: string }[]).find((d) => d.id === seatId)?.state ?? '' : '';
+    return senateRaceFor(w, stc, party) ? null : 'No Senate primary in your state is open to you this cycle.';
+  }
+  const m = moveStatus(g, to, seatId, party);
+  return m.how === 'closed' ? `${m.text} Run there next cycle, or file as an independent.` : null;
+}
+
 /**
  * Move the player to the other parliament as their party's candidate for a seat. Returns the new
  * game state (the jurisdiction's tables are switched as a side effect). The parliament left keeps
  * running in the background.
  */
-export function switchParliament(gIn: GameState, to: JurId, seatId: string, partyIn: string): GameState {
+export function switchParliament(gIn: GameState, to: JurId, seatId: string, partyIn: string, opts: { office?: 'house' | 'senate' } = {}): GameState {
   const from = (gIn.settings.jurisdiction ?? 'federal') as JurId;
   if (from === to) return gIn;
+  const stop = moveCheck(gIn, to, seatId, partyIn, opts.office);
+  if (stop) throw new Error(stop);
   const g = structuredClone(gIn);
   applyJurisdiction(from);
   ensureOthers(g);
@@ -414,7 +467,8 @@ export function switchParliament(gIn: GameState, to: JurId, seatId: string, part
   left.night = undefined;
   withRng(left, (rng) => leave(left, rng, to));
   const me: Person = structuredClone(left.people[left.player.personId]);
-  const history = me.history.map((h) => bake(h, from));
+  // (the line about leaving belongs to the world left behind: the arrival is written below)
+  const history = me.history.filter((h, i) => !(i === me.history.length - 1 && h.text.startsWith('Left for '))).map((h) => bake(h, from));
   const customParty = left.parties[partyIn]?.custom ? left.parties[partyIn] : undefined;
 
   // ---- arrive in the other parliament
@@ -449,20 +503,44 @@ export function switchParliament(gIn: GameState, to: JurId, seatId: string, part
     muteRequests: oldPlayer.muteRequests, targets: [], role: 'candidate', outsideJob: undefined, commissioned: oldPlayer.commissioned,
     stats: { ...oldPlayer.stats, localPopularity: 15, recognition: Math.round(oldPlayer.stats.recognition * 0.85) },
   };
-  // ---- preselected for the seat
+  // ---- on the ballot for the seat
   const st = w.seats[seatId];
   for (const s2 of Object.values(w.seats)) for (const [k, id] of Object.entries(s2.candidates)) if (id === pid) delete s2.candidates[k];
-  const existing = st.candidates[party];
-  if (existing && existing !== pid && existing !== st.memberId) delete w.people[existing];
-  if (st.holder === party && st.memberId !== pid) {
-    const m = w.people[st.memberId];
-    if (m) m.retiringAtElection = true;
-    st.retiring = true;
-  }
-  st.candidates[party] = pid;
   p.seatId = seatId;
+  const us = american(to);
+  const season = w.primary && !w.primary.done ? w.primary : undefined;
+  const race = season?.races.find((r) => r.kind === 'seat' && r.seatId === seatId && r.party === party && !r.counted);
+  const member = w.people[st.memberId];
+  const sitting = st.holder === party && st.memberId !== pid && !!member && member.alive && !member.retired && !st.retiring && !member.retiringAtElection;
+  /** how the player gets onto the ballot: the party's nominee, a primary now, a primary to come, or a statewide run */
+  let how: 'nominee' | 'primary' | 'queued' | 'senate' = 'nominee';
+  if (us && opts.office === 'senate') how = 'senate';
+  else if (us && party !== 'IND' && race) {
+    // an American primary already under way: the player files in it (the week's cycle makes it a campaign)
+    if (!race.cands.some((c) => c.id === pid)) race.cands.push({ id: pid, name: `${p.first} ${p.last}`, faction: p.faction, g: p.gender, born: p.born, her: p.heritage, sup: 42 + (w.player.stats.recognition ?? 20) / 3 });
+    how = 'primary';
+  } else if (us && party !== 'IND' && !season && sitting) {
+    // a sitting member of the player's own party: a primary challenge when nominations open
+    withRng(w, () => queueNomination(w, seatId, pid));
+    how = 'queued';
+  } else {
+    const existing = st.candidates[party];
+    if (existing && existing !== pid && existing !== st.memberId) delete w.people[existing];
+    if (st.holder === party && st.memberId !== pid) {
+      if (member) member.retiringAtElection = true;
+      st.retiring = true;
+    }
+    st.candidates[party] = pid;
+  }
   st.playerPop = playerPersonalVote(w);
-  addHistory(p, w.date, `Left ${where(from)} to run for ${seat.name} in the ${houseOf(to)} as the ${w.parties[party]?.short ?? 'independent'} candidate`);
+  const pname = w.parties[party]?.short ?? 'independent';
+  let senateNote = '';
+  if (how === 'senate') {
+    const sr = senateRaceFor(w, seat.state, party);
+    senateNote = sr ? withRng(w, (rng) => enterRace(w, rng, sr.id)) : '';
+    w.player.role = 'member';
+    addHistory(p, w.date, `Left ${where(from)} to run for the United States Senate in ${US_STATE_NAMES[seat.state] ?? seat.state}`);
+  } else addHistory(p, w.date, how === 'nominee' ? `Left ${where(from)} to run for ${seat.name} in the ${houseOf(to)} as the ${pname} candidate` : `Left ${where(from)} to seek the ${pname} nomination for ${seat.name} in the ${houseOf(to)}`);
   p.history[p.history.length - 1].fixed = true;
   w.settings = { ...left.settings, jurisdiction: to };
   w.others = { ...rest, [from]: markBackground(left) };
@@ -475,13 +553,15 @@ export function switchParliament(gIn: GameState, to: JurId, seatId: string, part
   trackOffices(w);
   syncFactionShares(w);
   const next = w.electionDate ?? nextElectionAfter(w.date);
-  msg(w, {
-    from: w.chiefOfStaffId,
-    title: `Welcome to ${JURISDICTIONS[to].street}`,
-    body: `You are now the ${w.parties[party]?.short ?? 'independent'} candidate for ${seat.name} (${STATE_NAMES[seat.state] ?? seat.state}) at the ${to === 'federal' ? 'federal election' : `${JURISDICTIONS[to].short} state election`} on ${new Date(next + 'T00:00:00Z').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. ${stored ? 'A lot has happened here since you left: catch up in Pollypedia.' : ''} Nobody here owes you anything yet: build your local vote from scratch.`,
-    kind: 'info',
-    popup: true,
-  });
+  const day = new Date(next + 'T00:00:00Z').toLocaleDateString(us ? 'en-US' : 'en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const stn = STATE_NAMES[seat.state] ?? seat.state;
+  const body = !us
+    ? `You are now the ${pname} candidate for ${seat.name} (${stn}) at the ${to === 'federal' ? 'federal election' : `${JURISDICTIONS[to].short} state election`} on ${day}. ${stored ? 'A lot has happened here since you left: catch up in Pollypedia.' : ''} Nobody here owes you anything yet: build your local vote from scratch.`
+    : how === 'senate' ? `You have left ${where(from)} to run for the United States Senate in ${stn}. ${senateNote} The general election is on ${day}.`
+    : how === 'primary' ? `You have filed for the ${pname} primary in ${seat.name}${race?.date ? `, to be held on ${fmtDate(race.date)}` : ''}, against ${race!.cands.filter((c) => c.id !== pid).map((c) => c.name).join(', ') || 'no one so far'}. Win it and you are the nominee at the general election on ${day}. Campaign HQ opens the primary campaign this week.`
+    : how === 'queued' ? `${member ? `${member.first} ${member.last}` : 'The sitting member'} holds ${seat.name} for the ${pname} and is not retiring: you will challenge in the primary. Your name goes on the ballot when the primary season opens on 1 December; the general election is on ${day}.`
+    : `You are the ${pname} candidate for ${seat.name} (${stn}) at the general election on ${day}. If anyone else files before the primary, you will have to beat them first. Nobody here owes you anything yet: build your local vote from scratch.`;
+  msg(w, { from: w.chiefOfStaffId, title: `Welcome to ${JURISDICTIONS[to].street}`, body, kind: 'info', popup: true });
   return w;
 }
 
