@@ -21,6 +21,8 @@ export interface Faction {
 export interface Party {
   /** a fixed abbreviation (a faction shown as a party: ALP-L) */
   abbr?: string;
+  /** renamed in play (a merger): the new name is the player's own words and is never re-worded for another country */
+  renamed?: boolean;
   id: string;
   name: string;
   short: string;

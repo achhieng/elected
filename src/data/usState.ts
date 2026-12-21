@@ -43,7 +43,13 @@ export function usStateSeatList(code: string): SeatData[] {
   const L0 = US_LEGIS[code];
   if (!L0) return [];
   const name = US_STATE_NAMES[code] ?? code;
-  return L0.rows.map(([lean, h, fed, enrol, label], i) => {
+  // a state's districts are drawn to equal population: each has the state's eligible voters shared out by seats,
+  // give or take the few per cent the law allows (the estimate from county overlap ran from a tenth to four times that)
+  const totalEnrol = L0.rows.reduce((a, r) => a + (+r[3] || 0), 0);
+  const even = totalEnrol / Math.max(1, L0.rows.length);
+  const vary = (i: number) => { let h = 2166136261; for (const ch of `${code}${i}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return 0.95 + (((h >>> 0) % 1000) / 1000) * 0.1; };
+  return L0.rows.map(([lean, h, fed, enrol0, label], i) => {
+    const enrol = even > 0 ? Math.round(even * vary(i)) : enrol0;
     const lab = label ?? `${L0.word} ${i + 1}`;
     const f = FED[fed];
     const dem = Math.max(6, Math.min(94, 50 + lean * 0.95));

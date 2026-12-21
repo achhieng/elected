@@ -26,7 +26,7 @@ export const US_PARTIES: Party[] = [
   {
     id: 'ALP', abbr: 'DEM', name: 'Democratic Party', short: 'Democrats', color: '#2f6fe0', bloc: 'labor', founded: 1828, econ: -3, social: -3,
     blurb: 'The party of Jefferson and Jackson, of Roosevelt’s New Deal and Johnson’s Great Society, and of Obama and Biden. A broad coalition of the cities and suburbs, organized labor and minority voters, in the minority in both houses since January 2025.',
-    factions: [f('prog', 'Progressive Democrats', -6, -6, 0.33, '#5a8dff'), { ...f('dsa', 'Democratic Socialists of America', -8.5, -7, 0.05, '#c8102e'), parent: 'prog' }, f('mod', 'Moderate Democrats', -2.5, -2.5, 0.47, '#2459c4'), f('cons', 'Conservative Democrats', 0, 1.5, 0.15, '#13306b')],
+    factions: [f('prog', 'Progressive Democrats', -6, -6, 0.38, '#5a8dff'), f('mod', 'Moderate Democrats', -2.5, -2.5, 0.47, '#2459c4'), f('cons', 'Conservative Democrats', 0, 1.5, 0.15, '#13306b')],
     issues: { economy: 0.4, health: 0.9, education: 0.7, climate: 0.6, housing: 0.7, immigration: 0.4, crime: 0.2, defence: 0.2, transport: 0.4, welfare: 0.6 },
   },
   {
