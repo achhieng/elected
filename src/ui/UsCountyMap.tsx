@@ -3,12 +3,17 @@
 // moved from 2024, and how much is counted), for one state or the whole country.
 import { useMemo, useState, type ReactNode } from 'react';
 import { COUNTIES, COUNTIES_BY_STATE, countyWord, type County } from '../data/usCounties';
-import { GEO } from '../data/geo';
+import { geoFor } from '../data/geo';
+import { US_BASE } from './UsBase';
+import { CountyHover } from './UsHover';
 import { US_STATE_NAMES } from '../data/us';
 import { raceCounties, type CountyResult } from '../engine/usCounty';
 import type { UsRace } from '../engine/usa';
 import type { ElectionNight, GameState } from '../engine/types';
 import { partyColor } from './common';
+
+// the country's own map, whichever parliament the game is in
+const GEO = geoFor('us');
 
 export type CountyMode = 'result' | 'margin' | 'shift' | 'counted';
 export const COUNTY_MODES: { id: CountyMode; label: string }[] = [
@@ -145,7 +150,7 @@ export function UsCountyMap({
   onState?: (st: string) => void;
   height?: number;
 }) {
-  const [hover, setHover] = useState<{ fips: string; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ fips: string; x: number; y: number; w: number } | null>(null);
   // the race shown in each state (a regular Senate race before a special one)
   const byState = useMemo(() => {
     const m = new Map<string, UsRace>();
@@ -163,66 +168,70 @@ export function UsCountyMap({
   }, [byState, st, night?.clock, mode]);
   const list = st ? COUNTIES_BY_STATE[st] ?? [] : COUNTIES;
   const box = st ? stateBox(st) : [0, 0, GEO.width, GEO.height];
-  const pad = st ? Math.max(box[2] - box[0], box[3] - box[1]) * 0.04 : 0;
-  const vb = `${box[0] - pad} ${box[1] - pad} ${box[2] - box[0] + pad * 2} ${box[3] - box[1] + pad * 2}`;
+  const pad = st ? Math.max(box[2] - box[0], box[3] - box[1]) * 0.07 : 0;
+  const vbw = box[2] - box[0] + pad * 2;
+  const vb = `${box[0] - pad} ${box[1] - pad} ${vbw} ${box[3] - box[1] + pad * 2}`;
   const hx = hover ? results[hover.fips] : undefined;
   const hc = hover ? COUNTIES.find((c) => c.fips === hover.fips) : undefined;
   const hr = hc ? byState.get(hc.st) : undefined;
-  const line = dark ? '#151a19' : '#ffffff';
+  // the blank canvas of the election night (ui/UsBase.tsx): warm grey states, the highways, and the towns of an open state
+  const blank = dark ? '#343a38' : '#d6d2ca';
+  const edge = dark ? '#1c2120' : '#f6f3ee';
+  const states = GEO.states ?? {};
+  const col = (p?: string) => partyColor(g, p === 'LIB' ? 'LIB' : p === 'IND' ? 'IND' : 'ALP');
+  const shapes = useMemo(
+    () => (
+      <>
+        <g className="usc-shadow">{Object.entries(states).map(([s, v]) => (!st || s === st ? <path key={s} d={v.d} /> : null))}</g>
+        {Object.entries(states).map(([s, v]) => <path key={s} d={v.d} fill={st && s !== st ? (dark ? '#272c2b' : '#e9e5de') : blank} stroke={edge} strokeWidth={st && s !== st ? 0.8 : 1.2} vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
+        {list.map((c) => {
+          const x = results[c.fips];
+          const on = !!x && (x.counted > 0 || mode === 'counted');
+          return <path key={c.fips} d={c.d} data-id={c.fips} fill={on ? countyFill(g, x, mode, dark) : blank} stroke={on ? (dark ? '#141817' : '#ffffff') : edge} strokeOpacity={0.55} strokeWidth={st ? 0.7 : 0.25} vectorEffect="non-scaling-stroke" className={x ? 'cty live' : 'cty'} />;
+        })}
+        <path d={US_BASE.major} className="usc-road" fill="none" strokeWidth={st ? 1.1 : 0.7} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        {st && <path d={US_BASE.minor} className="usc-road minor" fill="none" strokeWidth={0.7} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+        {Object.entries(states).map(([s, v]) => (!st || s === st ? <path key={s} d={v.d} fill="none" stroke={dark ? '#0c0f0e' : '#3b3b3b'} strokeOpacity={st ? 0.9 : 0.45} strokeWidth={st ? 1.4 : 0.8} vectorEffect="non-scaling-stroke" pointerEvents="none" /> : null))}
+      </>
+    ),
+    [results, st, dark, mode], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   return (
-    <div className={`cty-map ${dark ? 'dark' : ''}`} style={height ? { height } : undefined} onPointerLeave={() => setHover(null)}>
+    <div
+      className={`cty-map cty-canvas usc-vars ${dark ? 'dark' : ''}`}
+      style={height ? { height } : undefined}
+      onPointerLeave={() => setHover(null)}
+      onPointerMove={(e) => {
+        const t = (e.target as Element).closest?.('[data-id]') as HTMLElement | null;
+        if (!t) return setHover(null);
+        const b = e.currentTarget.getBoundingClientRect();
+        setHover({ fips: t.dataset.id!, x: e.clientX - b.left, y: e.clientY - b.top, w: b.width });
+      }}
+      onClick={(e) => {
+        const t = (e.target as Element).closest?.('[data-id]') as HTMLElement | null;
+        const c = t && COUNTIES.find((k) => k.fips === t.dataset.id);
+        if (c) onState?.(c.st);
+      }}
+    >
       <svg viewBox={vb} preserveAspectRatio="xMidYMid meet">
-        {list.map((c) => (
-          <path
-            key={c.fips}
-            d={c.d}
-            fill={countyFill(g, results[c.fips], mode, dark)}
-            stroke={line}
-            strokeWidth={st ? 0.6 : 0.25}
-            vectorEffect="non-scaling-stroke"
-            className={results[c.fips] ? 'cty live' : 'cty'}
-            onPointerMove={(e) => {
-              const b = (e.currentTarget.ownerSVGElement?.parentElement as HTMLElement).getBoundingClientRect();
-              setHover({ fips: c.fips, x: e.clientX - b.left, y: e.clientY - b.top });
-            }}
-            onClick={() => onState?.(c.st)}
-          />
+        {shapes}
+        {st && US_BASE.cities.filter((c) => c[1] === st).map(([name, , x, y]) => (
+          <g key={name} pointerEvents="none">
+            <circle cx={x} cy={y} r={vbw / 240} className="usc-city-dot" />
+            <text x={x + vbw / 90} y={y} dominantBaseline="middle" fontSize={vbw / 52} className="usc-city">{name}</text>
+          </g>
         ))}
-        {/* the state lines over the counties */}
-        {!st &&
-          Object.entries(GEO.states ?? {}).map(([s, v]) => (
-            <path key={s} d={v.d} fill="none" stroke={dark ? '#0b0f0e' : '#ffffff'} strokeWidth={1.3} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-          ))}
-        {st && GEO.states?.[st] && <path d={GEO.states[st].d} fill="none" stroke={dark ? '#c8d2ce' : '#5b5b57'} strokeWidth={1.2} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
       </svg>
       {hover && hc && (
-        <div className="cty-tip" style={{ left: hover.x + 14, top: hover.y + 10 }}>
-          <b>
-            {hc.name} {countyWord(hc.st) === 'county' ? 'County' : countyWord(hc.st) === 'parish' ? 'Parish' : ''}
-          </b>
-          <span className="tt-muted"> {US_STATE_NAMES[hc.st] ?? hc.st}</span>
+        <div className="usc-hover full" style={{ left: hover.x > hover.w * 0.5 ? undefined : hover.x + 16, right: hover.x > hover.w * 0.5 ? hover.w - hover.x + 16 : undefined, top: Math.max(6, hover.y - 90) }}>
           {hx && hr ? (
-            <>
-              {Object.entries(hr.cands)
-                .sort((a, b) => (hx.pct[b[0]] ?? 0) - (hx.pct[a[0]] ?? 0))
-                .map(([p, id]) => {
-                  const person = g.people[id];
-                  return (
-                    <div key={p} className="cty-tip-row">
-                      <i style={{ background: partyColor(g, p) }} />
-                      <span className="grow">{person ? person.last : p}</span>
-                      <b className="num">{hx.counted > 0 ? `${(hx.pct[p] ?? 0).toFixed(1)}%` : '—'}</b>
-                    </div>
-                  );
-                })}
-              <div className="tiny tt-muted">
-                {hx.counted > 0 ? `${Math.round(hx.counted * 100)}% counted · ${hx.shift >= 0 ? 'D' : 'R'}+${Math.abs(hx.shift).toFixed(1)} shift from 2024` : 'No votes counted yet'}
-              </div>
-            </>
+            <CountyHover g={g} x={hx} r={hr} full col={col} />
           ) : (
-            <div className="tiny tt-muted">No race here this year</div>
+            <div className="usc-hh">
+              <div><h4>{hc.name.replace(/,\s*[A-Z]{2}$/, '')}</h4><small>{US_STATE_NAMES[hc.st] ?? hc.st} · {countyWord(hc.st)} · no race here this year</small></div>
+              <b>2024: {hc.d24 >= 50 ? `Harris +${(hc.d24 * 2 - 100).toFixed(1)}` : `Trump +${(100 - hc.d24 * 2).toFixed(1)}`}</b>
+            </div>
           )}
-          <div className="tiny tt-muted">2024: {hc.d24 >= 50 ? `Harris +${(hc.d24 * 2 - 100).toFixed(1)}` : `Trump +${(100 - hc.d24 * 2).toFixed(1)}`}</div>
         </div>
       )}
     </div>

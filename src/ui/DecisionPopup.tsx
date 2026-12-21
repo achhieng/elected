@@ -363,6 +363,7 @@ export function DecisionPopup() {
                   if (r) toast(r);
                   if (m.eventId === 'primaryBallot' && c.id === 'vote') openModal({ kind: 'primaryBallot' });
                   if (m.eventId === 'formTeam' && c.id === 'pick') openModal({ kind: 'reshuffle' });
+                  if (m.eventId === 'usUpNext' && c.id.startsWith('move:')) openModal({ kind: 'careerMove', target: c.id.slice(5) as 'us' | 'usst' });
                 }}
               >
                 <span className="grow" style={{ textAlign: 'left' }}>

@@ -752,11 +752,11 @@ function ParliamentTab() {
       {otherJurs(asJur(g.settings.jurisdiction)).map((target) => (
         <div key={target} className="card row between" data-noloc>
           <div>
-            <b className="small">{target === 'federal' ? 'Federal Politics' : `${JUR_SHORT[target]} Politics`}</b>
-            <div className="tiny muted">{target === 'federal' ? 'Resign and run for a seat in the House of Representatives.' : `Resign and run for a seat in the ${JUR_NAME[target]} Legislative Assembly.`}</div>
+            <b className="small">{target === 'federal' ? 'Federal Politics' : target === 'us' ? 'Congress' : target === 'usst' ? 'The State Legislature' : `${JUR_SHORT[target]} Politics`}</b>
+            <div className="tiny muted">{target === 'federal' ? 'Resign and run for a seat in the House of Representatives.' : target === 'us' ? 'Leave the state house and run for the U.S. House, or the Senate when a seat is up.' : target === 'usst' ? 'Leave Washington and run for a seat in your state’s lower house.' : `Resign and run for a seat in the ${JUR_NAME[target]} Legislative Assembly.`}</div>
           </div>
           <button className="btn sm" onClick={() => open({ kind: 'careerMove', target })}>
-            {`Move To ${JURISDICTIONS[target].street.replace(/ Street$/, ' St')}`}
+            {target === 'us' ? 'Run For Congress' : target === 'usst' ? 'Run For The State House' : `Move To ${JURISDICTIONS[target].street.replace(/ Street$/, ' St')}`}
           </button>
         </div>
       ))}

@@ -5,12 +5,15 @@
 // also checks the counties against the real ones (they agree to a twelfth of a pixel).
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import raw from '../data/usBase.json';
-import { GEO } from '../data/geo';
+import { geoFor, type GeoData } from '../data/geo';
+import { SEAT_LISTS } from '../data/allSeats';
 import { COUNTIES, COUNTIES_BY_STATE } from '../data/usCounties';
-import { SEATS } from '../engine/model';
 
 export const US_BASE = raw as unknown as { major: string; minor: string; cities: [string, string, number, number, number][]; fit: Record<string, { counties: number; mean: number; p95: number; max: number }> };
 export type Box = [number, number, number, number];
+// the country's own map and seats, whichever parliament the game is in (a state game draws the Governor's race on it too)
+const GEO: GeoData = geoFor('us');
+const SEATS = SEAT_LISTS.us as unknown as { id: string; state: string }[];
 
 export function boxOfPath(d: string): Box {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -249,6 +252,116 @@ export function UsCanvasMap({
       {overlay}
       <div className="usc-zoom">
         <button onClick={() => setZoom((z) => ({ ...z, k: Math.min(12, z.k * 1.6) }))} aria-label="Zoom in">+</button>
+        <button onClick={() => setZoom((z) => (z.k <= 1.6 ? { k: 1, dx: 0, dy: 0 } : { ...z, k: z.k / 1.6 }))} aria-label="Zoom out" disabled={zoom.k <= 1}>−</button>
+        <button onClick={() => setZoom({ k: 1, dx: 0, dy: 0 })} aria-label="Reset the map" disabled={zoom.k <= 1 && !zoom.dx && !zoom.dy}>⤢</button>
+      </div>
+    </div>
+  );
+}
+
+/** A state's lower house on the canvas: every district on the state's own map, with the crowded cities
+ *  enlarged in panels beside it (data/usState.ts). Districts are hovered and picked like the national map's. */
+export function UsStateHouseMap({
+  dark, geo, fillSeat, version, defs, overlay, onHover, onPick, mark,
+}: {
+  dark: boolean;
+  geo: GeoData;
+  fillSeat?: (id: string) => string | undefined;
+  version: string;
+  defs?: ReactNode;
+  overlay?: ReactNode;
+  onHover?: (h: HoverAt | null) => void;
+  onPick?: (kind: 's' | 'c' | 'd', id: string) => void;
+  /** a district to ring (the player's own) */
+  mark?: string;
+}) {
+  // (air above for the page's title)
+  const air = 0.03;
+  const base: Box = [-geo.width * air, -geo.height * 0.13, geo.width * (1 + 2 * air), geo.height * 1.16];
+  const [zoom, setZoom] = useState<{ k: number; dx: number; dy: number }>({ k: 1, dx: 0, dy: 0 });
+  const w = base[2] / zoom.k;
+  const h = base[3] / zoom.k;
+  const vb: Box = [base[0] + (base[2] - w) / 2 + zoom.dx, base[1] + (base[3] - h) / 2 + zoom.dy, w, h];
+  const wrap = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
+  const blank = dark ? '#343a38' : '#d6d2ca';
+  const edge = dark ? '#1c2120' : '#f6f3ee';
+  const outline = Object.values(geo.states ?? {})[0]?.d ?? '';
+  const ids = useMemo(() => Object.keys(geo.seats), [geo]);
+  const shapes = useMemo(
+    () => (
+      <>
+        {ids.map((id) => {
+          const f = fillSeat?.(id);
+          return <path key={id} d={geo.seats[id].main} data-k="d" data-id={id} fill={f ?? blank} stroke={edge} strokeWidth={0.55} vectorEffect="non-scaling-stroke" className="usc-cty" />;
+        })}
+        {outline && <path d={outline} fill="none" stroke={dark ? '#0c0f0e' : '#3b3b3b'} strokeOpacity={0.85} strokeWidth={1.3} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+        {geo.panels.map((p) => (
+          <g key={p.id}>
+            <rect x={p.frame[0]} y={p.frame[1]} width={p.frame[2]} height={p.frame[3]} fill="none" stroke={dark ? '#e8e4dc' : '#22211e'} strokeOpacity={0.6} strokeWidth={0.9} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            <rect x={p.rect[0]} y={p.rect[1]} width={p.rect[2]} height={p.rect[3]} rx={4} className="usc-panel" />
+            <clipPath id={`uscp-${p.id}`}><rect x={p.rect[0]} y={p.rect[1]} width={p.rect[2]} height={p.rect[3]} rx={4} /></clipPath>
+            <g clipPath={`url(#uscp-${p.id})`}>
+              {p.seats.map((id) => {
+                const d = geo.seats[id]?.insets[p.id];
+                if (!d) return null;
+                const f = fillSeat?.(id);
+                return <path key={id} d={d} data-k="d" data-id={id} fill={f ?? blank} stroke={edge} strokeWidth={0.7} vectorEffect="non-scaling-stroke" className="usc-cty" />;
+              })}
+            </g>
+            <rect x={p.rect[0]} y={p.rect[1]} width={p.rect[2]} height={p.rect[3]} rx={4} fill="none" stroke={dark ? '#e8e4dc' : '#22211e'} strokeOpacity={0.55} strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            <text x={p.rect[0] + geo.width / 90} y={p.rect[1] + geo.width / 46} fontSize={geo.width / 52} className="usc-city" pointerEvents="none">{p.name}</text>
+          </g>
+        ))}
+      </>
+    ),
+    [version, geo, dark], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const ring = mark && geo.seats[mark] ? (
+    <>
+      <path d={geo.seats[mark].main} fill="none" stroke={dark ? '#fff' : '#111'} strokeWidth={2.4} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+      {Object.values(geo.seats[mark].insets).map((d, i) => <path key={i} d={d} fill="none" stroke={dark ? '#fff' : '#111'} strokeWidth={2.4} vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
+    </>
+  ) : null;
+  const pos = (e: { clientX: number; clientY: number }) => {
+    const r = wrap.current?.getBoundingClientRect();
+    return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
+  };
+  return (
+    <div
+      className={`usc-mapwrap ${zoom.k > 1 ? 'zoomed' : ''}`}
+      ref={wrap}
+      onPointerMove={(e) => {
+        if (drag.current) {
+          const r = wrap.current!.getBoundingClientRect();
+          const mx = ((e.clientX - drag.current.x) / r.width) * w;
+          const my = ((e.clientY - drag.current.y) / r.height) * h;
+          if (Math.abs(e.clientX - drag.current.x) + Math.abs(e.clientY - drag.current.y) > 4) drag.current.moved = true;
+          if (drag.current.moved) setZoom((z) => ({ ...z, dx: drag.current!.dx - mx, dy: drag.current!.dy - my }));
+          return;
+        }
+        const t = (e.target as Element).closest?.('[data-k]') as HTMLElement | null;
+        if (!t) return onHover?.(null);
+        onHover?.({ kind: 'd', id: t.dataset.id!, ...pos(e) });
+      }}
+      onPointerLeave={() => { drag.current = null; onHover?.(null); }}
+      onPointerDown={(e) => { if (zoom.k > 1) drag.current = { x: e.clientX, y: e.clientY, dx: zoom.dx, dy: zoom.dy, moved: false }; }}
+      onPointerUp={() => { setTimeout(() => (drag.current = null), 0); }}
+      onClick={(e) => {
+        if (drag.current?.moved) return;
+        const t = (e.target as Element).closest?.('[data-k]') as HTMLElement | null;
+        if (t) onPick?.('d', t.dataset.id!);
+      }}
+    >
+      <svg viewBox={vb.map((x) => x.toFixed(1)).join(' ')} preserveAspectRatio="xMidYMid meet" className="usc-svg">
+        {defs}
+        {outline && <g className="usc-shadow"><path d={outline} /></g>}
+        {shapes}
+        {ring}
+      </svg>
+      {overlay}
+      <div className="usc-zoom">
+        <button onClick={() => setZoom((z) => ({ ...z, k: Math.min(14, z.k * 1.6) }))} aria-label="Zoom in">+</button>
         <button onClick={() => setZoom((z) => (z.k <= 1.6 ? { k: 1, dx: 0, dy: 0 } : { ...z, k: z.k / 1.6 }))} aria-label="Zoom out" disabled={zoom.k <= 1}>−</button>
         <button onClick={() => setZoom({ k: 1, dx: 0, dy: 0 })} aria-label="Reset the map" disabled={zoom.k <= 1 && !zoom.dx && !zoom.dy}>⤢</button>
       </div>
