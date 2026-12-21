@@ -132,7 +132,10 @@ export function createNight(stateIn: GameState, rng: Rng, opts: { seats?: string
   // correlated state-level polling error on election day
   const stateErr: Record<string, number> = {};
   for (const st of Object.keys(CLOSE)) stateErr[st] = rng.normal(0, 1.1);
-  const turnout = 0.895 + rng.normal(0, 0.008);
+  // turnout of the people entitled to vote: nine in ten where voting is compulsory; in America about 64 in 100
+  // in a presidential year and 47 in a midterm (the seats' enrolment there is the voting-eligible population)
+  const usYear = +(opts.date ?? state.electionDate).slice(0, 4);
+  const turnout = JUR.presidential ? (usYear % 4 === 0 ? 0.645 : 0.47) + rng.normal(0, 0.012) : 0.895 + rng.normal(0, 0.008);
   // the real 2026 state elections, on their real day: the seats have been steered onto their real
   // result (engine/realSteer.ts), so the night adds only a little noise of its own
   const real26 = REAL_2026[JUR.id];
@@ -166,7 +169,10 @@ export function createNight(stateIn: GameState, rng: Rng, opts: { seats?: string
     const t = normalise(adj);
     const prev = prevPrimaries(state, data.id);
     const parties = [...new Set([...Object.keys(t), ...Object.keys(prev)])];
-    const formal = Math.round(data.enrolment * (turnout - (opts.byElection ? 0.1 : 0) + rng.normal(0, 0.01)) * (1 - (0.045 + rng.range(0, 0.03))));
+    // (a special election in America draws about half a general election's vote; few American ballots are spoiled)
+    const formal = JUR.presidential
+      ? Math.round(data.enrolment * (turnout * (opts.byElection ? 0.5 : 1) + rng.normal(0, 0.02)) * (1 - (0.008 + rng.range(0, 0.012))))
+      : Math.round(data.enrolment * (turnout - (opts.byElection ? 0.1 : 0) + rng.normal(0, 0.01)) * (1 - (0.045 + rng.range(0, 0.03))));
     const booths: NightBooth[] = [];
     // how many booths report: 48 to 70 in a federal division, 12 to 25 in a state district, 4 to 12
     // in a Territory division, and more in a big Hare-Clark electorate (rural seats at the top end)
@@ -337,7 +343,7 @@ export function createNight(stateIn: GameState, rng: Rng, opts: { seats?: string
     for (const k of Object.keys(truth)) truth[k] = (truth[k] / t) * 100;
     mmp = { truth, early };
   }
-  const out: ElectionNight = { date: opts.date ?? state.electionDate, clock: JUR.mmp ? 1140 : 1080, speed: 2, seats, calls: [], done: false, postCountDay: 0, turnout: turnout - (opts.byElection ? 0.1 : 0), byElection: !!opts.byElection, ...(mmp ? { mmp } : {}) };
+  const out: ElectionNight = { date: opts.date ?? state.electionDate, clock: JUR.mmp ? 1140 : 1080, speed: 2, seats, calls: [], done: false, postCountDay: 0, turnout: JUR.presidential ? turnout * (opts.byElection ? 0.5 : 1) : turnout - (opts.byElection ? 0.1 : 0), byElection: !!opts.byElection, ...(mmp ? { mmp } : {}) };
   if (JUR.presidential && !opts.byElection) usNight(state, rng, out);
   return out;
 }

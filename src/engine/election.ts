@@ -1,3 +1,4 @@
+import { leadershipPrompt } from './usLeadership';
 import { blocPolitics } from './mmp';
 import { postElectionTeam } from './reshuffle';
 import { allocateCoalition, offerToPlayer } from './coalition';
@@ -415,6 +416,7 @@ function applyResults(s: GameState, rng: Rng) {
       s.government.deputyId = s.us.vpId;
     }
     usNewCongress(s);
+    leadershipPrompt(s);
   } else if (blocPolitics()) {
     // coalition government is the rule under MMP: a bloc with a majority forms one; otherwise the
     // parties outside the blocs decide, in talks

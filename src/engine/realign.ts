@@ -18,6 +18,7 @@ const MAJORS = ['ALP', 'LIB', 'LNP', 'NAT', 'CLP'];
  * without a sitting Liberal member; the Liberals do not run against sitting Nationals; the
  * LNP and CLP stay in Queensland and the Northern Territory.
  */
+import { protectNames } from './terms';
 export function eligibleSeats(s: GameState, party: string): SeatData[] {
   const p = s.parties[party];
   const states = p?.states && !p.national ? p.states : undefined;
@@ -182,7 +183,7 @@ export function suggestMergedName(s: GameState, a: string, b: string, pick = 0):
 }
 
 /** Fold one party into another: members, candidates and its vote. */
-export function mergeParty(s: GameState, from: string, into: string, rename?: [string, string]) {
+export function mergeParty(s: GameState, from: string, into: string, rename?: [string, string, string?]) {
   const a = s.parties[from];
   const b = s.parties[into];
   if (!a || !b) return;
@@ -193,6 +194,11 @@ export function mergeParty(s: GameState, from: string, into: string, rename?: [s
   if (rename && rename[0].trim()) {
     b.name = rename[0].trim();
     b.short = (rename[1] || rename[0]).trim();
+    const ab = (rename[2] ?? '').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3);
+    if (ab.length >= 2) b.abbr = ab;
+    // the name is the player's own: "Farmer Labor" stays Farmer Labor in America
+    b.renamed = true;
+    protectNames([b.name, b.short]);
   }
   a.defunct = true;
   a.mergedInto = into;
@@ -292,7 +298,7 @@ export function realignAfterElection(s: GameState, rng: Rng) {
 }
 
 /** The player's party absorbs another party, optionally under a new name. */
-export function playerMerge(s: GameState, rng: Rng, partner: string | undefined, name?: string, short?: string): string {
+export function playerMerge(s: GameState, rng: Rng, partner: string | undefined, name?: string, short?: string, abbr?: string): string {
   const own = playerParty(s);
   const me = s.parties[own];
   const them = partner ? s.parties[partner] : undefined;
@@ -307,7 +313,7 @@ export function playerMerge(s: GameState, rng: Rng, partner: string | undefined,
     return `${them.name} voted down the merger${d > 8 ? ': the two parties are too far apart' : theirSeats > ourSeats ? ': they see themselves as the senior partner' : ''}.`;
   }
   const oldName = me.name;
-  mergeParty(s, partner!, own, name?.trim() ? [name, short || name] : undefined);
+  mergeParty(s, partner!, own, name?.trim() ? [name, short || name, abbr] : undefined);
   const org = s.partyOrg?.[own];
   const theirOrg = s.partyOrg?.[partner!];
   if (org && theirOrg) {
@@ -315,5 +321,7 @@ export function playerMerge(s: GameState, rng: Rng, partner: string | undefined,
     org.funds += theirOrg.funds;
   }
   s.player.stats.recognition += 6;
-  return me.name !== oldName ? `Merger agreed. The ${oldName} and the ${them.name} are now the ${me.name}.` : `Merger agreed. The ${them.name} has joined the ${me.name}.`;
+  // which party this is: a state's own branch, or the national party
+  const branch = JUR.id === 'usst' || JUR.id === 'caprov' || (JUR.state && !JUR.nation) ? ` This is the ${JUR.name} branch: the party keeps its name everywhere else.` : JUR.id === 'us' || JUR.id === 'ca' || JUR.id === 'federal' ? ` This is the ${JUR.id === 'us' ? 'national' : 'federal'} party: its ${JUR.id === 'ca' ? 'provincial' : 'state'} branches keep their own names.` : '';
+  return me.name !== oldName ? `\u2060Merger agreed. The ${oldName} and the ${them.name} are now the ${me.name}${me.abbr ? ` (${me.abbr})` : ''}.${branch}` : `Merger agreed. The ${them.name} has joined the ${me.name}.`;
 }

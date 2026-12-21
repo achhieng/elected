@@ -41,7 +41,7 @@ export interface CreatorConfig {
   backgrounds: string[];
   skills: Record<SkillId, number>;
   party: string; // party id, 'IND', or 'NEW'
-  newParty?: { name: string; short: string; color: string; econ: number; social: number; mmpBloc?: 'left' | 'right' | 'none' };
+  newParty?: { name: string; short: string; abbr?: string; color: string; econ: number; social: number; mmpBloc?: 'left' | 'right' | 'none' };
   faction: string;
   role: string;
   portfolio?: string;
@@ -344,6 +344,7 @@ function buildGame(cfg: CreatorConfig, pre2025 = false, statePre?: ReturnType<ty
     parties.NEW = {
       id: 'NEW', name: cfg.newParty.name, short: cfg.newParty.short, color: cfg.newParty.color, bloc: 'other', founded: year, econ: cfg.newParty.econ, social: cfg.newParty.social,
       factions: [{ id: 'unaligned', name: 'Founders', econ: cfg.newParty.econ, social: cfg.newParty.social, share: 1 }], custom: true,
+      ...((cfg.newParty.abbr ?? '').replace(/[^A-Za-z]/g, '').length >= 2 ? { abbr: (cfg.newParty.abbr ?? '').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) } : {}),
       blurb: `A new party founded in ${year}.`, issues: Object.fromEntries(ISSUES.map((i) => [i.id, 0.3])),
       // bloc politics: the side the founder chose; in a one-party state a new party is in the opposition
       ...(JUR.mmp || JUR.nordic ? { mmpBloc: cfg.newParty.mmpBloc ?? (JUR.oneParty ? 'left' : cfg.newParty.econ < -1 ? 'left' : cfg.newParty.econ > 1 ? 'right' : 'none') } : {}),

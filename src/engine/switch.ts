@@ -291,6 +291,23 @@ export function advanceOthers(s: GameState) {
     // in normal weekly play, stop at an election night so the player can choose to watch it
     const weekly = new Date(s.date).getTime() - new Date(o.date).getTime() <= 7 * 864e5;
     inJur(oj, main, () => catchUp(o, s.date, weekly));
+    // the presidential primaries in Washington's world are news in a state game: who won tonight, who leads in
+    // delegates, and the night a nomination is clinched
+    if (oj === 'us' && o.usPrim?.night) {
+      const n = o.usPrim.night;
+      const lines: string[] = [];
+      let clinch = false;
+      for (const id of n.raceIds) {
+        const r = o.usPrim.races.find((x) => x.id === id);
+        if (!r || r.office !== 'president') continue;
+        const top = Object.entries(r.delegates ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([cid, d]) => `${r.cands.find((c) => c.id === cid)?.name ?? '?'} ${d.toLocaleString('en-US')}`);
+        const won = r.clinched ? r.cands.find((c) => c.id === r.clinched)?.name : undefined;
+        if (won && !s.flags[`presClinch-${r.id}`]) { s.flags[`presClinch-${r.id}`] = true; clinch = true; lines.push(`${won} has clinched the ${r.party === 'ALP' ? 'Democratic' : 'Republican'} nomination for President.`); }
+        else if (top.length) lines.push(`${r.party === 'ALP' ? 'Democrats' : 'Republicans'}: ${top.join(', ')} delegates${r.needed ? ` (${r.needed.toLocaleString('en-US')} to win)` : ''}.`);
+      }
+      if (lines.length) msg(s, { from: 'Newsroom', title: `\u2060${clinch ? 'A presidential nominee' : `Presidential primaries: ${n.title.replace(/^Primary night:?\s*/i, '').replace(/\s*primary night$/i, '')}`}`, body: `\u2060${lines.join(' ')}`, kind: 'info', popup: clinch, data: { jur: 'us' } });
+      o.usPrim.night = undefined;
+    }
     // a pre-selection night here, in the player's own state, comes to the player too
     if (o.primaryWatch) {
       if (inJur(main, main, () => followedJurs(s)).includes(oj)) s.primaryWatch = s.primaryWatch ?? o.primaryWatch;
@@ -307,7 +324,7 @@ export function advanceOthers(s: GameState) {
       msg(s, {
         from: 'Newsroom',
         title: calledTitle(oj),
-        body: `\u2060${oj === 'federal' ? `The Prime Minister has visited the Governor-General and the federal election is set for ${fmtDate(o.electionDate)}.` : `${JURISDICTIONS[oj].name} goes to the polls on ${fmtDate(o.electionDate)}${fixed ? ', the date fixed in law' : ''}. The writs are out and the campaign is under way.`} You will be asked whether to watch the count on election night.${crossCampaignChoices(s).some((c) => c.jur === oj) ? ` You can campaign for your side in it too: ${crossCampaignLabel(s)}, under Campaign actions.` : ''}`,
+        body: `\u2060${oj === 'federal' ? `The Prime Minister has visited the Governor-General and the federal election is set for ${fmtDate(o.electionDate)}.` : oj === 'us' ? `The country votes on ${fmtDate(o.electionDate)}: ${+o.electionDate.slice(0, 4) % 4 === 0 ? 'the presidency, ' : ''}every seat in the U.S. House and a third of the Senate. The general-election campaign is under way.` : oj === 'usst' ? `${US_STATE_NAMES[US_STATE_CODE] ?? 'The state'} votes on ${fmtDate(o.electionDate)} for its legislature. The campaign is under way.` : `${JURISDICTIONS[oj].name} goes to the polls on ${fmtDate(o.electionDate)}${fixed ? ', the date fixed in law' : ''}. The writs are out and the campaign is under way.`} You will be asked whether to watch the count on election night.${crossCampaignChoices(s).some((c) => c.jur === oj) ? ` You can campaign for your side in it too: ${crossCampaignLabel(s)}, under Campaign actions.` : ''}`,
         kind: 'info',
         popup: true,
         data: calledBanner(oj, false, o.electionDate),
@@ -363,6 +380,18 @@ export function resultSummary(o: GameState, jur: JurId, kind: 'general' | 'by') 
       return `${r.seatId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}: ${name(r.winner)} ${held ? 'hold' : `gain from ${name(r.prevHolder)}`} (${top ? `${top.pct.toFixed(1)}% two-candidate` : ''}).`;
     });
     return `${JUR_TAG[jur]} by-election, ${e.date}. ${lines.join(' ')}`;
+  }
+  if (jur === 'us' || jur === 'usst') {
+    // America: the chamber by party, and who holds the executive
+    const d = e.partySeats.ALP ?? 0;
+    const r = e.partySeats.LIB ?? 0;
+    const tot = Object.values(e.partySeats).reduce((a, n) => a + n, 0);
+    const head = o.people[o.us?.presidentId ?? o.government.pmId];
+    const year = +e.date.slice(0, 4);
+    const newHead = !!head && (o.us?.presSince ?? '') > e.date;
+    const chamber = jur === 'us' ? 'U.S. House' : `${US_STATE_NAMES[US_STATE_CODE] ?? ''} ${JURISDICTIONS.usst.house}`.trim();
+    const office = jur === 'us' ? 'President' : 'Governor';
+    return `${jur === 'us' ? `${year} ${year % 4 === 0 ? 'presidential election' : 'midterm elections'}` : `${US_STATE_NAMES[US_STATE_CODE] ?? 'State'} election, ${year}`}: Democrats ${d}, Republicans ${r}${tot - d - r ? `, others ${tot - d - r}` : ''} of ${tot} seats in the ${chamber}; the ${d > r ? 'Democrats' : 'Republicans'} hold the majority.${head ? ` ${head.first} ${head.last} (${head.party === 'ALP' ? 'D' : head.party === 'LIB' ? 'R' : 'I'}) ${newHead ? `is elected ${office}` : `remains ${office}`}.` : ''}`;
   }
   const seats = Object.entries(e.partySeats).sort((a, b) => b[1] - a[1]);
   const coal = seats.filter(([p]) => ['LIB', 'LNP', 'NAT', 'CLP'].includes(p)).reduce((a, [, n]) => a + n, 0);

@@ -377,6 +377,7 @@ export function formBreakaway(s: GameState, rng: Rng, name: string, short: strin
     id,
     name: pName,
     short: plan.short.trim().slice(0, 18) || 'New',
+    ...((planIn?.abbr ?? '').replace(/[^A-Za-z]/g, '').length >= 2 ? { abbr: (planIn?.abbr ?? '').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) } : {}),
     color: plan.color,
     bloc: 'other',
     founded: year,

@@ -1,3 +1,4 @@
+import { settleHelped } from './allies';
 import { localWeekly } from './localElections';
 import { slateWeekly } from './grassroots';
 import { refreshOpposition } from './blocs';
@@ -198,6 +199,7 @@ function weekly(s: GameState, rng: Rng) {
   if (JUR.presidential) usPrimaryWeekly(s, rng);
   primaryWeekly(s, rng);
   if (JUR.presidential) usWeekly(s, rng);
+  settleHelped(s);
   // Canada has no One Nation: its weekly share goes back to the Canadian parties
   if (JUR.canada) usNoOneNation(s);
   fillCandidacies(s, rng);

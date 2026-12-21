@@ -1,3 +1,4 @@
+import { resolveLeadRun } from './usLeadership';
 import { resolveOpening, resolveUpNext, resolveCampEvent } from './usPrimary';
 import { resolveCoalitionOffer } from './coalition';
 import { keepInBounds, govPoll } from './helpers';
@@ -201,6 +202,7 @@ const RESOLVERS: Record<string, (s: GameState, rng: Rng, choice: string, data: R
   byRun: (s, rng, choice, data) => resolveByRun(s, rng, choice, String(data.seat)),
   usOpening: (s, rng, choice, data) => resolveOpening(s, rng, choice, data),
   usUpNext: (s, rng, choice) => resolveUpNext(s, rng, choice),
+  usLeadRun: (s, rng, choice) => resolveLeadRun(s, rng, choice),
   usPrimEvent: (s, rng, choice, data) => resolveCampEvent(s, rng, choice, data),
   byPick: (s, rng, choice, data) => resolveByPick(s, rng, choice, String(data.seat)),
   coalitionOffer: (s, rng, choice, data) => resolveCoalitionOffer(s, rng, choice, String(data.party)),

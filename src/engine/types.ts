@@ -167,6 +167,8 @@ export interface CommissionedPoll {
 }
 
 export interface PlayerState {
+  /** candidates the player has worked for this cycle (doors, money, fundraisers): repaid in goodwill when they win */
+  helped?: Record<string, number>;
   /** MMP: how hard the player has lobbied the party for a higher list place this term */
   listBoost?: number;
   personId: string;

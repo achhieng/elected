@@ -5,7 +5,8 @@
 // party conferences elect them; the player can run for a post.
 import { SEATS } from './model';
 import { addHistory, fullName } from './people';
-import { player, news, clamp, skill } from './helpers';
+import { player, news, clamp, skill, msg } from './helpers';
+import { caucusGoodwill, allies } from './allies';
 import type { GameState, Person } from './types';
 import type { Rng } from './rng';
 
@@ -125,6 +126,18 @@ export function assignLeadership(s: GameState) {
   for (const p of Object.values(s.people)) if (isLeadTitle(p.office) && !holders.has(p.id) && !/Speaker of the House|House (Majority|Minority) Leader|Leader of the Opposition/.test(p.office ?? '')) p.office = undefined;
 }
 
+/** A post held by someone who no longer sits in that chamber for that party. */
+export function leadersStale(s: GameState) {
+  const L = s.us?.leaders ?? {};
+  return Object.entries(L).some(([k, id]) => {
+    const p = s.people[id];
+    const [post, party] = k.split('-');
+    if (!p || !p.alive || p.retired) return true;
+    const ok = p.party === party || (party === D && p.party === 'IND');
+    return !ok || (['ppt', 'sLeader', 'sWhip', 'sChair'].includes(post) ? !sittingSen(p) : !sittingRep(s, p));
+  });
+}
+
 /** The posts, in order, for the Congress page. */
 export function leadershipRows(s: GameState): { chamber: 'House' | 'Senate'; party: string; title: string; personId: string }[] {
   const L = s.us?.leaders ?? {};
@@ -164,8 +177,35 @@ export function leadBid(s: GameState): { post?: LeadPost; title?: string; chance
   const maj = inHouse ? ((hn[D] ?? 0) >= (hn[R] ?? 0) ? D : R) === me.party : senateMajority(s) === me.party;
   const st = s.player.stats;
   const yrs = +s.date.slice(0, 4) - (me.firstElected ?? +s.date.slice(0, 4));
-  const z = -1.4 - i * 0.9 + (s.player.factionInfluence ?? 10) / 25 + st.partyLoyalty / 45 + (st.recognition - 30) / 40 + yrs * 0.12 + skill(s, 'networking') * 0.1;
+  // colleagues who owe the player a favour vote for them: the room's goodwill, and each firm ally
+  const z = -1.4 - i * 0.9 + (s.player.factionInfluence ?? 10) / 25 + st.partyLoyalty / 45 + (st.recognition - 30) / 40 + yrs * 0.12 + skill(s, 'networking') * 0.1 + caucusGoodwill(s) * 1.2 + Math.min(1.2, allies(s).length * 0.12);
   return { post, title: leadTitle(post, me.party, maj), chance: clamp(1 / (1 + Math.exp(-z)), 0.03, 0.9) };
+}
+/** A new Congress (or legislature) has been elected: the party's members choose their leaders, and the
+ *  player is asked whether to stand. */
+export function leadershipPrompt(s: GameState) {
+  if (!s.us || s.flags.playerAway || s.flags.spectator) return;
+  delete s.flags[`usLead-${s.date.slice(0, 4)}`];
+  const b = leadBid(s);
+  if (!b.post || !b.title) return;
+  const me = player(s);
+  const friends = allies(s).length;
+  msg(s, {
+    from: s.chiefOfStaffId,
+    title: `Leadership elections: ${b.title}`,
+    body: `\u2060The election is over and your party's members meet to choose their leaders for the new term. The post within your reach is ${b.title}.\n\nOur count gives you about ${Math.round(b.chance * 100)} in 100. ${friends ? `${friends} colleague${friends === 1 ? '' : 's'} you have helped ${friends === 1 ? 'is' : 'are'} with you.` : 'You have no firm allies in the room yet: canvassing, donating and raising money for colleagues who go on to win is how they are made.'} Lose, and the room remembers who ran against whom.`,
+    kind: 'challenge',
+    popup: true,
+    choices: [
+      { id: 'run', label: `Run For ${b.title}`, hint: `About ${Math.round(b.chance * 100)}% · ${me.party === D ? 'Democratic' : 'Republican'} members vote` },
+      { id: 'pass', label: 'Not This Time', hint: 'You can still run later this year from Party actions' },
+    ],
+    eventId: 'usLeadRun',
+    data: {},
+  });
+}
+export function resolveLeadRun(s: GameState, rng: Rng, choice: string) {
+  return choice === 'run' ? runForLeadership(s, rng) : 'You stay out of the leadership elections.';
 }
 export function runForLeadership(s: GameState, rng: Rng): string {
   const b = leadBid(s);

@@ -4,6 +4,7 @@ import { REGIME_MOVES, regimeOf } from './regime';
 import { presidentOf, presidentialCampaign } from './president';
 import { rankLists } from './listpr';
 import { leadBid, runForLeadership } from './usLeadership';
+import { candidateIn, help } from './allies';
 import { enterUsRun } from './usPrimary';
 import { senateRunOpen, presRunOpen, declareRun, campaignTrail, usRun } from './usa';
 import { foundFaction, runFactionSlate, pressForPlaces, myFaction } from './subfaction';
@@ -104,6 +105,8 @@ export interface ActionParams {
   /** breakaway party */
   name?: string;
   short?: string;
+  /** a three-letter abbreviation for a renamed or new party */
+  abbr?: string;
   color?: string;
   plan?: Partial<NewPartyPlan>;
   /** preselection contest */
@@ -602,6 +605,48 @@ export const ACTIONS: ActionDef[] = [
     },
   },
   {
+    id: 'canvassFor', name: 'Canvass For A Candidate', icon: '🚪', category: 'Networking',
+    desc: "Knock on doors for your party's candidate in another seat, who owes you if they win.",
+    cost: () => ({ hours: 7, energy: 14 }), target: 'seat',
+    unavailable: (s) => (playerParty(s) === 'IND' ? 'Independents have no party candidates to help' : null),
+    run: (s, rng, p) => {
+      const t = candidateIn(s, p.seat);
+      if (!t || !p.seat) return 'Your party has no other candidate in that seat.';
+      const add = effort(s, p.seat, t.party, (0.07 + skill(s, 'charisma') * 0.012) * volunteerBoost(s));
+      help(s, t, 8 + skill(s, 'empathy') * 0.5, 2);
+      practise(s, 'charisma', 0.5);
+      return `You knocked on ${rng.int(110, 220)} doors for ${fullName(t)} in ${SEAT_BY_ID[p.seat].name} (+${add.toFixed(2)} pts there). ${t.first} will not forget it, least of all with a win.`;
+    },
+  },
+  {
+    id: 'donateTo', name: 'Donate To A Candidate', icon: '✉️', category: 'Networking',
+    desc: "Write a cheque to your party's candidate in a seat, for goodwill now and a debt later.",
+    cost: () => ({ hours: 1, energy: 0, money: 2500 }), target: 'seat',
+    unavailable: (s) => (playerParty(s) === 'IND' ? 'Independents have no party candidates to help' : null),
+    run: (s, _rng, p) => {
+      const t = candidateIn(s, p.seat);
+      if (!t || !p.seat) return 'Your party has no other candidate in that seat.';
+      effort(s, p.seat, t.party, 0.03);
+      help(s, t, 6, 1);
+      return `Your donation reached ${fullName(t)}'s campaign in ${SEAT_BY_ID[p.seat].name}, with a note. It was noticed.`;
+    },
+  },
+  {
+    id: 'fundraiseFor', name: 'Host A Fundraiser For A Candidate', icon: '🥂', category: 'Networking',
+    desc: "Put your name and your donors behind your party's candidate in a seat, who owes you if they win.",
+    cost: () => ({ hours: 5, energy: 10 }), target: 'seat',
+    unavailable: (s) => (playerParty(s) === 'IND' ? 'Independents have no party candidates to help' : null),
+    run: (s, rng, p) => {
+      const t = candidateIn(s, p.seat);
+      if (!t || !p.seat) return 'Your party has no other candidate in that seat.';
+      const raised = Math.round((6000 + skill(s, 'networking') * 2200 + s.player.stats.recognition * 120) * rng.range(0.7, 1.3) / 100) * 100;
+      effort(s, p.seat, t.party, 0.05 + raised / 600000);
+      help(s, t, 10 + skill(s, 'networking') * 0.5, 2);
+      practise(s, 'networking', 0.5);
+      return `The fundraiser for ${fullName(t)} brought in $${raised.toLocaleString('en-US')} for the race in ${SEAT_BY_ID[p.seat].name}. ${t.first} thanked you from the stage.`;
+    },
+  },
+  {
     id: 'helpColleague', name: 'Campaign For A Colleague', icon: '🫱', category: 'Networking',
     desc: "Campaign in a colleague's seat, they owe you political capital and goodwill.",
     cost: () => ({ hours: 6, energy: 10 }), target: 'person',
@@ -609,7 +654,7 @@ export const ACTIONS: ActionDef[] = [
     run: (s, rng, p) => {
       const t = p.person ? s.people[p.person] : undefined;
       if (!t || t.party !== playerParty(s)) return 'Pick a colleague from your own party.';
-      t.warmth = clamp(t.warmth + 12 + skill(s, 'charisma') * 0.8, -100, 100);
+      help(s, t, 12 + skill(s, 'charisma') * 0.8, 2);
       if (t.seatId) effort(s, t.seatId, t.party, 0.06);
       const pc = rng.int(2, 3);
       s.player.pc += pc;
@@ -918,7 +963,7 @@ export const ACTIONS: ActionDef[] = [
     desc: 'Merge another party into yours, likelier when values are close.',
     cost: () => ({ hours: 10, energy: 15, pc: 8 }), target: 'merge',
     unavailable: (s) => (!isLeader(s) ? 'Only the party leader can negotiate a merger' : playerParty(s) === 'IND' ? 'Independents have no party' : null),
-    run: (s, rng, p) => playerMerge(s, rng, p.party, p.name, p.short),
+    run: (s, rng, p) => playerMerge(s, rng, p.party, p.name, p.short, p.abbr),
   },
   {
     id: 'unityAddress', name: 'Address The Party Room', icon: '🎤', category: 'Leadership',

@@ -15,7 +15,7 @@ import { PORTFOLIOS } from '../data/creator';
 import { Rng } from './rng';
 import { callByElection } from './byelection';
 import { primaryNominee, presidentialNominee } from './usPrimary';
-import { assignLeadership } from './usLeadership';
+import { assignLeadership, leadersStale } from './usLeadership';
 import type { ElectionNight, GameState, Person } from './types';
 
 export type UsParty = string;
@@ -183,10 +183,13 @@ export function usSetup(s: GameState, rng: Rng) {
     governors[st.code] = { party: st.gov, personId: p.id, since };
   }
   // the Democratic Socialists in the House (the Squad's seats)
+  const squad: string[] = [];
   for (const id of ['ny-14', 'mi-12', 'pa-12', 'tx-35']) {
     const m = s.people[s.seats[id]?.memberId ?? ''];
-    if (m && m.party === D && !m.isPlayer) m.faction = 'dsa';
+    if (m && m.party === D && !m.isPlayer) { m.faction = 'prog'; squad.push(m.id); }
   }
+  // (the DSA is an organisation that endorses Democrats, not a faction of the party: its members sit as progressives)
+  s.flags.dsaEndorsed = JSON.stringify(squad);
   s.us = { presidentId: pres.id, vpId: vp.id, presParty: R, presSince: '2025-01-20', presTerm: 2, governors, history: [] };
   usNewCongress(s);
 }
@@ -676,6 +679,8 @@ export function usNoOneNation(s: GameState) {
 /** November 2025: Virginia and New Jersey choose governors (both went to the Democrats). */
 export function usWeekly(s: GameState, rng: Rng) {
   if (!s.us) return;
+  // the leadership lists follow the members: a leader who has left the chamber is replaced the same week
+  if (leadersStale(s)) assignLeadership(s);
   usNoOneNation(s);
   const year = yearOf(s.date);
   for (const sp of SPECIALS_2025) {

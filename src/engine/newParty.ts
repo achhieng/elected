@@ -58,7 +58,7 @@ export function syncPollParties(...worlds: (GameState | undefined)[]) {
   for (const w of worlds) {
     if (!w) continue;
     if (w === worlds[0] && w.parties) syncMmpBlocs(w.parties, w.blocNames);
-    protectNames(Object.values(w.parties ?? {}).filter((p) => p.custom).flatMap((p) => [p.name, p.short]));
+    protectNames(Object.values(w.parties ?? {}).filter((p) => p.custom || p.renamed).flatMap((p) => [p.name, p.short]));
     for (const p of Object.values(w.parties ?? {})) {
       if (p.ownPoll && !p.defunct) {
         OWN_POLL.add(p.id);
@@ -172,6 +172,8 @@ export function prefSplit(s: GameState, econ: number, social: number, tpp: numbe
 export interface NewPartyPlan {
   name: string;
   short: string;
+  /** a three-letter abbreviation for tickers and results graphics */
+  abbr?: string;
   color: string;
   slogan?: string;
   direction: string;

@@ -13,6 +13,7 @@
 import { presRunOpen } from './usa';
 import { JUR, US_STATE_CODE } from './jur';
 import { US_LEGIS } from '../data/usState';
+import { allies } from './allies';
 import { SEATS, SEAT_BY_ID } from './model';
 import { generatePerson, addHistory, fullName } from './people';
 import { msg, news, log, player, clamp, skill } from './helpers';
@@ -149,12 +150,27 @@ export function candShade(party: string, i: number, base = '#6b7280') {
 /** Kept for older callers: the Democratic shades. */
 export const CAND_COLORS = PARTY_SHADES.ALP;
 /** Every candidate in every primary takes their place's shade (also brings older saves into line). */
+/** The Democratic Socialists of America are not a faction of the Democratic Party (older saves had them as one):
+ *  the faction goes, its share and its members with the progressives. The DSA still endorses in primaries. */
+export function dropDsaFaction(s: GameState) {
+  const P = s.parties?.ALP;
+  const f = P?.factions?.find((x) => x.id === 'dsa');
+  if (P && f) {
+    const prog = P.factions.find((x) => x.id === 'prog');
+    if (prog) prog.share = (prog.share ?? 0) + (f.share ?? 0);
+    P.factions = P.factions.filter((x) => x.id !== 'dsa');
+    for (const p of Object.values(s.people)) if (p.faction === 'dsa') p.faction = 'prog';
+    for (const set of [s.usPrim?.races ?? [], ...(s.usPrimArchive ?? []).map((a) => a.races)]) for (const r of set) for (const c of r.cands) if (c.faction === 'dsa') c.faction = 'prog';
+    for (const season of [s.primary, ...(s.primaryArchive ?? [])]) for (const r of season?.races ?? []) for (const c of r.cands) if (c.faction === 'dsa') c.faction = 'prog';
+  }
+}
 export function shadePrimaries(s: GameState) {
+  if (s.us) dropDsaFaction(s);
   for (const set of [s.usPrim?.races ?? [], ...(s.usPrimArchive ?? []).map((a) => a.races)])
     for (const r of set) r.cands.forEach((c, i) => { const col = candShade(r.party, i, s.parties[r.party]?.color); if (c.color !== col) c.color = col; });
 }
 export const FACTION_LABEL: Record<string, Record<string, string>> = {
-  [D]: { prog: 'Progressive', mod: 'Moderate', cons: 'Conservative Democrat', dsa: 'Democratic Socialist' },
+  [D]: { prog: 'Progressive', mod: 'Moderate', cons: 'Conservative Democrat' },
   [R]: { maga: 'National Populist', cons: 'Conservative', mod: 'Moderate Republican' },
 };
 export const factionLabel = (party: string, f: string) => FACTION_LABEL[party]?.[f] ?? f;
@@ -166,9 +182,9 @@ export function electorate(party: string, st: string, seatId?: string): Record<s
   const urban = d ? (d.cls === 'inner' ? 1 : d.cls === 'outer' ? 0.5 : 0) : 0.4;
   if (party === D) {
     const prog = clamp(0.27 + (lean - 50) * 0.007 + urban * 0.06, 0.12, 0.5);
-    const dsa = clamp(prog * (0.08 + Math.max(0, lean - 62) * 0.012 + urban * 0.06), 0.01, 0.22);
+    // (the party's own wings: the Democratic Socialists are an organisation that endorses, counted among the progressives)
     const cons = clamp(0.13 - (lean - 50) * 0.006, 0.03, 0.32);
-    return { prog: prog - dsa, dsa, cons, mod: Math.max(0.15, 1 - prog - cons) };
+    return { prog, cons, mod: Math.max(0.15, 1 - prog - cons) };
   }
   const maga = clamp(0.54 - (lean - 50) * 0.004, 0.38, 0.66);
   const mod = clamp(0.12 + (lean - 50) * 0.008, 0.05, 0.36);
@@ -242,6 +258,8 @@ function appeal(s: GameState, r: UsPRace, c: UsPCand) {
   if (c.player) {
     const st = s.player.stats;
     a += (st.recognition - 30) / 45 + (st.popularity - 40) / 60 + ((s.player.skills.charisma ?? 5) - 5) * 0.08;
+    // colleagues the player has helped stand with them: each ally in the state is a voice in the primary
+    a += Math.min(0.7, allies(s, r.office === 'president' ? undefined : r.st).length * 0.07);
   }
   return a;
 }
@@ -506,6 +524,8 @@ function dsaSlate(s: GameState, rng: Rng, year: number) {
   if (!pr || pr.done || pr.year !== year || s.flags[`dsaSlate-${year}`]) return;
   s.flags[`dsaSlate-${year}`] = true;
   const endorsed: string[] = [];
+  // the members the DSA already counts as its own
+  const before = dsaEndorsed(s);
   let challengers = 0;
   for (const r of pr.races) {
     if (r.kind !== 'seat' || r.party !== D || r.counted || !r.seatId) continue;
@@ -514,23 +534,23 @@ function dsaSlate(s: GameState, rng: Rng, year: number) {
     const urban = d?.cls === 'inner' || d?.cls === 'outer';
     if (pvi < 15 || !urban) continue;
     const inc = r.cands.find((c) => c.inc);
-    if (inc && inc.faction !== 'dsa' && inc.id !== s.player.personId && rng.chance(0.16)) {
+    if (inc && !before.includes(inc.id) && inc.id !== s.player.personId && rng.chance(0.16)) {
       // a member of the DSA files against the sitting Democrat
-      const p = generatePerson(s, rng, { party: D, faction: 'dsa', kind: 'aspirant', state: r.state, year, minAge: 27, maxAge: 45, occupation: rng.pick(['Tenant organizer', 'Union organizer', 'Public school teacher', 'Nurse', 'Community organizer', 'State assembly member']) });
+      const p = generatePerson(s, rng, { party: D, faction: 'prog', kind: 'aspirant', state: r.state, year, minAge: 27, maxAge: 45, occupation: rng.pick(['Tenant organizer', 'Union organizer', 'Public school teacher', 'Nurse', 'Community organizer', 'State assembly member']) });
       addHistory(p, s.date, `Filed to challenge ${inc.name} in the Democratic primary for ${r.name}, backed by the DSA`);
-      r.cands.push({ id: p.id, name: fullName(p), faction: 'dsa', g: p.gender, born: p.born, her: p.heritage, sup: inc.sup * rng.range(0.55, 0.85), gen: 1 });
+      r.cands.push({ id: p.id, name: fullName(p), faction: 'prog', g: p.gender, born: p.born, her: p.heritage, sup: inc.sup * rng.range(0.55, 0.85), gen: 1 });
       endorsed.push(p.id);
       challengers++;
       continue;
     }
     // an open seat: the DSA backs the candidate closest to it
     if (!inc && r.cands.length > 1) {
-      const best = [...r.cands].sort((a, b) => Number(b.faction === 'dsa') * 2 + Number(b.faction === 'prog') - (Number(a.faction === 'dsa') * 2 + Number(a.faction === 'prog')))[0];
-      if (best && (best.faction === 'dsa' || best.faction === 'prog') && rng.chance(0.6)) {
+      const best = [...r.cands].sort((a, b) => Number(b.faction === 'prog') - Number(a.faction === 'prog'))[0];
+      if (best && best.faction === 'prog' && rng.chance(0.6)) {
         best.sup *= 1.15;
         endorsed.push(best.id);
       }
-    } else if (inc && inc.faction === 'dsa') endorsed.push(inc.id);
+    } else if (inc && before.includes(inc.id)) endorsed.push(inc.id);
   }
   s.flags.dsaEndorsed = JSON.stringify(endorsed);
   if (challengers) news(s, { outlet: 'The National Ledger', headline: `Democratic Socialists of America back ${challengers} primary challenger${challengers === 1 ? '' : 's'} to sitting House Democrats`, tone: 'neutral' });
@@ -807,7 +827,9 @@ export function endorseChance(s: GameState, r: UsPRace, c: UsPCand, e: Endorser)
   const lead = rank === 0 ? 0.18 : rank === 1 ? 0.06 : -0.08;
   const inc = r.cands.some((x) => x.inc && !x.player) && ['dleader', 'dsenlead', 'slf', 'gov', 'msp', 'chamber'].includes(e.id) ? -0.35 : 0;
   const pledge = e.id === 'dsa' && !(s.usPrim?.camp?.pledges ?? []).includes('m4a') ? -0.15 : 0;
-  return clamp(0.08 + fit * 0.32 + lead + inc + pledge + skill(s, 'networking') * 0.025 + (s.player.factionInfluence ?? 10) / 250, 0.02, 0.92);
+  // an endorser asks around: allies among the party's sitting members speak up for the player
+  const friends = c.player ? Math.min(0.18, allies(s).length * 0.02) : 0;
+  return clamp(0.08 + fit * 0.32 + lead + inc + pledge + friends + skill(s, 'networking') * 0.025 + (s.player.factionInfluence ?? 10) / 250, 0.02, 0.92);
 }
 function seekEndorsement(s: GameState, rng: Rng, r: UsPRace, c: UsPCand, e: Endorser) {
   if (c.endorse.includes(e.id)) return `You already have the ${e.name}’s endorsement.`;
