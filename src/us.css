@@ -363,3 +363,10 @@
 .upn2 .upn2-mapbar-house, .upn2 .en-stage > .geomap ~ .us-mapbar { bottom: 64px; }
 .upn2-lt-seat b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upn2-unopp { font-size: 15px !important; }
+
+/* the primary ballot (screens/BallotUsPrimary.tsx): the same paper as November's, shown over the game on primary day */
+.usb-screen { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: var(--bg, #f6f6f3); color: var(--ink, #121212); }
+.usb-prow .usb-name small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #555; }
+.upn2-big { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 8px; }
+.upn2-big b { font: 800 44px/1 var(--ui, system-ui); letter-spacing: -.02em; }
+.upn2-big span { color: #555; font-size: 13px; }

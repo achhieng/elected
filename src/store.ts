@@ -42,6 +42,8 @@ import { trackOffices } from './engine/leadership';
 import { normaliseAvatar } from './engine/people';
 import { ensureStats } from './engine/stats';
 import { applyJurisdiction } from './engine/jurisdiction';
+import { shadePrimaries } from './engine/usPrimary';
+import { nameUsState } from './ui/jurs';
 import { ensureOthers, switchParliament, skipWatch, settleNight, markBackground, noteResult } from './engine/switch';
 import LZ from 'lz-string';
 import { idbGet, idbPut } from './savestore';
@@ -292,6 +294,7 @@ export const useStore = create<Store>((set, get) => ({
     if (cfg.settings.jurisdiction === 'us' || cfg.settings.jurisdiction === 'usst') {
       cfg.settings.usState = cfg.settings.usState ?? cfg.state;
       setUsStateCode(cfg.settings.usState);
+      nameUsState(cfg.settings.usState);
     }
     // Canada: the province played (or the province the player lives in, beside the House of Commons)
     if (cfg.settings.jurisdiction === 'ca' || cfg.settings.jurisdiction === 'caprov') {
@@ -484,12 +487,13 @@ export const useStore = create<Store>((set, get) => ({
     // older saves: the Victorian Socialists became The Socialists, standing everywhere
     let g = gIn;
     registerSystems(g);
-    if (g.settings?.usState) setUsStateCode(g.settings.usState);
+    if (g.settings?.usState) { setUsStateCode(g.settings.usState); nameUsState(g.settings.usState); }
     if (g.settings?.caProv) setCaProvCode(g.settings.caProv);
     applyJurisdiction(g.settings?.jurisdiction ?? 'federal');
     syncListPlaces(g);
     migrateNzMinor(g);
     syncPollParties(g);
+    try { shadePrimaries(g); } catch { /* a frozen save: the week's cycle recolours it */ }
     try {
       repairLeaders(g);
     } catch {
