@@ -88,7 +88,7 @@ function Shape({ st, fill }: { st: string; fill: string }) {
 }
 
 /** The flips first, then the closest. */
-export function Watch({ items, title, lede, lCol, rCol, oCol, max = 8, ordered }: { items: MoreItem[]; title: ReactNode; lede: string; lCol: string; rCol: string; oCol: string; max?: number; ordered?: boolean }) {
+export function Watch({ items, title, lede, lCol, rCol, oCol, max = 8, ordered, flipWord = 'Flipped', heldWord = 'Held' }: { items: MoreItem[]; title: ReactNode; lede: string; lCol: string; rCol: string; oCol: string; max?: number; ordered?: boolean; flipWord?: string; heldWord?: string }) {
   const live = items.filter((x) => x.m !== undefined || x.called);
   const flips = live.filter((x) => x.flip).sort((a, b) => Math.abs(a.m ?? 99) - Math.abs(b.m ?? 99));
   const close = live.filter((x) => !x.flip).sort((a, b) => Math.abs(a.m ?? a.was) - Math.abs(b.m ?? b.was));
@@ -107,7 +107,7 @@ export function Watch({ items, title, lede, lCol, rCol, oCol, max = 8, ordered }
           return (
             <button key={x.id} className="usm-card" onClick={x.pick} disabled={!x.pick}>
               <div className="usm-card-h">
-                <div><b>{x.name}</b><small style={{ color: x.flip ? c : undefined }}>{x.flip ? 'Flipped' : x.called ? 'Held' : on ? `${Math.round(x.counted * 100)}% in` : 'Polls open'}</small></div>
+                <div><b>{x.name}</b><small style={{ color: x.flip ? c : undefined }}>{x.flip ? flipWord : x.called ? heldWord : on ? `${Math.round(x.counted * 100)}% In` : 'Polls Open'}</small></div>
                 {x.st && <Shape st={x.st} fill={on || x.called ? c : 'currentColor'} />}
               </div>
               <b className="usm-card-m num" style={{ color: on ? c : undefined }}>{on ? `+${Math.abs(x.m!).toFixed(1)}` : fmtM(x.was)}</b>

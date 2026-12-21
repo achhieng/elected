@@ -13,7 +13,7 @@ import { UsCountyLive } from '../ui/UsCountyLive';
 import { UsCanvasMap, UsStateHouseMap, Gauge, Hatches, clock12, type HoverAt, type Layer } from '../ui/UsBase';
 import { SideBySide, Watch, ThroughNight, RoadTo, DemoShifts, type MoreItem, type NightSeries, type SideCol } from './UsCanvasMore';
 import { JUR, US_STATE_CODE } from '../engine/jur';
-import { ShiftLine, Duel, Bars, CountyHover, lead, big, sideName } from '../ui/UsHover';
+import { ShiftLine, Duel, Bars, CountyHover, lead, big, sideName, cap } from '../ui/UsHover';
 import { geoFor } from '../data/geo';
 import { US_LEGIS } from '../data/usState';
 import { racesOf, senateTonight, governorsTonight, usOffices } from './UsNight';
@@ -309,7 +309,7 @@ export function UsCanvas({
               <b className="usc-big num">{pct.toFixed(1)}<i>%</i></b>
               {clear !== null && <span className="usc-n2"><b className="num">+{clear.toFixed(1)}</b><small>points clear</small></span>}
             </div>
-            <small className="usc-votes num">{Math.round((n.votes * pct) / 100).toLocaleString()} votes</small>
+            <small className="usc-votes num">{Math.round((n.votes * pct) / 100).toLocaleString('en-US')} votes</small>
           </div>
           <div className="usc-sbar"><i style={{ width: `${Math.min(100, pct * 1.6)}%` }} /></div>
         </div>
@@ -339,10 +339,10 @@ export function UsCanvas({
           )}
           <small className="usc-votes num">
             {chamber === 'president'
-              ? `${Math.round(nat.votes[p]).toLocaleString()} votes${nat.lead[p] ? ` · ahead for ${nat.lead[p]} more` : !decided && nat.all > 0 ? ` · needs ${need} more` : ''}`
+              ? `${Math.round(nat.votes[p]).toLocaleString('en-US')} votes${nat.lead[p] ? ` · ahead for ${nat.lead[p]} more` : !decided && nat.all > 0 ? ` · needs ${need} more` : ''}`
               : `${nat.tonight[p]} won tonight · ${nat.lead[p]} ahead${nat.flips[p] ? ` · ${nat.flips[p]} flipped` : ''}`}
           </small>
-          {chamber !== 'president' && <small className="usc-votes num">{Math.round(nat.votes[p]).toLocaleString()} votes</small>}
+          {chamber !== 'president' && <small className="usc-votes num">{Math.round(nat.votes[p]).toLocaleString('en-US')} votes</small>}
         </div>
         <div className="usc-sbar"><i style={{ width: `${Math.min(100, (nat.have[p] / nat.post) * 100)}%` }} /></div>
       </div>
@@ -499,7 +499,7 @@ export function UsCanvas({
     if (one) {
       const pct = one.n.counted > 0 ? one.n.c.pct[k] ?? 0 : 0;
       const won = one.n.called && one.n.lead === k;
-      return { kick: <b>{sideAdj(k)}</b>, name: person ? <>{person.first} <b>{person.last}</b></> : <b>{sideName(k)}</b>, big: <b className="usc-big num">{pct.toFixed(1)}<i>%</i></b>, sub: `${Math.round((one.n.votes * pct) / 100).toLocaleString()} votes`, col: c, avatar, won, fill: pct / 100 };
+      return { kick: <b>{sideAdj(k)}</b>, name: person ? <>{person.first} <b>{person.last}</b></> : <b>{sideName(k)}</b>, big: <b className="usc-big num">{pct.toFixed(1)}<i>%</i></b>, sub: `${Math.round((one.n.votes * pct) / 100).toLocaleString('en-US')} votes`, col: c, avatar, won, fill: pct / 100 };
     }
     const pct = nat.all > 0 ? (nat.votes[p] / nat.all) * 100 : 0;
     const pres = chamber === 'president';
@@ -508,7 +508,7 @@ export function UsCanvas({
       name: pres && person ? <>{person.first} <b>{person.last}</b></> : <>The <b>{sideName(p)}</b></>,
       big: pres ? <b className="usc-big num">{pct.toFixed(1)}<i>%</i></b> : <b className="usc-big num">{nat.have[p]}<small>{chamber === 'governor' ? 'GOVERNORS' : 'SEATS'}</small></b>,
       n2: pres ? <span className="usc-n2"><b className="num">{nat.have[p]}</b><small>ELECTORAL<br />VOTES</small></span> : <span className="usc-n2"><b className="num">{pct.toFixed(1)}<i>%</i></b></span>,
-      sub: `${Math.round(nat.votes[p]).toLocaleString()} votes${!pres && nat.flips[p] ? ` · ${nat.flips[p]} flipped` : ''}`,
+      sub: `${Math.round(nat.votes[p]).toLocaleString('en-US')} votes${!pres && nat.flips[p] ? ` · ${nat.flips[p]} flipped` : ''}`,
       col: c, avatar, won: decided === p, fill: pres ? pct / 100 : nat.have[p] / Math.max(1, nat.total),
     };
   };
@@ -599,13 +599,13 @@ export function UsCanvas({
             <div className="usc-crumb">
               {!stateMode && <button onClick={() => { setSt(null); setHover(null); }}>‹ National map</button>}
               <h2><b>{title}</b> {OFFICE_ONE[chamber]}</h2>
-              <small>{chamber === 'president' ? `${US_STATE[st]?.ev ?? DC.ev} electoral votes` : chamber === 'house' ? `${SEATS.filter((s) => s.state === st).length} districts` : one?.r.special ? 'special election' : ''}</small>
+              <small>{chamber === 'president' ? `${US_STATE[st]?.ev ?? DC.ev} Electoral Votes` : chamber === 'house' ? `${SEATS.filter((s) => s.state === st).length} Districts` : one?.r.special ? 'Special Election' : ''}</small>
             </div>
           )}
           {stateMode && chamber === 'house' && (
             <div className="usc-crumb">
               <h2><b>{US_STATE_NAMES[home]}</b> {lowerName}</h2>
-              <small>{totalH} seats · {postH} for a majority</small>
+              <small>{totalH} Seats · {postH} For A Majority</small>
             </div>
           )}
           {view === 'live' && statewide ? (
@@ -762,7 +762,7 @@ function RaceHover({ g, r, n, full, col, demo }: { g: GameState; r: UsRace; n: N
   return (
     <>
       <div className="usc-hh">
-        <div><h4>{US_STATE_NAMES[r.st]}</h4><small>{OFFICE_ONE[r.office]}{r.office === 'president' ? ` · ${ev} electoral votes` : r.special ? ' · special election' : ''}</small></div>
+        <div><h4>{US_STATE_NAMES[r.st]}</h4><small>{OFFICE_ONE[r.office]}{r.office === 'president' ? ` · ${ev} Electoral Votes` : r.special ? ' · Special Election' : ''}</small></div>
         <b style={{ color: n.called || on ? col(n.lead) : undefined }}>{status}</b>
       </div>
       {full ? <Duel rows={rows} /> : <Bars rows={rows} />}
@@ -795,8 +795,8 @@ function EstHover({ g, id, x, r, full, col, word }: { g: GameState; id: string; 
   return (
     <>
       <div className="usc-hh">
-        <div><h4>{SEAT_BY_ID[id]?.name}</h4><small>{word} · an estimate</small></div>
-        <b style={{ color: on ? col(x.lead) : undefined }}>{on ? `${Math.round(x.counted * 100)}% in` : 'No votes yet'}</b>
+        <div><h4>{SEAT_BY_ID[id]?.name}</h4><small>{cap(word)} · An Estimate</small></div>
+        <b style={{ color: on ? col(x.lead) : undefined }}>{on ? `${Math.round(x.counted * 100)}% In` : 'No Votes Yet'}</b>
       </div>
       {full ? <Duel rows={rows} /> : <Bars rows={rows} />}
       {full && <i className="usc-hbar"><i style={{ width: `${on ? x.l : 0}%`, background: col(left) }} /><i style={{ width: `${on ? x.r : 0}%`, background: col(R) }} /></i>}
@@ -819,7 +819,7 @@ function SeatHover({ g, id, x, full, col, chamber = 'U.S. House' }: { g: GameSta
   return (
     <>
       <div className="usc-hh">
-        <div><h4>{seat?.name}</h4><small>{chamber} · {on ? (x.counted >= 0.995 ? `all ${big(x.ns!.formalTotal)} votes counted` : `${Math.round(x.counted * 100)}% in`) : 'polls open or just closed'}</small></div>
+        <div><h4>{seat?.name}</h4><small>{chamber} · {on ? (x.counted >= 0.995 ? `All ${big(x.ns!.formalTotal)} Votes Counted` : `${Math.round(x.counted * 100)}% In`) : 'Polls Open Or Just Closed'}</small></div>
         <b style={{ color: x.lead && on ? col(x.lead) : undefined }}>{status}</b>
       </div>
       {full ? <Duel rows={rows} /> : <Bars rows={rows} />}
