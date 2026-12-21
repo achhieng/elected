@@ -9,6 +9,7 @@ import { playerState, CAMP_ACTS, ENDORSERS, endorseChance, enterRace, factionLab
 import { CandCards, PrimaryPollChart } from './UsPrimaryCards';
 import { PresBlock, RaceBlock, UsPrimaryResults } from './UsPrimaryResults';
 import { partyColor, Modal } from './common';
+import { trailRun, trailSummary } from '../engine/usTrail';
 import type { GameState } from '../engine/types';
 
 type Tab = 'camp' | 'open' | 'races' | 'results';
@@ -19,6 +20,7 @@ export function CampaignHQ({ onClose }: { onClose: () => void }) {
   const g = useStore((s) => s.game)!;
   const r = myPRace(g);
   const [tab, setTab] = useState<Tab>(r && !r.winner ? 'camp' : 'open');
+  const openTrail = useStore((s) => s.setTrailMap);
   return (
     <Modal title="Campaign HQ" onClose={onClose} size="wide">
       <div className="hq">
@@ -35,7 +37,28 @@ export function CampaignHQ({ onClose }: { onClose: () => void }) {
               {l}
             </button>
           ))}
+          <button className="hq-trail" onClick={() => openTrail(true)} title="The campaign on the map: stops county by county, and the party's ticket to endorse and stand beside">
+            Open The Campaign Map →
+          </button>
         </nav>
+        {tab === 'camp' && (() => {
+          const run = trailRun(g);
+          if (!run) return null;
+          const sum = trailSummary(g);
+          return (
+            <div className="hq-trailbar">
+              <span>
+                <b>{run.phase === 'general' ? 'The General Election Is Fought On The Map' : 'Your Campaign Is On The Map'}</b>
+                <small>
+                  {run.office === 'president' ? 'Every state, county by county' : `Every county of ${US_STATE_NAMES[run.st] ?? run.st}`}: rallies, main street stops, canvasses, field offices, fundraisers and ad buys, each made somewhere.
+                  {sum.counties ? ` You have worked ${sum.counties} ${sum.counties === 1 ? 'county' : 'counties'} and opened ${sum.offices} field office${sum.offices === 1 ? '' : 's'}.` : ' You have not made a stop yet.'}
+                  {sum.edge ? ` Worth ${sum.edge.edge >= 0 ? '+' : '−'}${Math.abs(sum.edge.edge).toFixed(1)} points today.` : ''}
+                </small>
+              </span>
+              <button className="btn primary" onClick={() => openTrail(true)}>Open The Campaign Map</button>
+            </div>
+          );
+        })()}
         {!g.usPrim ? (
           <p className="hq-empty">The primary season opens on 1 December before each election year. Until then, build your name and your war chest.</p>
         ) : tab === 'camp' ? (
@@ -137,8 +160,9 @@ function MyCampaign({ g, r }: { g: GameState; r: UsPRace }) {
               <p className="small muted">
                 {g.player.hours} hours and {Math.round(g.player.energy)} energy left this week. Primary turnout is low (about a quarter of the party’s voters): a strong turnout operation is the biggest edge you can build.
               </p>
+              {r.office !== 'house' && <p className="small muted">Rallies, canvasses, field offices, fundraisers and ad buys are made on the campaign map, in the county you choose. What has no place on a map is here.</p>}
               <div className="hq-acts">
-                {CAMP_ACTS.map((a) => {
+                {CAMP_ACTS.filter((a) => r.office === 'house' || a.id === 'mail' || a.id === 'contrast' || a.id === 'debate').map((a) => {
                   const cost = a.money?.(r) ?? 0;
                   const ok = g.player.hours >= a.hours && g.player.energy >= a.energy && g.player.money >= cost && !(a.id === 'debate' && (!!camp.debated || left > 60));
                   return (
@@ -221,7 +245,7 @@ function Openings({ g }: { g: GameState }) {
       <p className="small">
         Every seat you could run for this cycle in {US_STATE_NAMES[st] ?? 'your state'}: House seats whose member is retiring (you would move into the district), and the Senate and governor’s races. A challenge to a sitting member of your own party is possible, but hard. Filing closes three weeks before each primary.
       </p>
-      {busy && <p className="hq-note">You are already running in {mine!.name}. You can run in one primary at a time.</p>}
+      {busy && <p className="hq-note">You are already running in {mine!.name}. You can run in one primary at a time{mine!.office === 'house' ? ', but you may step up to a statewide race: your House primary then runs on without your time' : ''}.</p>}
       {!list.length && <p className="hq-empty">No openings right now. Retirements are usually announced over the winter.</p>}
       <div className="hq-olist">
         {list.map((o) => (
@@ -229,7 +253,7 @@ function Openings({ g }: { g: GameState }) {
             <span className="hq-o-k">{o.kind === 'house' ? 'U.S. HOUSE' : o.kind === 'senate' ? 'U.S. SENATE' : 'GOVERNOR'}</span>
             <b>{o.title}</b>
             <small>{o.why} · primary {fmtDate(o.date)}</small>
-            <button className="btn small primary" disabled={busy} onClick={() => go(o)}>
+            <button className="btn small primary" disabled={busy && !(mine!.office === 'house' && o.kind !== 'house')} onClick={() => go(o)}>
               {o.kind === 'house' ? 'Move And Run' : 'Run'}
             </button>
           </div>

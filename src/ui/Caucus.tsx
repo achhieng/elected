@@ -23,7 +23,7 @@ const OTHER = '#8f969e';
 /** The members of the upper house, as this parliament calls them. */
 export function upperMember(plural = false) {
   if (JUR.unicameral) return plural ? 'members' : 'Member';
-  return JUR.id === 'federal' ? (plural ? 'senators' : 'Senator') : plural ? 'MLCs' : 'MLC';
+  return JUR.id === 'federal' || JUR.presidential ? (plural ? 'senators' : 'Senator') : plural ? 'MLCs' : 'MLC';
 }
 interface Bloc { id: string; name: string; colour: string; ids: string[] }
 /** The room's faction blocs, left to right by where each faction sits, plus the unaligned. */

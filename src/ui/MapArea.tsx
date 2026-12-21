@@ -1,4 +1,5 @@
 import { LevelSwitch } from './LevelSwitch';
+import { CampaignTrail } from './CampaignTrail';
 import { memberColor, leadColor, partyRank, electorateId, blocColor, blocName } from './listMap';
 import { BlocView } from './BlocView';
 import { blocPolitics } from '../engine/mmp';
@@ -52,6 +53,7 @@ const MODE_TIP: Record<string, string> = {
   agriculture: 'The share of jobs on farms and in agriculture.',
 };
 
+const TRAIL_TIP = 'The campaign, county by county: rallies, stops, canvasses, field offices, fundraisers and ads for your own run, and the party’s ticket to endorse and stand beside.';
 export type MapMode = 'presel' | 'party' | 'margin' | 'projected' | 'partyvote' | 'swing' | 'campaign' | 'yourParty' | 'renters' | 'age' | 'overseas' | 'degree' | 'income' | 'mining' | 'agriculture';
 const MODES: { id: MapMode; name: string }[] = [
   { id: 'party', name: 'Holding' },
@@ -119,6 +121,13 @@ export function MapArea() {
     setMode('presel');
     setPreselMap(false);
   }, [preselMap]);
+  const trailMap = useStore((s) => s.trailMap);
+  const setTrailMap = useStore((s) => s.setTrailMap);
+  useEffect(() => {
+    if (!trailMap) return;
+    setMode('campaign');
+    setTrailMap(false);
+  }, [trailMap]);
   // number keys pick a map mode, HOI4 style
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -225,14 +234,14 @@ export function MapArea() {
 
   const hv = hover ? SEAT_BY_ID[hover] : null;
   return (
-    <main className={`map-area ${mode === 'presel' ? 'presel-mode' : ''}`}>
+    <main className={`map-area ${mode === 'presel' ? 'presel-mode' : ''} ${JUR.presidential && mode === 'campaign' && !mapPick ? 'trail-mode' : ''}`}>
       <div className="map-tools">
         <LevelSwitch />
         <div className="mm-bar" role="toolbar" aria-label="Map mode">
           {(JUR.mmp ? MMP_MODES : JUR.noTpp ? MODES.filter((x) => x.id !== 'swing') : MODES).map((m, i) => {
             const on = m.id === 'renters' ? isDemo(mode) : mode === m.id;
             return (
-              <button key={m.id} className={`mm-btn ${on ? 'on' : ''}`} onClick={() => setMode(m.id === 'renters' ? (isDemo(mode) ? mode : lastDemo) : m.id)} aria-pressed={on} aria-label={m.name} data-tip-title={m.id === 'presel' && JUR.presidential ? 'Primary Elections' : m.name} data-tip={m.id === 'renters' ? 'The people of each seat: renters, age, birthplace, degrees, income and jobs.' : m.id === 'presel' && JUR.presidential ? PRESEL_TIP_US : MODE_TIP[m.id]} data-tip-key={m.id === 'presel' ? `${i + 1} · P` : i < 9 ? String(i + 1) : undefined}>
+              <button key={m.id} className={`mm-btn ${on ? 'on' : ''}`} onClick={() => setMode(m.id === 'renters' ? (isDemo(mode) ? mode : lastDemo) : m.id)} aria-pressed={on} aria-label={m.name} data-tip-title={m.id === 'presel' && JUR.presidential ? 'Primary Elections' : m.id === 'campaign' && JUR.presidential ? 'The Campaign Trail' : m.name} data-tip={m.id === 'renters' ? 'The people of each seat: renters, age, birthplace, degrees, income and jobs.' : m.id === 'presel' && JUR.presidential ? PRESEL_TIP_US : m.id === 'campaign' && JUR.presidential ? TRAIL_TIP : MODE_TIP[m.id]} data-tip-key={m.id === 'presel' ? `${i + 1} · P` : i < 9 ? String(i + 1) : undefined}>
                 <Glyph name={m.id === 'renters' ? 'people' : MODE_ICON[m.id]} size={15} />
               </button>
             );
@@ -273,7 +282,8 @@ export function MapArea() {
           </div>
         )}
       </div>
-      <div className="map-canvas">
+      {JUR.presidential && mode === 'campaign' && !mapPick ? <CampaignTrail /> : null}
+      <div className="map-canvas" style={JUR.presidential && mode === 'campaign' && !mapPick ? { display: 'none' } : undefined}>
         <GeoMap
           fill={fill}
           opacity={opacity}
@@ -305,7 +315,7 @@ export function MapArea() {
           </button>
         </div>
       )}
-      <Legend mode={mode} />
+      {JUR.presidential && mode === 'campaign' && !mapPick ? null : <Legend mode={mode} />}
     </main>
   );
 }

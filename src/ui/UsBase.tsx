@@ -113,8 +113,10 @@ const SMALL = new Set(['RI', 'DE', 'CT', 'NJ', 'MD', 'MA', 'NH', 'VT', 'HI', 'DC
 
 /** The canvas. `st` opens one state (the rest of the country stays as a faint outline around it). */
 export function UsCanvasMap({
-  dark, st, layer, cities, fillState, fillCounty, fillSeat, labelOn, version, defs, overlay, onHover, onPick, extraDots,
+  dark, st, layer, cities, fillState, fillCounty, fillSeat, labelOn, version, defs, overlay, onHover, onPick, extraDots, marks,
 }: {
+  /** drawn over the shapes, under the names: given the width of the view in map units */
+  marks?: (w: number) => ReactNode;
   dark: boolean;
   st?: string | null;
   layer: Layer;
@@ -223,6 +225,7 @@ export function UsCanvasMap({
         <g className="usc-shadow">{Object.entries(states).map(([code, v]) => (!st || code === st ? <path key={code} d={v.d} /> : null))}</g>
         {shapes}
         {furniture}
+        {marks?.(w)}
         {/* names of the states on the national map */}
         {!st &&
           Object.entries(states).map(([code, v]) => {
