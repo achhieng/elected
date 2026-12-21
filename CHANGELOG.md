@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.15 (21 December 2026): One career from the state house to Congress, and the night below the map
+For the United States and its 50 state games.
+- **State-house election night is on the blank canvas.** A state's general election now uses the same screen as the national one. The tabs are the chamber (House, Assembly, House of Delegates, Legislature) and, in the years it is up, Governor.
+  - **The chamber**: every district on the state's own map, with the city insets from 2.14 enlarged beside it, filling in as seats are counted and called (solid when called, a tint while counting, hatched for a flip). Your own district is ringed. The needle, the two parties with their floor leaders, seats and share of the vote, the majority line along the bottom and the hover cards all work as they do for the U.S. House. Click a district for its page.
+  - **The Governor's race**: the state's counties on the national base map with its highways and towns, the two candidates on the left, and the same county hover cards.
+- **Districts as well as counties inside a state.** On a state's page for President, Senate or Governor there is now **Counties | Districts | Live Map**. Districts colours each congressional district (each state-house district in a state game) by an estimate of the statewide race there: the state's count moved by the district's own lean. The hover card says it is an estimate.
+- **Below the map: scroll down, or press "Side by side".** Five new panels, for every office and for a single state's race:
+  - **Side by side**: the two sides as two pillars with their portraits, the needle between them and the winning post under them.
+  - **States to watch / Districts to watch**: cards for the flips first, then the closest as counted, each with its margin, who is ahead or has won, and the two shares. A single race shows its biggest counties instead.
+  - **Through the night**: the tally (electoral votes, seats or governorships) stepping up as each call came in, with the time a side reached the post, and the vote share as the count went on.
+  - **The road to 270, 51, 218 or the state's majority**: every race in order of margin, the left's safest at the left, with the one that carries a side past the post marked and the three either side of it listed.
+  - **Demographic shifts**: seats or states banded by the share born abroad and the share with a degree, with how many each side won or led and the median swing in each band. (The reference page bands by Hispanic share; the game's districts do not carry that figure.)
+- **Skipping ahead keeps the night's shape.** "Jump an hour" and "Run the count to the end" now run the count a quarter of an hour at a time, so the map fills in as it goes and the charts show when each call came, not one cliff.
+- **The county map on the web results page is restyled** to match: the warm blank canvas, highways, state lines, the towns named when one state is open, and the same hover card as Elected TV (both candidates as bars, the swing since 2024 on a line, votes counted, 2020). All four colourings (Result, Margin, Shift from 2024, Votes counted) are kept.
+- **One career, both levels.** A state legislator can run for Congress and a member of Congress can come home, in the same game.
+  - **Where**: the briefing each 1 December now offers "Run for Congress" (in a state game) or "Run for the [state] House" (in a national game), and the same move is under Legislature in the side panel at any time.
+  - **The move screen** is American: choose the U.S. House or, when your state has a Senate primary still open for filing, the U.S. Senate; pick a state and a district, with who holds each one, how it leans, and what awaits you there.
+  - **Primaries, not gifts.** If a primary for that seat is under way you file in it and campaign from Campaign HQ. If a member of your own party holds the seat and is not retiring, you are a primary challenger when the season opens. If the primary has already been held, the move is refused for this cycle (you can still file as an independent). Only an open nomination makes you the candidate outright.
+  - The chamber you leave carries on in the background on the same calendar, your old seat goes to a special election, and you can move back later. Skills, money, reputation and career history come with you.
+- **The December briefing in a state game** is now about the state: its chamber, the governorship, your own seat and your congressional district. Before, it described Congress.
+- **Fixes.** Career history after a move no longer reads "Left the United States state politics". On the national screen the House and Senate panels show that chamber's own leader (the Speaker or floor leader) where the game has one. The county map and the canvas no longer depend on which parliament is active, so they draw correctly inside a state game.
+- **Not included.** State senates are still tallied, not mapped. District results in the state houses are still estimated from county results (the Atlasizer feed was not read). The district estimate inside a state is a model, not a count of that district's ballots. A state game's special elections keep the old screen.
+
 ## 2.14 (21 December 2026): The state legislatures on their real districts
 For the United States' 50 state games.
 - **Real district lines for every lower house.** The districts of all 50 state lower houses (and Nebraska's one chamber) are now the real ones: 4,875 House and Assembly districts and Nebraska's 49, from the U.S. Census Bureau's 2022 boundary files. Before, each state's districts were drawn for the game by dividing its congressional districts into equal parts, so no district matched a real one.
